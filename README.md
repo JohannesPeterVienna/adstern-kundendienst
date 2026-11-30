@@ -13,21 +13,37 @@ Bericht mit Kundenunterschrift als PDF, Weitergabe an Büro und Lager über den 
 - Schriften: Instrument Sans (Titel), Public Sans (Text). Icon: `docs/icon.svg`, PNG-Größen daneben.
 
 ## Was die App kann
-- **Heute:** Tagesplan als Zeitleiste mit Gewerk-Markern und alle offenen Punkte (Material bestellen, Folgetermine) über alle Einsätze.
+- **Heute:** „Schnell erfassen“ für den aktuellen Einsatz (ein Tipp auf Befund, Mangel, Material oder Regie, die Kacheln legt das Pack fest),
+  Tagesplan als Zeitleiste mit Gewerk-Markern und alle offenen Punkte über alle Einsätze („Offen bei mir“).
 - **Einsatz:** Kunde, Route, Anruf, Anlage mit Typenschild-Foto, frühere Einsätze an derselben Anlage,
   Zeiten „Losgefahren“, „Angekommen“, „Arbeit fertig“ (Fahrzeit und Arbeitszeit).
-- **Erfassen:** Fotos (antippen zum Einkreisen oder Pfeil setzen, das Original bleibt erhalten),
-  Sprechtaste (halten wie ein Funkgerät oder einmal tippen), Original-Aufnahme wird mitgespeichert.
+  Einträge filtern (Alle, Offen, je Art) und nach Zeit oder nach Raum/Bauteil gruppieren.
+  Einen Eintrag zur Seite wischen meldet ihn erledigt oder öffnet ihn wieder, mit „Rückgängig“.
+- **Erfassen:** Art des Eintrags als Leiste, Beispielsatz je Art, Fotos (antippen zum Einkreisen oder Pfeil setzen,
+  das Original bleibt erhalten), Sprechtaste (halten wie ein Funkgerät oder einmal tippen), Original-Aufnahme wird mitgespeichert.
+  Kurzes Vibrieren beim Start und Ende der Aufnahme.
 - **Prüfen:** erkannte Felder als große Felder, unsichere gelb, Korrektur per Antippen oder Einsprechen.
+  Der Raum wird getrennt vom Bauteil erkannt („im Bad“, „im Heizraum“). Pflichtangaben je Art (z. B. Zeit bei Regie)
+  stehen als „fehlt“ da, ohne sie wird nicht gespeichert. Schnellwerte zum Antippen, zuletzt Benutztes zuerst.
   Korrekturen merkt sich die App.
+- **Regie:** Zeit und Personen aus dem Satz („eineinhalb Stunden zu zweit“, „dreiviertel Stunde mit dem Lehrling“),
+  Regiestunden = Zeit × Personen.
 - **Checklisten** je Gerät (Wartung), Messwerte in einem Satz einsprechen.
-- **Abschluss:** Unterschrift, PDF-Bericht, Nachricht ans Büro im Postausgang. Offene Punkte später
-  „als erledigt melden“, der Verlauf bleibt sichtbar.
+- **Abschluss:** Personal und Arbeitszeit pro Person (mit −15/+15 anpassbar, ohne Tastatur), dann die Berichte:
+  Hauptbericht immer, Regiebericht nur mit Regie-Einträgen, Mängelliste mit Mangel-Einträgen und Checklisten-Mängeln.
+  Über der Unterschrift steht, was der Kunde je Bericht bestätigt. Alle PDFs gehen gemeinsam ans Büro (Postausgang).
+  Offene Punkte später „als erledigt melden“, der Verlauf bleibt sichtbar.
 - **Mehr:** Anzeige (Hell, Keller, Sonne), Betrieb und E-Mail-Adressen, Sicherung speichern und einspielen (JSON), Materialliste als CSV für das Büro.
+  Feldtest: Sekunden und Tipps pro Eintrag, getrennt nach Normal, Handschuhe, Keller und Sonne, als CSV.
 
 ## Aufbau
-- `docs/core.js` – Universal-Kern: Speicher (IndexedDB), Erkennung Sprache → Felder, Sprach-Adapter, Aufnahme, Fotos. Kein SHK-Wort.
-- `docs/pack-shk.js` – SHK-Pack als reine Konfiguration: Marke, Gewerke, Einsatzarten, Eintragstypen, Bauteile, Artikel, Messwerte, Störcodes, Wartungschecklisten, Beispielsätze.
+- `docs/core.js` – Universal-Kern: Speicher (IndexedDB), Erkennung Sprache → Felder (auch Raum, Zeit, Personen),
+  Arbeitszeit pro Person, Auswahl und Aufbau der Berichte, Sprach-Adapter, Aufnahme, Fotos. Kein SHK-Wort.
+- `docs/pack-shk.js` – SHK-Pack als reine Konfiguration: Marke, Gewerke, Einsatzarten, Eintragstypen mit Pflichtangaben
+  und Beispielsätzen, Schnellkacheln, Rollen (Monteur, Helfer, Lehrling), Räume, Bauteile, Artikel, Messwerte, Störcodes,
+  Wartungschecklisten und Berichtsvorlagen (`reports`: welche Bausteine in welcher Reihenfolge, Titel, Bestätigungstext).
+- `packs/pack-fensterbau.js` – Gegenprobe, wird nicht ausgeliefert: ein Mini-Pack für Fensterbau im selben Format.
+  `tests/zweites-gewerk.test.js` zeigt, dass der Kern es ohne Änderung trägt und keines seiner Wörter kennt.
 - `docs/app.js` – Bildschirme: Heute, Einsatz, Erfassen, Prüfen, Checkliste, Abschluss, Postausgang, Mehr.
 - `docs/styles.css` – Design-Tokens „Vorlauf“ (Hell, Keller, Sonne) und alle Bausteine.
 - `docs/sw.js`, `manifest.webmanifest` – installierbar und offline (Service Worker).
@@ -35,7 +51,7 @@ Bericht mit Kundenunterschrift als PDF, Weitergabe an Büro und Lager über den 
 
 ## Starten und prüfen
     npm start        # http://localhost:8080
-    npm test         # Erkennung + Gegenprobe „Kern enthält kein SHK-Wort“
+    npm test         # Erkennung, Regie und Berichte, Gegenproben „Kern enthält kein SHK-Wort“ und „zweites Gewerk“
     npm run build    # dist/kundendienst.html
 
 Für Kamera, Mikrofon und Offline-Modus am Handy muss die App über HTTPS laufen.

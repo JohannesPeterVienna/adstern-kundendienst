@@ -282,6 +282,7 @@ textarea.say:focus { border-color: var(--water); outline: none; }
 .chip.unsure .ck { background: var(--surface); color: var(--warn-ink); }
 .chip.unsure .lab, .chip.unsure .val small { color: var(--warn-ink); }
 .chip.unsure .lab::after { content: " · bitte prüfen"; }
+.chip.empty .lab::after { content: " · fehlt"; }
 .chip.empty .val { color: var(--muted); font-weight: 500; }
 .chip.empty .ck { background: var(--surface-2); color: var(--muted); }
 .toggles { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -382,3 +383,89 @@ details.history[open] summary h3::after { content: " ▴"; }
 .ov-bar { display: flex; flex-direction: column; gap: 10px; padding-block: 10px 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .ov-bar .toggle { background: #1b2129; border-color: #353e4a; color: #fff; }
 .ov-bar .toggle[aria-pressed="true"] { background: #e3120b; border-color: #e3120b; color: #fff; }
+
+/* ---------- Schnell erfassen (Heute) ---------- */
+.quickcard { position: relative; overflow: hidden; background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--r);
+  padding: 10px 12px 12px 18px; display: flex; flex-direction: column; gap: 8px; }
+.quickcard::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--mk, var(--line)); }
+.linkbtn { border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; font-weight: 700; color: var(--ink); min-width: 0; }
+.linkbtn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.linkbtn svg { width: 18px; height: 18px; flex: none; }
+.linkbtn > svg:last-child { color: var(--muted); }
+.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.qt { min-height: 76px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px; padding: 6px 2px; font-family: var(--f-head); font-size: .92rem; min-width: 0; }
+.qt b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qt svg { width: 26px; height: 26px; color: var(--water); }
+.qt:active, .tile:active { background: var(--surface-2); }
+/* Fehler-Art (Mangel): Magenta, das Symbol ist immer das Warndreieck */
+.qt.bad svg, .tile.bad svg, .toggle.bad svg, .tone-bad svg { color: var(--bad); }
+.tone-bad { display: inline-flex; vertical-align: -3px; margin-right: 4px; }
+.tone-bad svg { width: 18px; height: 18px; }
+.chip .val .tone-bad svg { width: 20px; height: 20px; }
+
+/* ---------- Erfassen: Arten als wischbare Zeile ---------- */
+.typebar { position: relative; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.typebar::-webkit-scrollbar { display: none; }
+.typebar .toggle { flex: none; }
+.toggle.bad[aria-pressed="true"] { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+
+/* ---------- Einsatz: Ansicht, Filter, Gruppen, Wischen ---------- */
+.seg.mini .toggle { min-height: 44px; font-size: .92rem; }
+.filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.filters::-webkit-scrollbar { display: none; }
+.toggle.sm { min-height: 44px; padding: 0 12px; font-size: .92rem; flex: none; border-radius: 10px; }
+.toggle.sm .num { color: var(--muted); font-weight: 600; }
+.toggle.sm[aria-pressed="true"] .num { color: inherit; }
+.grp { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 2px 0; }
+.grp h3 { color: var(--ink); }
+.btn.sm { min-height: 44px; padding: 0 12px; font-size: .95rem; border-radius: 12px; }
+.btn.sm svg { width: 20px; height: 20px; }
+.entry .acts { display: inline-flex; gap: 4px; margin-left: auto; }
+.entry { position: relative; overflow: hidden; }
+.entry.bad { padding-left: 20px; }
+.entry.bad::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--bad); }
+.openitem.bad::before { background: var(--bad); }
+.swipe { position: relative; border-radius: var(--r); overflow: hidden; }
+.swipe .entry { touch-action: pan-y; transition: transform .18s ease; }
+.swipe.dragging .entry { transition: none; }
+.swipe-bg { position: absolute; inset: 0; border-radius: var(--r); display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+  font-family: var(--f-head); font-weight: 700; opacity: 0; }
+.swipe-bg span { display: inline-flex; align-items: center; gap: 6px; }
+.swipe-bg svg { width: 22px; height: 22px; }
+.swipe.dragging .swipe-bg { opacity: 1; }
+.swipe-bg.to-ok { background: var(--ok-soft); color: var(--ok); }
+.swipe-bg.to-open { background: var(--warn-soft); color: var(--warn-ink); }
+.swipe.armed .swipe-bg.to-ok { background: var(--ok); color: var(--surface); }
+.swipe.armed .swipe-bg.to-open { background: var(--warn); color: #000; }
+.swipehint { margin: 0; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .swipe .entry { transition: none; } }
+
+/* ---------- Prüfen: Schnellwerte im Feld-Blatt ---------- */
+.presets .toggle { min-width: 72px; justify-content: center; }
+
+/* ---------- Abschluss: Personal, Berichte, Bestätigung ---------- */
+.crew { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.crew .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.crew .who b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.crew .who .small { flex: 1; }
+.crew .who input.field { flex: 1; min-width: 0; min-height: 48px; font-size: 1rem; }
+.crew .tm { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px var(--tap); gap: 8px; align-items: center; }
+.crewadd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.crewadd .btn { padding: 0 6px; min-width: 0; }
+.crewadd .btn svg { width: 18px; height: 18px; flex: none; }
+.crew .tm .btn { min-height: 52px; padding: 0; font-size: 1.02rem; }
+.crew .tm output { text-align: center; font-family: var(--f-head); font-weight: 700; font-size: 1.2rem; }
+.doc { display: flex; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.card h3 + .doc { border-top: 0; padding-top: 0; }
+.doc > svg { width: 26px; height: 26px; color: var(--water); flex: none; }
+.doc .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.doc .btn { min-height: 48px; padding: 0 14px; flex: none; }
+.confirm { background: var(--surface-2); border-radius: 12px; padding: 10px 14px; }
+.confirm ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* ---------- Mehr: Feldtest ---------- */
+table.mt { width: 100%; border-collapse: collapse; font-size: .95rem; }
+table.mt th { text-align: left; font-family: var(--f-head); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 2px 6px 6px 0; }
+table.mt td { padding: 8px 6px 8px 0; border-top: 1px solid var(--line); }
+table.mt .num { text-align: right; }

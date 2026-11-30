@@ -106,18 +106,61 @@
 
   function hasAny(t, words) { return (words || []).some((w) => t.includes(w)); }
 
+  /* Felder, die der Kern selbst kennt: Zeit (Stunden) und Personen */
+  const FIELD_DEFS = {
+    zeit: { key: "zeit", label: "Zeit", unit: "Std.", presets: [0.5, 1, 1.5, 2, 3, 4] },
+    personen: { key: "personen", label: "Personen", unit: "", presets: [1, 2, 3, 4] },
+  };
+  const NB = "(?![a-zäöüß])"; // Wortende
+  const HALF = { ein: 1, zwei: 2, drei: 3, vier: 4, "fünf": 5, sechs: 6, sieben: 7, acht: 8 };
+  // „1,5 Stunden“, „eineinhalb Stunden“, „eine halbe Stunde“, „dreiviertel Stunde“, „45 Minuten“, „1 Stunde 30 Minuten“
+  function extractTime(t) {
+    const H = "(?:stunden|stunde|std\\.?|h)" + NB;
+    let m;
+    if ((m = new RegExp("(\\d+(?:,\\d+)?)\\s*" + H + "(?:\\s*(?:und\\s*)?(\\d+)\\s*(?:minuten|min)" + NB + ")?").exec(t))) return { h: toNum(m[1]) + (m[2] ? toNum(m[2]) / 60 : 0), raw: m[0] };
+    if ((m = /(ein|zwei|drei|vier|fünf|sechs|sieben|acht)einhalb(?:\s*(?:stunden|stunde|std))?/.exec(t))) return { h: HALF[m[1]] + 0.5, raw: m[0] };
+    if ((m = /anderthalb(?:\s*(?:stunden|stunde|std))?/.exec(t))) return { h: 1.5, raw: m[0] };
+    if ((m = /(?:3\s*|drei)viertel\s*stunde/.exec(t))) return { h: 0.75, raw: m[0] };
+    if ((m = /(?:1\s*|ne\s+)?halbe\s*stunde/.exec(t))) return { h: 0.5, raw: m[0] };
+    if ((m = /(?:1\s*)?viertel\s*stunde/.exec(t))) return { h: 0.25, raw: m[0] };
+    if ((m = new RegExp("(\\d+)\\s*(?:minuten|min)" + NB).exec(t))) return { h: toNum(m[1]) / 60, raw: m[0] };
+    return null;
+  }
+  // „zu zweit“, „3 Mann“, „mit dem“ + Rolle aus dem Pack, „allein“
+  const ZU = { zweit: 2, dritt: 3, viert: 4, "fünft": 5 };
+  function extractPersons(t, pack) {
+    let m;
+    if ((m = new RegExp("(?:^|[^a-zäöüß])zu\\s+(zweit|dritt|viert|fünft)" + NB).exec(t))) return { n: ZU[m[1]], raw: m[0].trim() };
+    if ((m = new RegExp("(\\d+)\\s*(?:mann|personen|leute)" + NB).exec(t))) return { n: +m[1], raw: m[0].trim() };
+    let n = 1; const raw = [];
+    (pack.crewRoles || []).forEach((r) => {
+      const syns = (r.syn || []).slice().sort((a, b) => b.length - a.length);
+      for (const s of syns) {
+        const mm = new RegExp("(?:^|[^a-zäöüß])mit\\s+(?:dem\\s+|einem\\s+|meinem\\s+|unserem\\s+|1\\s+)?" + escRe(s) + NB).exec(t);
+        if (mm) { n++; raw.push(mm[0].trim()); break; }
+      }
+    });
+    if (n > 1) return { n, raw: raw.join(", ") };
+    if ((m = new RegExp("(?:^|[^a-zäöüß])(alleine|allein)" + NB).exec(t))) return { n: 1, raw: m[1] };
+    return null;
+  }
+
   function extract(text, pack, opts) {
     opts = opts || {};
     const learned = opts.learned || {};
     let t = normalize(text, pack);
     const fields = [];
-    const out = { fields, materials: [], status: null, statusSure: false, route: [], component: null };
+    const out = { fields, materials: [], status: null, statusSure: false, route: [], component: null, place: null };
     if (!t.trim()) return out;
 
-    // Bauteil
+    // Raum / Ort (Liste kommt aus dem Pack)
+    const places = findTerms(t, pack.places || [], learned, "place");
+    if (places.length) out.place = { id: places[0].item.id, label: places[0].item.label, sure: !places[0].learned, raw: places[0].raw };
+
+    // Bauteil. Nichts gesagt: das Gerät des Einsatzes als Vorschlag (gelb), außer es wurde ein anderer Raum genannt
     const comps = findTerms(t, pack.components || [], learned, "component");
     if (comps.length) out.component = { id: comps[0].item.id, label: comps[0].item.label, sure: !comps[0].learned, raw: comps[0].raw };
-    else if (opts.defaultComponent) {
+    else if (opts.defaultComponent && !out.place) {
       const c = (pack.components || []).find((x) => x.id === opts.defaultComponent);
       if (c) out.component = { id: c.id, label: c.label, sure: false, raw: "" };
     }
@@ -163,6 +206,17 @@
         if (existing) return;
         out.materials.push({ id: h.item.id, label: h.item.label, qty, unit, sure, raw: h.raw });
       });
+    }
+
+    // Zeit und Personen – nur für Eintragsarten, die das verlangen (z. B. Arbeit nach Aufwand)
+    const extra = opts.extraFields || [];
+    if (extra.includes("zeit")) {
+      const tm = extractTime(t);
+      if (tm) fields.push(Object.assign({}, FIELD_DEFS.zeit, { value: fmtNum(Math.round(tm.h * 100) / 100), sure: true, raw: tm.raw.trim() }));
+    }
+    if (extra.includes("personen")) {
+      const pp = extractPersons(t, pack);
+      if (pp) fields.push(Object.assign({}, FIELD_DEFS.personen, { value: String(pp.n), sure: true, raw: pp.raw }));
     }
 
     // Folgetermin
@@ -301,7 +355,41 @@
     });
   }
 
+  /* ---------- Zeiten: Arbeitszeit pro Person ---------- */
+  const Times = {
+    minutes(a, b) { if (!a || !b) return 0; return Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000)); },
+    // Wer vor Ort war. Ohne Eintrag: nur die Person mit diesem Handy („me“), mit der Zeit des Einsatzes
+    crew(job, roles) { return job.crew && job.crew.length ? job.crew : [{ id: "me", name: "", role: roles && roles[0] ? roles[0].id : "", min: null }]; },
+    person(p, job, nowIso) { return p.min != null ? p.min : this.minutes(job.arrivedAt, job.leftAt || nowIso); },
+  };
+
+  /* ---------- Berichte: welche Vorlagen gelten, was hineinkommt ---------- */
+  function fieldNum(e, key) { const f = (e.fields || []).find((x) => x.key === key); return f && String(f.value).trim() !== "" ? toNum(f.value) : NaN; }
+  const Reports = {
+    // Vorlagen, die für diesen Einsatz gelten (Hauptbericht immer, andere nur bei passenden Einträgen)
+    forJob(job, pack) {
+      return (pack.reports || []).filter((r) => {
+        if (!r.when) return true;
+        const byType = (r.when.types || []).length > 0 && job.entries.some((e) => r.when.types.includes(e.type));
+        const byCheck = !!r.when.checklistBad && !!job.checklist && Object.values(job.checklist.items || {}).some((x) => x && x.s === "bad");
+        return byType || byCheck;
+      });
+    },
+    title(job, pack, tpl) { const k = (pack.jobKinds || []).find((x) => x.id === job.kind) || (pack.jobKinds || [])[0] || {}; return tpl.title || k.report || ""; },
+    sections(job, pack, tpl) { const k = (pack.jobKinds || []).find((x) => x.id === job.kind) || {}; return (!tpl.title && k.sections) || tpl.sections || []; },
+    entries(job, tpl) { return tpl.types ? job.entries.filter((e) => tpl.types.includes(e.type)) : job.entries.slice(); },
+    // Zeit × Personen; ohne Zeitangabe 0
+    hours(e) { const h = fieldNum(e, "zeit"); if (isNaN(h)) return 0; const p = fieldNum(e, "personen"); return h * (isNaN(p) || p < 1 ? 1 : p); },
+    // Einträge der Vorlage plus Checklisten-Punkte mit „Mangel“
+    defects(job, pack, tpl) {
+      const list = this.entries(job, tpl).map((e) => ({ e }));
+      const cl = job.checklist && (pack.checklists || []).find((c) => c.id === job.checklist.id);
+      if (cl && tpl.when && tpl.when.checklistBad) cl.items.forEach((x) => { const v = job.checklist.items[x.id]; if (v && v.s === "bad") list.push({ check: x, v }); });
+      return list;
+    },
+  };
+
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  window.Core = { Store, extract, normalize, Speech, Recorder, compressImage, uid };
+  window.Core = { Store, extract, normalize, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum };
 })();

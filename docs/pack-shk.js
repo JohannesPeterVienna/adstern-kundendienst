@@ -5,7 +5,7 @@
  */
 window.PACK = {
   id: "shk-kundendienst",
-  version: "0.1.0",
+  version: "0.3.0",
   name: "SHK · Kundendienst",
   locale: "de-AT",
 
@@ -28,9 +28,10 @@ window.PACK = {
     company: "Ihr Installateurbetrieb",
     assetPhoto: "Typenschild",
     history: "Frühere Einsätze an dieser Anlage",
+    place: "Raum",
   },
 
-  // Beispielsätze für Platzhalter und Hinweise
+  // Beispielsätze für Platzhalter und Hinweise (je Eintragsart: example)
   examples: {
     capture: "z. B. „Therme Störung F28, Zündelektrode verschlissen, zwei Stück bestellen, Anlagendruck 1,2 bar, morgen Vormittag wiederkommen“",
     checklist: "Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“",
@@ -39,22 +40,57 @@ window.PACK = {
   jobKinds: [
     // tone "bad" = Magenta mit Warndreieck (nur für Störungen)
     { id: "stoerung", label: "Störung", report: "Störungsbericht", tone: "bad", firstEntry: "befund" },
-    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll", firstEntry: "messung" },
+    // sections: eigener Aufbau des Hauptberichts (beim Wartungsprotokoll zuerst die Checkliste)
+    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll", firstEntry: "messung", sections: ["head", "times", "checklist", "entries", "materials", "photos", "signature"] },
     { id: "reparatur", label: "Reparatur", report: "Servicebericht", firstEntry: "befund" },
   ],
 
+  // Eintragsarten. tone "bad" = Magenta mit Warndreieck. fields = Felder, die immer als Chip erscheinen
+  // (zeit, personen kennt der Kern). required = ohne diese Angabe lässt sich der Eintrag nicht speichern.
   entryTypes: [
-    { id: "befund", label: "Befund", sub: "Störung, Fehlercode", icon: "alert", photoHint: "Display mit Fehlercode und Typenschild fotografieren", route: [] },
-    { id: "arbeit", label: "Arbeit", sub: "erledigt, getauscht", icon: "wrench", photoHint: "Vorher und nachher fotografieren", route: [] },
-    { id: "material", label: "Material", sub: "bestellen, verbaut", icon: "box", photoHint: "Altteil oder Typenschild fotografieren", route: ["lager"], materialMode: true, defaultStatus: "offen" },
-    { id: "messung", label: "Messwerte", sub: "Druck, Abgas, °C", icon: "gauge", photoHint: "Messgerät oder Ausdruck fotografieren", route: [] },
-    { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", icon: "calendar", photoHint: "", route: ["buero"], defaultStatus: "offen" },
+    { id: "befund", label: "Befund", sub: "Störung, Fehlercode", example: "Therme zeigt F28, Gasdruck passt, Zündelektrode verschlissen", icon: "search", photoHint: "Display mit Fehlercode und Typenschild fotografieren", route: [] },
+    { id: "arbeit", label: "Arbeit", sub: "erledigt, getauscht", example: "Zündelektrode getauscht, Brenner gereinigt, läuft wieder", icon: "wrench", photoHint: "Vorher und nachher fotografieren", route: [] },
+    { id: "material", label: "Material", sub: "bestellen, verbaut", example: "Im Bad zwei Eckventile und einen Flexschlauch bestellen", icon: "box", photoHint: "Altteil oder Typenschild fotografieren", route: ["lager"], materialMode: true, defaultStatus: "offen", required: ["material"] },
+    { id: "messung", label: "Messwerte", sub: "Druck, Abgas, °C", example: "Anlagendruck 1,6 bar, CO 12 ppm, Vorlauf 65 Grad", icon: "gauge", photoHint: "Messgerät oder Ausdruck fotografieren", route: [] },
+    { id: "mangel", label: "Mangel", sub: "Gefahr, Norm, Kunde", example: "Abgasrohr im Heizraum nicht gesichert, Kunde informiert", icon: "alert", tone: "bad", photoHint: "Zweimal fotografieren: Übersicht und Nahaufnahme", route: ["buero"], defaultStatus: "offen" },
+    { id: "regie", label: "Regie", sub: "Zusatzarbeit nach Aufwand", example: "Ausdehnungsgefäß getauscht, eineinhalb Stunden zu zweit", icon: "clock", photoHint: "Vorher und nachher fotografieren", route: [], fields: ["zeit", "personen"], required: ["zeit"] },
+    { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", example: "Nächsten Dienstag Vormittag wiederkommen, Brenner tauschen", icon: "calendar", photoHint: "", route: ["buero"], defaultStatus: "offen" },
   ],
+
+  // Schnellkacheln auf „Heute“ (für den aktuellen Einsatz)
+  quickTypes: ["befund", "mangel", "material", "regie"],
 
   recipients: [
     { id: "buero", label: "Büro" },
     { id: "lager", label: "Lager / Einkauf" },
     { id: "meister", label: "Meister" },
+  ],
+
+  // Wer mit vor Ort ist (Arbeitszeit pro Person, „zu zweit“, „mit dem Lehrling“)
+  crewRoles: [
+    { id: "monteur", label: "Monteur", syn: ["monteur", "kollegen", "kollege"] },
+    { id: "helfer", label: "Helfer", syn: ["helfer", "hilfsarbeiter"] },
+    { id: "lehrling", label: "Lehrling", syn: ["lehrling", "lehrbuben", "lehrbub", "stift"] },
+  ],
+
+  // Räume (für „nach Raum/Bauteil“ in der Einsatz-Ansicht)
+  places: [
+    { id: "bad", label: "Bad", syn: ["bad", "badezimmer", "dusche"] },
+    { id: "wc", label: "WC", syn: ["wc", "toilette", "klo"] },
+    { id: "kueche", label: "Küche", syn: ["küche", "kuche", "kochnische"] },
+    { id: "heizraum", label: "Heizraum", syn: ["heizraum", "heizungsraum", "technikraum"] },
+    { id: "keller", label: "Keller", syn: ["keller", "kellerabteil"] },
+    { id: "dachboden", label: "Dachboden", syn: ["dachboden", "dachgeschoß", "dachgeschoss"] },
+    { id: "vorraum", label: "Vorraum", syn: ["vorraum", "vorzimmer", "flur", "diele"] },
+    { id: "abstellraum", label: "Abstellraum", syn: ["abstellraum", "abstellkammerl", "abstellkammer", "kammerl"] },
+    { id: "waschkueche", label: "Waschküche", syn: ["waschküche", "waschkuche", "waschraum"] },
+    { id: "wohnzimmer", label: "Wohnzimmer", syn: ["wohnzimmer"] },
+    { id: "schlafzimmer", label: "Schlafzimmer", syn: ["schlafzimmer"] },
+    { id: "kinderzimmer", label: "Kinderzimmer", syn: ["kinderzimmer"] },
+    { id: "stiegenhaus", label: "Stiegenhaus", syn: ["stiegenhaus", "treppenhaus"] },
+    { id: "garage", label: "Garage", syn: ["garage", "tiefgarage"] },
+    { id: "aussen", label: "Außen", syn: ["außen", "aussen", "garten", "terrasse", "balkon", "fassade"] },
+    { id: "behandlung", label: "Behandlungsraum", syn: ["behandlungsraum", "ordinationsraum"] },
   ],
 
   // Bauteile (für die Zuordnung „worum geht's“)
@@ -185,5 +221,24 @@ window.PACK = {
         { id: "dicht", label: "Anschlüsse dicht" },
       ],
     },
+  ],
+
+  // Berichtsvorlagen. Der Kern setzt sie aus Bausteinen zusammen:
+  // head, times, crew, entries, hours, materials, checklist, defects, photos, signature.
+  // Ohne title gilt der Bericht der Einsatzart (Störungsbericht, Wartungsprotokoll, Servicebericht).
+  // when: die Vorlage gibt es nur, wenn solche Einträge da sind oder die Checkliste einen Mangel hat.
+  // types: nur diese Einträge kommen hinein.
+  reports: [
+    { id: "haupt", sections: ["head", "times", "entries", "materials", "checklist", "photos", "signature"],
+      heads: { entries: "Befunde und Arbeiten" },
+      confirm: "Arbeiten, Zeiten und Material laut Bericht bestätigt." },
+    { id: "regie", title: "Regiebericht", when: { types: ["regie"] }, types: ["regie"],
+      sections: ["head", "crew", "entries", "hours", "materials", "photos", "signature"],
+      heads: { entries: "Regiearbeiten (zusätzlich zum Auftrag, nach Aufwand)", hours: "Regiestunden gesamt", crew: "Personal vor Ort" },
+      confirm: "Die Regiearbeiten wurden zusätzlich zum Auftrag ausgeführt. Stunden und Material bestätigt." },
+    { id: "maengel", title: "Mängelliste", when: { types: ["mangel"], checklistBad: true }, types: ["mangel"],
+      sections: ["head", "defects", "photos", "signature"],
+      heads: { defects: "Festgestellte Mängel" },
+      confirm: "Die Mängel wurden mir gezeigt und erklärt." },
   ],
 };
