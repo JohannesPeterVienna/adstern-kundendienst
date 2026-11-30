@@ -194,7 +194,7 @@ window.PACK = {
   ],
 
   // Störcode am Display (F28, E 133, Fehler 28 …)
-  code: { label: "Störcode", patterns: ["\\b([fe])\\s?(\\d{2,3})\\b", "(?:fehler(?:code)?|störcode|code)\\s+(\\d{1,3})\\b"] },
+  code: { label: "Störcode", patterns: ["\\b([fe])[\\s.\\-]?(\\d{2,3})\\b", "(?:fehler(?:code)?|störcode|code)\\s+(\\d{1,3})\\b"] },
 
   status: {
     done: ["erledigt", "behoben", "getauscht", "gewechselt", "ersetzt", "läuft wieder", "funktioniert wieder", "repariert", "in ordnung", "passt wieder"],

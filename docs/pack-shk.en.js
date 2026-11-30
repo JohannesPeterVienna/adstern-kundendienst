@@ -179,7 +179,7 @@
     { key: "abgasverlust", label: "Flue gas loss", unit: "%", pattern: "(?:flue gas loss|flue loss)\\D{0,12}?(\\d+(?:[.,]\\d+)?)" },
   ],
 
-  code: { label: "Fault code", patterns: ["\\b([fe])\\s?(\\d{2,3})\\b", "(?:fault(?: code)?|error(?: code)?|code)\\s+(\\d{1,3})\\b"] },
+  code: { label: "Fault code", patterns: ["\\b([fe])[\\s.\\-]?(\\d{2,3})\\b", "(?:fault(?: code)?|error(?: code)?|code)\\s+(\\d{1,3})\\b"] },
 
   status: {
     done: ["done", "fixed", "sorted", "replaced", "working again", "running again", "repaired", "all good", "completed", "back on"],

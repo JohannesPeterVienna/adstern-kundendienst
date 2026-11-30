@@ -499,6 +499,12 @@ table.mt .num { text-align: right; }
 details.favs > summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; color: var(--water); }
 details.favs .toggles { padding-top: 6px; }
 details.favs .toggle svg { color: var(--warn); fill: currentColor; }
+a.btn { text-decoration: none; }
+/* Heute: weitere Einsätze aufklappbar (offen von früher, später, frühere Berichte) */
+details.more > summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; font-family: var(--f-head); }
+details.more > summary::after { content: " ▾"; margin-left: 4px; }
+details.more[open] > summary::after { content: " ▴"; }
+details.more .day .h { font-size: .78rem; }
 
 </style>
 <div id="app"></div>
@@ -550,6 +556,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Aufnahme entfernt": "Recording removed",
       "Aufnahme löschen": "Delete recording",
       "Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen.": "This phone can't record and recognise at the same time. Recording is off now, please say it again.",
+      "Aus der Galerie": "From gallery",
       "Bauteil": "Component",
       "Bedingung": "Condition",
       "Bei einem Punkt fehlt das Pflicht-Foto.": "One item is missing its required photo.",
@@ -571,16 +578,22 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Bitte bestellen / herrichten für {x}:": "Please order / prepare for {x}:",
       "Bitte den Namen des Kunden eintragen.": "Please enter the customer's name.",
       "Bitte eine gültige E-Mail-Adresse eintragen.": "Please enter a valid email address.",
+      "Bitte einen Grund eintragen, warum ohne Unterschrift abgeschlossen wird.": "Please enter why the job is signed off without a signature.",
       "Bitte noch eintragen: {x}": "Still needed: {x}",
       "Bitte zuerst den Artikel eintragen.": "Please enter the part first.",
       "Bitte zuerst die Bezeichnung eintragen.": "Please enter the name first.",
       "Bitte zuerst unterschreiben lassen.": "Please get it signed first.",
       "Browser-Speicher (klein)": "Browser storage (small)",
       "Checkliste": "Checklist",
+      "Datei konnte nicht gespeichert werden.": "Couldn't save the file.",
       "Daten": "Data",
+      "Datenschutz": "Privacy",
       "Datum": "Date",
       "Der Postausgang ist leer.": "The outbox is empty.",
-      "Diese Datei ist keine Sicherung der Feld-App.": "This file is not a backup from this app.",
+      "Die PDF-Anhänge lassen sich hier nicht mitgeben. Bitte die Berichte im Einsatz einzeln als PDF speichern.": "The PDF attachments can't be added here. Please save the job sheets one by one as PDF from the job.",
+      "Die Sprache erkennt die Spracherkennung des Browsers, meist über den Server des Browser-Anbieters. Details: „Mehr“ → Datenschutz.": "The browser's speech recognition turns speech into text, usually via the browser maker's servers. Details: “More” → Privacy.",
+      "Die Sprache erkennt die Spracherkennung des Handys (Apple bzw. Google), je nach Gerät auch über deren Server. Details: „Mehr“ → Datenschutz.": "Your phone's speech recognition (Apple or Google) turns speech into text, on some devices via their servers. Details: “More” → Privacy.",
+      "Diese Datei ist keine gültige Sicherung dieser App.": "This file isn't a valid backup of this app.",
       "Diese Liste gehört zu einem anderen Pack ({x}).": "This list belongs to a different pack ({x}).",
       "Diese Sicherung gehört zu einem anderen Pack ({x}).": "This backup belongs to a different pack ({x}).",
       "E-Mail": "Email",
@@ -597,6 +610,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Einstellungen, Sicherung, Anzeige": "Settings, backup, display",
       "Eintrag gelöscht": "Entry deleted",
       "Eintrag löschen": "Delete entry",
+      "Eintrag noch nicht gespeichert. Nochmal Zurück verwirft ihn.": "Entry not saved yet. Press Back again to discard it.",
       "Einträge": "Entries",
       "Entfernen": "Remove",
       "Erfassen": "Record",
@@ -625,6 +639,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Foto zu: {x}": "Photo for: {x}",
       "Foto {n} markieren": "Mark up photo {n}",
       "Fotos": "Photos",
+      "Frühere Berichte": "Earlier job sheets",
       "Gehen mit „Bericht senden“ gemeinsam hinaus.": "These go out together with “Send report”.",
       "Gelernt": "Learned",
       "Gemerkt: {raw} heißt {x}": "Learned: {raw} means {x}",
@@ -632,11 +647,15 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Gespeichert": "Saved",
       "Gewerk": "Trade",
       "Gilt für Oberfläche, Spracherkennung, Fachbegriffe und Berichte. Schon gespeicherte Einträge bleiben, wie sie sind.": "Applies to the screens, speech recognition, trade terms and reports. Entries you have already saved stay as they are.",
+      "Grund": "Reason",
+      "Grund, z. B. Schlüssel von der Hausverwaltung": "Reason, e.g. key from the letting agent",
       "Halten und sprechen · oder einmal tippen": "Hold and speak · or tap once",
       "Handschuhe": "Gloves",
       "Hell": "Light",
       "Heute": "Today",
       "Hier mit dem Finger unterschreiben": "Sign here with your finger",
+      "Hilfe und Kontakt": "Help and contact",
+      "Hilfe und Rechtliches": "Help and legal",
       "Ich": "Me",
       "Ich höre zu · loslassen oder tippen zum Beenden": "Listening · let go or tap to stop",
       "Ihr Betrieb": "Your business",
@@ -646,6 +665,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Ja, alles löschen": "Yes, delete everything",
       "Ja, einspielen": "Yes, restore",
       "Kamera beim Punkt antippen.": "Tap the camera on the item.",
+      "Kein Foto übernommen. Falls die Kamera nicht aufgeht: Kamera-Zugriff in den Einstellungen des Handys erlauben oder „Aus der Galerie“ wählen.": "No photo added. If the camera doesn't open, allow camera access in your phone's settings or choose “From gallery”.",
       "Kein {place}": "No {placel}",
       "Keine Einsätze für heute.": "No jobs for today.",
       "Keine Einträge.": "No entries.",
@@ -699,6 +719,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Noch keine Messung. Einfach einen Eintrag erfassen.": "No measurements yet. Just record an entry.",
       "Noch nichts erfasst. Foto machen, draufreden, fertig.": "Nothing recorded yet. Take a photo, say what's up, done.",
       "Noch offen": "Still open",
+      "Noch offen von früher": "Still open from earlier",
       "Normal": "Normal",
       "Notiz": "Note",
       "Notiz {x}": "Note from {x}",
@@ -706,12 +727,14 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Nr.": "No.",
       "Nur dieses Feld neu einsprechen": "Say just this field again",
       "Nur im Arbeitsspeicher": "Memory only",
+      "Nutzungsbedingungen": "Terms of use",
       "OFFEN": "OPEN",
       "Offen": "Open",
       "Offen bei mir": "Open on my list",
       "Offline · alles am Gerät gespeichert": "Offline · everything saved on the phone",
       "Offline · alles ist am Gerät gespeichert": "Offline · everything is saved on the device",
       "Offline, alles gespeichert": "offline, everything saved",
+      "Ohne Unterschrift ({who} nicht anwesend: {why}). Im Anhang als PDF: {docs}.": "Not signed ({whol} not present: {why}). Attached as PDF: {docs}.",
       "Ohne Zuordnung": "Not assigned",
       "Online": "Online",
       "Original": "Original",
@@ -720,7 +743,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Original-Sprachnotiz": "Original voice note",
       "PDF gespeichert": "PDF saved",
       "PDF konnte nicht gespeichert werden.": "PDF could not be saved.",
-      "PDF-Baustein noch nicht geladen. Bitte einmal mit Netz öffnen.": "PDF module not loaded yet. Please open the app once with a connection.",
+      "PDF-Baustein fehlt. Bitte die App einmal schließen und neu öffnen.": "The PDF module is missing. Please close the app and open it again.",
       "Passt": "OK",
       "Passt · senden": "OK · send",
       "Personal": "Crew",
@@ -741,10 +764,12 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Sicherung": "Backup",
       "Sicherung eingespielt": "Backup restored",
       "Sicherung einspielen": "Restore backup",
+      "Sicherung konnte nicht gespeichert werden. Der bisherige Stand bleibt.": "The backup couldn't be saved. Your previous data stays as it was.",
       "Sicherung speichern": "Save backup",
       "Sicherung vom {d} mit {n} Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.": "Restore the backup from {d} with {n} jobs? The data on this device will be replaced.",
       "Sonne": "Sunlight",
       "Speicher": "Storage",
+      "Speichern hat nicht geklappt. Ist der Speicher des Handys voll? Bitte unter „Mehr“ eine Sicherung speichern.": "Saving didn't work. Is your phone's storage full? Please save a backup under “More”.",
       "Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.": "Also saves the audio while you speak. If recognition stops working, turn this off.",
       "Sprachaufnahme": "Voice recording",
       "Sprachaufnahme liegt vor ({x})": "Voice recording attached ({x})",
@@ -755,6 +780,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Spracherkennung des Browsers": "Browser speech recognition",
       "Spracherkennung des Handys": "Phone speech recognition",
       "Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal.": "Speech recognition can't be reached right now. Type the text or try again later.",
+      "Später geplant": "Scheduled later",
       "Status": "Status",
       "Std.": "h",
       "Straße Nr/Tür, PLZ Ort": "House no., street, town, postcode",
@@ -773,6 +799,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Unterschrift löschen": "Clear signature",
       "Unterschrift {who}": "{who} signature",
       "Verlauf": "History",
+      "Version": "Version",
       "Vor- und Nachname": "First and last name",
       "Vorgelesen {d}": "Read out {d}",
       "Vorgelesen {d} von {who}": "Read out {d} by {who}",
@@ -782,6 +809,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Weiter": "Next",
       "Weiterleiten an": "Pass on to",
       "Wert": "Value",
+      "Wert eingetragen, aber noch nicht bewertet:": "Reading entered but not yet rated:",
       "Wie am Handy": "Like the phone",
       "Wieder offen": "Reopened",
       "Wieder öffnen": "Reopen",
@@ -836,6 +864,8 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "{n} von {m} erledigt": "{n} of {m} done",
       "{n} warten": "{n} waiting",
       "{report} vom {date}": "{report} from {date}",
+      "{who} nicht anwesend": "{who} not present",
+      "{who} nicht anwesend – ohne Bestätigung.": "{who} not present – not confirmed by the {whol}.",
       "{x} angelegt": "{x} added",
       "{x} dazu": "Add {x}",
       "{x} entfernen": "Remove {x}",
@@ -1069,7 +1099,7 @@ window.PACK = {
   ],
 
   // Störcode am Display (F28, E 133, Fehler 28 …)
-  code: { label: "Störcode", patterns: ["\\b([fe])\\s?(\\d{2,3})\\b", "(?:fehler(?:code)?|störcode|code)\\s+(\\d{1,3})\\b"] },
+  code: { label: "Störcode", patterns: ["\\b([fe])[\\s.\\-]?(\\d{2,3})\\b", "(?:fehler(?:code)?|störcode|code)\\s+(\\d{1,3})\\b"] },
 
   status: {
     done: ["erledigt", "behoben", "getauscht", "gewechselt", "ersetzt", "läuft wieder", "funktioniert wieder", "repariert", "in ordnung", "passt wieder"],
@@ -1398,7 +1428,7 @@ window.PACK = {
     { key: "abgasverlust", label: "Flue gas loss", unit: "%", pattern: "(?:flue gas loss|flue loss)\\D{0,12}?(\\d+(?:[.,]\\d+)?)" },
   ],
 
-  code: { label: "Fault code", patterns: ["\\b([fe])\\s?(\\d{2,3})\\b", "(?:fault(?: code)?|error(?: code)?|code)\\s+(\\d{1,3})\\b"] },
+  code: { label: "Fault code", patterns: ["\\b([fe])[\\s.\\-]?(\\d{2,3})\\b", "(?:fault(?: code)?|error(?: code)?|code)\\s+(\\d{1,3})\\b"] },
 
   status: {
     done: ["done", "fixed", "sorted", "replaced", "working again", "running again", "repaired", "all good", "completed", "back on"],
@@ -1916,7 +1946,11 @@ window.DEMO_JOBS = function () {
       if (z) { push("0", ms.unit, z); work = work.replace(z, " "); return; }
       const m = new RegExp(ms.pattern, "i").exec(work);
       if (m) {
-        const v = toNum(m.slice(1).find((g) => g != null));
+        const g = m.slice(1).find((x) => x != null);
+        let v = toNum(g);
+        // Vorzeichen: „-5“, „− 5“ oder „minus 5“ direkt vor der Zahl (Wörter aus dem Pack, sonst „minus“)
+        const before = m[0].slice(0, m[0].indexOf(g)).toLowerCase();
+        if (!isNaN(v) && new RegExp("(?:[-−]|(?:^|[^a-zäöüß])(?:" + ((pack.minusWords || ["minus"]).map(escRe).join("|")) + "))\\s*$").test(before)) v = -v;
         if (!isNaN(v)) {
           const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
           push(fmtNum(v, pack.lang), alt ? alt.unit : ms.unit, m[0]);
@@ -2047,7 +2081,7 @@ window.DEMO_JOBS = function () {
   const native = (name) => { const C = typeof window !== "undefined" && window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins ? C.Plugins[name] || null : null; };
   const Speech = {
     kind: "none",
-    _dict: null, _nat: null, _last: "",
+    _dict: null, _nat: null, _last: "", _active: false, _sid: null, _ptt: false,
     _rec: null,
     _handlers: null,
     async init() {
@@ -2067,15 +2101,32 @@ window.DEMO_JOBS = function () {
         const N = native("SpeechRecognition");
         if (N && (await N.available()).available) {
           this._nat = N; this.kind = "native";
-          N.addListener("partialResults", (e) => { const t = (e.matches || [])[0] || ""; this._last = t; this._handlers && this._handlers.partial(t); });
+          // Android 13+ hört mit keepListeningMs über Sprechpausen weiter: fertige Abschnitte kommen in „accumulated“, der laufende in matches
+          N.addListener("partialResults", (e) => {
+            if (!this._active) return;
+            const t = [e.accumulated || "", (e.matches || [])[0] || ""].filter(Boolean).join(" ").trim();
+            if (!t && e.matches === undefined) return;
+            this._last = t; this._handlers && this._handlers.partial(t);
+          });
           N.addListener("listeningState", (e) => {
             const h = this._handlers; if (!h) return;
-            if (e.status === "started") h.state("listening");
-            if (e.status === "stopped") { const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
+            if (e.status === "started") { this._sid = e.sessionId; if (this._active) h.state("listening"); }
+            if (e.status === "stopped") {
+              if (e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
+              if (!this._active) return;
+              this._active = false; const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped");
+            }
           });
+          // Fehlercodes genau zuordnen: Android liefert NO_MATCH/SPEECH_TIMEOUT/NETWORK_TIMEOUT…, iOS DOMAIN_CODE (z. B. KAFASSISTANTERRORDOMAIN_1110 = nichts gehört)
           N.addListener("error", (e) => {
-            const h = this._handlers; if (!h) return; const c = String((e && e.code) || "").toLowerCase();
-            h.error(/permission|denied|not_?allowed/.test(c) ? "not_granted" : /no.?(speech|match)|timeout/.test(c) ? "no_speech" : /busy|audio/.test(c) ? "audio_conflict" : "upstream_error");
+            const h = this._handlers; if (!h || !this._active) return; const c = String((e && e.code) || "").toUpperCase();
+            const kind = /INSUFFICIENT_PERMISSIONS|PERMISSION|DENIED|NOT_?ALLOWED/.test(c) ? "not_granted"
+              : /^(NO_MATCH|SPEECH_TIMEOUT)$|^KAFASSISTANTERRORDOMAIN_(1110|203)$|^KLSRERRORDOMAIN_301$/.test(c) ? "no_speech"
+              : /^(AUDIO|RECOGNIZER_BUSY)$/.test(c) ? "audio_conflict"
+              : /^(NETWORK|NETWORK_TIMEOUT|SERVER|SERVER_DISCONNECTED)$/.test(c) ? "network" : "upstream_error";
+            const t = this._last; this._last = ""; this._active = false; // das folgende „stopped“ gehört zu diesem Fehler
+            if (t && kind !== "not_granted") { h.partial(""); h.final(" " + t); }
+            h.error(kind);
           });
           return;
         }
@@ -2092,11 +2143,34 @@ window.DEMO_JOBS = function () {
         return;
       }
       if (this.kind === "native") {
-        const N = this._nat; this._last = ""; handlers.state("starting");
+        const N = this._nat; this._last = ""; this._active = true; this._sid = null; handlers.state("starting");
+        const opts = { language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 };
+        const C = window.Capacitor, android = C && C.getPlatform && C.getPlatform() === "android";
+        const av = android ? +((navigator.userAgent.match(/Android (\d+)/) || [])[1] || 0) : 0;
+        // Android 13+: segmentierte Sitzung bis zu 2 Minuten; ältere Android: neu starten, solange gesprochen wird
+        this._ptt = android && av > 0 && av < 13;
+        if (android && !this._ptt) opts.keepListeningMs = 120000;
+        if (this._ptt) opts.continuousPTT = true;
         N.requestPermissions().then((p) => {
-          if (p && p.speechRecognition && p.speechRecognition !== "granted") { handlers.error("not_granted"); return; }
-          return N.start({ language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 });
-        }).catch(() => handlers.error("upstream_error"));
+          if (p && p.speechRecognition && p.speechRecognition !== "granted") { this._active = false; handlers.error("not_granted"); return; }
+          if (!this._active) return; // schon wieder losgelassen
+          if (this._ptt && N.setPTTState) N.setPTTState({ held: true }).catch(() => {});
+          // iPhone: wenn die Sprache auf dem Gerät erkannt werden kann, dort erkennen (kein Ton an Apple, geht auch ohne Netz)
+          if (android || !N.isOnDeviceRecognitionAvailable) return N.start(opts);
+          const key = opts.language;
+          const ond = this._ond && key in this._ond ? Promise.resolve(this._ond[key])
+            : N.isOnDeviceRecognitionAvailable({ language: key, preferLegacyRecognizer: true }).then((r) => !!(r && r.available)).catch(() => false);
+          return ond.then((on) => {
+            (this._ond = this._ond || {})[key] = on;
+            if (!this._active) return;
+            if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = true; }
+            return N.start(opts);
+          });
+        }).catch((err) => {
+          // stop() während „Mikrofon startet…“ lehnt den Start ab: das ist kein Fehler
+          if (!this._active || /stopped before/i.test(String((err && err.message) || err))) return;
+          this._active = false; handlers.error("upstream_error");
+        });
         return;
       }
       if (this.kind === "webspeech") {
@@ -2121,7 +2195,15 @@ window.DEMO_JOBS = function () {
     },
     stop() {
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
-      if (this.kind === "native" && this._nat) return this._nat.stop().catch(() => {});
+      if (this.kind === "native" && this._nat) {
+        if (this._ptt && this._nat.setPTTState) this._nat.setPTTState({ held: false }).catch(() => {});
+        if (this._active && this._sid == null) {
+          // noch nicht gestartet (Berechtigung oder Start läuft): selbst beenden, das Plugin meldet dann nichts mehr
+          this._active = false; const h = this._handlers, t = this._last; this._last = "";
+          if (h) { h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
+        }
+        return this._nat.stop().catch(() => {});
+      }
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }
       return Promise.resolve();
     },
@@ -2330,14 +2412,19 @@ window.DEMO_JOBS = function () {
     jobs: [], outbox: [], learned: {}, usage: {},
     // Erweiterung des Betriebs: eigene Artikel und Räume, Favoriten. Ergänzt das Pack, ohne es zu ändern
     ext: { articles: [], places: [], fav: { article: [], place: [] } }, extNew: { article: "", articleUnit: "", place: "" }, plate: null,
-    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: true, theme: "auto", testCond: "normal" },
+    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: "auto", testCond: "normal" },
     view: "today", jobId: null, draft: null, sheet: null, toast: null, entryFilter: "all", entryGroup: "time",
     listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null, markup: null, importData: null,
   };
   const job = () => S.jobs.find((j) => j.id === S.jobId);
+  // Speichert alles; liefert false, wenn ein Teil nicht dauerhaft gespeichert werden konnte (Speicher voll, nur Arbeitsspeicher)
+  let saveWarned = 0;
   async function save() {
-    await Store.set("jobs", S.jobs); await Store.set("outbox", S.outbox);
-    await Store.set("learned", S.learned); await Store.set("settings", S.settings); await Store.set("usage", S.usage); await Store.set("ext", S.ext);
+    const r = [await Store.set("jobs", S.jobs), await Store.set("outbox", S.outbox),
+      await Store.set("learned", S.learned), await Store.set("settings", S.settings), await Store.set("usage", S.usage), await Store.set("ext", S.ext)];
+    const ok = r.every(Boolean);
+    if (!ok && Date.now() - saveWarned > 60000) { saveWarned = Date.now(); toast(T("Speichern hat nicht geklappt. Ist der Speicher des Handys voll? Bitte unter „Mehr“ eine Sicherung speichern.")); }
+    return ok;
   }
   // Eigene Artikel und Räume an die Listen des Packs anhängen (das Pack selbst bleibt unverändert)
   // je Pack (Sprache) die Listen, wie sie im Pack stehen, bevor Eigenes dazukommt
@@ -2355,12 +2442,35 @@ window.DEMO_JOBS = function () {
   const used = (kind, id) => ((S.usage[kind] || {})[id] || 0);
   const countUse = (kind, id) => { if (!id) return; S.usage[kind] = S.usage[kind] || {}; S.usage[kind][id] = used(kind, id) + 1; };
   const byUse = (kind, list, first) => list.slice().sort((a, b) => (b.id === first) - (a.id === first) || isFav(kind, b.id) - isFav(kind, a.id) || used(kind, b.id) - used(kind, a.id));
+  const APP_VERSION = "1.0.0";
+  // Bild- und Tonquellen nur als eingebettete Daten zulassen (auch aus eingespielten Sicherungen): nichts anderes gelangt in ein src-Attribut
+  const MEDIA = /^data:(image\/(jpeg|png|webp|gif)|audio\/[a-z0-9.+-]+(;[a-z0-9=.+-]+)*);base64,[A-Za-z0-9+/=\s]+$/i;
+  const srcOf = (u) => (typeof u === "string" && MEDIA.test(u) ? esc(u) : "");
+  // Android-Zurück-Taste: erst Ebenen schließen, dann eine Seite zurück; auf „Heute“ die App in den Hintergrund legen
+  let backArmed = 0;
+  function nativeBack() {
+    const AppP = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (!AppP) return;
+    AppP.addListener("pause", () => { stopListening(); save(); });
+    AppP.addListener("backButton", () => {
+      if (S.listen) { stopListening(); return; }
+      if (S.markup || S.viewer || S.sheet) { S.markup = null; S.viewer = null; S.sheet = null; render(); return; }
+      const parent = { job: "today", capture: "job", review: "capture", checklist: "job", finish: "job", outbox: "today", settings: "today", newjob: "today" }[S.view];
+      if (!parent) { AppP.minimizeApp(); return; }
+      if (S.view === "capture" && S.draft && (S.draft.text.trim() || S.draft.photos.length || (S.draft.audio || []).length) && Date.now() - backArmed > 2500) {
+        backArmed = Date.now(); toast(T("Eintrag noch nicht gespeichert. Nochmal Zurück verwirft ihn.")); return;
+      }
+      backArmed = 0;
+      if (parent === "job") { save(); go("job"); } else go(parent);
+    });
+  }
+  const isNative = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
   function go(view, extra) { Object.assign(S, { view, sheet: null, markup: null, viewer: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
 
   let toastTimer = null;
   function toast(text, undo) {
     S.toast = { text, undo }; renderToast();
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; renderToast(); }, undo ? 6000 : 3000);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; renderToast(); }, undo ? 6000 : Math.min(9000, Math.max(3000, String(text).length * 55)));
   }
 
   /* ---------- Sprache ---------- */
@@ -2369,7 +2479,7 @@ window.DEMO_JOBS = function () {
     S.listen = { target, t0: Date.now(), state: "starting" };
     S.partial = "";
     paintTalk();
-    const withAudio = target === "draft" && S.settings.recordAudio !== false && Recorder.supported;
+    const withAudio = target === "draft" && S.settings.recordAudio === true && Recorder.supported;
     const ended = () => { if (withAudio) finishRecording(); };
     Speech.start({
       partial: (t) => { S.partial = t || ""; const el = document.getElementById("partial"); if (el) el.textContent = S.partial; },
@@ -2397,6 +2507,11 @@ window.DEMO_JOBS = function () {
       },
     }, P.locale);
     if (withAudio) Recorder.start();
+    // einmal sagen, wer die Sprache erkennt (Datenschutz)
+    if ((Speech.kind === "native" || Speech.kind === "webspeech") && !S.settings.speechInfo) {
+      S.settings.speechInfo = true; save();
+      toast(Speech.kind === "native" ? T("Die Sprache erkennt die Spracherkennung des Handys (Apple bzw. Google), je nach Gerät auch über deren Server. Details: „Mehr“ → Datenschutz.") : T("Die Sprache erkennt die Spracherkennung des Browsers, meist über den Server des Browser-Anbieters. Details: „Mehr“ → Datenschutz."));
+    }
     return true;
   }
   function stopListening() { if (S.listen) { Speech.stop(); } }
@@ -2410,7 +2525,7 @@ window.DEMO_JOBS = function () {
   const mmss = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   function audioList(list, delAction) {
     if (!list || !list.length) return "";
-    return '<div class="audios">' + list.map((a, i) => '<div class="audio"><span class="small muted num">' + ic("mic").replace("<svg", '<svg width="16" height="16"') + " " + mmss(a.ms) + '</span><audio controls preload="none" src="' + a.data + '"></audio>' +
+    return '<div class="audios">' + list.map((a, i) => '<div class="audio"><span class="small muted num">' + ic("mic").replace("<svg", '<svg width="16" height="16"') + " " + mmss(a.ms) + '</span><audio controls preload="none" src="' + srcOf(a.data) + '"></audio>' +
       (delAction ? '<button class="iconbtn" style="width:44px;height:44px" data-a="' + delAction + '" data-i="' + i + '" aria-label="' + esc(T("Aufnahme löschen")) + '">' + ic("trash") + "</button>" : "") + "</div>").join("") + "</div>";
   }
   function paintTalk() {
@@ -2474,27 +2589,38 @@ window.DEMO_JOBS = function () {
 
   /* ---------- Bildschirm: Heute ---------- */
   function vToday() {
-    const jobs = S.jobs.slice().sort((a, b) => (a.scheduled || "").localeCompare(b.scheduled || ""));
-    const next = jobs.find((j) => j.arrivedAt && !j.closedAt) || jobs.find((j) => !j.closedAt);
+    const all = S.jobs.slice().sort((a, b) => (a.scheduled || "").localeCompare(b.scheduled || ""));
+    // Heute: heute geplant, heute erledigt oder gerade vor Ort. Darunter: offen von früher, später geplant, frühere Berichte
+    const td = new Date().toDateString(), isTd = (iso) => !!iso && new Date(iso).toDateString() === td;
+    const isPast = (iso) => !!iso && new Date(iso) < new Date(new Date().toDateString());
+    const jobs = all.filter((j) => isTd(j.scheduled) || isTd(j.closedAt) || (j.arrivedAt && !j.closedAt));
+    const earlier = all.filter((j) => !jobs.includes(j) && !j.closedAt && isPast(j.scheduled));
+    const later = all.filter((j) => !jobs.includes(j) && !j.closedAt && !isPast(j.scheduled));
+    const archive = all.filter((j) => !jobs.includes(j) && j.closedAt).reverse();
+    const next = jobs.find((j) => j.arrivedAt && !j.closedAt) || jobs.find((j) => !j.closedAt) || earlier[0] || null;
     const done = jobs.filter((j) => j.closedAt).length;
+    const day = (l, withDate) => l.map((j) => row(j, withDate)).join("");
+    const more = (title, l, open) => l.length ? '<details class="more"' + (open ? " open" : "") + "><summary>" + esc(title) + " · " + l.length + '</summary><section class="day">' + day(l, true) + "</section></details>" : "";
     // Tagesplan als Zeitleiste: Uhrzeit links, Strich und Symbol in der Gewerk-Farbe aus dem Pack
-    const list = jobs.map((j) => {
+    function row(j, withDate) {
       const k = kindOf(j.kind), tr = tradeOf(j);
       const st = j.closedAt ? '<span class="pill ok">' + ic("check") + esc(T("fertig")) + "</span>" : j.arrivedAt ? '<span class="pill water">' + esc(T("vor Ort seit {t}", { t: tFmt(j.arrivedAt) })) + "</span>" : "";
       const open = j.entries.filter((e) => e.status === "offen").length;
-      return '<span class="h num' + (j === next ? " now" : "") + '">' + tFmt(j.scheduled) + "</span>" +
+      return '<span class="h num' + (j === next ? " now" : "") + '">' + (withDate ? esc(dShort(j.closedAt || j.scheduled)) : tFmt(j.scheduled)) + "</span>" +
         '<button class="job' + (j.closedAt ? " done" : "") + (j === next ? " next" : "") + '"' + mkStyle(tr) + ' data-a="open" data-id="' + esc(j.id) + '">' +
         '<span class="who">' + mkIcon(tr) + esc(j.customer.name) + "</span>" +
         '<span class="where">' + esc(j.customer.address) + "</span>" +
         '<span class="what">' + kindPill(k) + '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + esc(T("{n} offen", { n: open })) + "</span>" : "") + "</span>" +
         "</button>";
-    }).join("");
+    }
+    const list = day(jobs);
     return {
       top: '<div class="title"><h1>' + esc(dFmt(new Date().toISOString())) + '</h1><div class="sub">' + jobs.length + " " + esc(jobs.length === 1 ? P.labels.job : P.labels.jobs) + (done ? " · " + T("{n} fertig", { n: done }) : "") + (S.online ? "" : " · " + T("Offline, alles gespeichert")) + "</div></div>",
       main: (next ? quickCard(next) : "") +
         (list ? '<section class="day" aria-label="' + esc(T("Tagesplan")) + '">' + list + "</section>" : '<div class="empty-state">' + esc(T("Keine Einsätze für heute.")) + "</div>") +
+        more(T("Noch offen von früher"), earlier, true) + more(T("Später geplant"), later, false) + more(T("Frühere Berichte"), archive, false) +
         openList() +
-        '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job })) + "</button>" +
+        '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>" +
         (jobs.some((j) => j.demo) ? '<p class="small muted" style="margin:0;text-align:center">' + esc(T("Beispiel-Einsätze zum Ausprobieren. Unter „Mehr“ lassen sie sich neu laden.")) + "</p>" : ""),
       dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Erfassen")) + " · " + esc(next.customer.name) + "</button>" : "",
       tabs: "today",
@@ -2535,7 +2661,7 @@ window.DEMO_JOBS = function () {
     const where = [e.component && e.component.label, e.place && e.place.label].filter(Boolean).join(" · ");
     const open = e.status === "offen";
     const card = '<article class="entry' + toneCls(t) + '"><div class="head"><b>' + typeName(t) + (where ? " · " + esc(where) : "") + '</b><span class="small muted num">' + tFmt(e.at) + (e.by ? " · " + esc(e.by) : "") + "</span></div>" +
-      (e.photos.length ? '<div class="thumbs">' + e.photos.map((p, pi) => '<button class="thumbbtn" data-a="viewphoto" data-j="' + esc(j.id) + '" data-e="' + ri + '" data-p="' + pi + '" aria-label="' + esc(T("Foto ansehen")) + '"><img alt="' + esc(T("Foto")) + '" src="' + p.data + '">' + (p.marked ? '<span class="badge">' + esc(T("markiert")) + "</span>" : "") + "</button>").join("") + "</div>" : "") +
+      (e.photos.length ? '<div class="thumbs">' + e.photos.map((p, pi) => '<button class="thumbbtn" data-a="viewphoto" data-j="' + esc(j.id) + '" data-e="' + ri + '" data-p="' + pi + '" aria-label="' + esc(T("Foto ansehen")) + '"><img alt="' + esc(T("Foto")) + '" src="' + srcOf(p.data) + '">' + (p.marked ? '<span class="badge">' + esc(T("markiert")) + "</span>" : "") + "</button>").join("") + "</div>" : "") +
       '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
       e.materials.map((m) => '<span class="chip-ro">' + ics("box", 14) + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
       (e.text ? '<div class="text">' + esc(quote(e.text.trim())) + "</div>" : "") +
@@ -2607,7 +2733,7 @@ window.DEMO_JOBS = function () {
         '<div class="links"><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + ic("pin") + esc(T("Route")) + "</a>" + (j.customer.phone ? '<a href="tel:' + esc(j.customer.phone.replace(/\s/g, "")) + '">' + ic("phone") + esc(T("Anrufen")) + "</a>" : "") + "</div></section>" +
         '<section class="card"><div class="section-head"><h3>' + esc(P.labels.asset) + "</h3>" + (tr ? '<span class="trade"' + mkStyle(tr) + ">" + ic(tr.icon) + esc(tr.label) + "</span>" : "") + "</div>" +
         assetKv(j.asset) +
-        (j.asset.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + j.asset.photo.data + '"></div>' : "") +
+        (j.asset.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + srcOf(j.asset.photo.data) + '"></div>' : "") +
         (j.closedAt ? "" : '<div class="row">' + (P.plate ? '<button class="btn" data-a="plate">' + ic("mic") + esc(T("{x} vorlesen", { x: P.labels.assetPhoto, xl: P.labels.assetPhoto.toLowerCase() })) + "</button>" : "") +
           '<button class="btn" data-a="assetphoto">' + ic("camera") + esc(j.asset.photo ? T("Neues Foto") : P.labels.assetPhotoHint) + "</button></div>") + "</section>" +
         historyCard(j) +
@@ -2653,9 +2779,9 @@ window.DEMO_JOBS = function () {
         audioList(d.audio, "delaudio") +
         '<label class="lbl" for="say">' + esc(T("Erkannt · kann korrigiert werden")) + "</label>" +
         '<textarea class="say" id="say" data-bind="draft.text" placeholder="' + esc(t.example ? T("z. B. {ex}", { ex: quote(t.example) }) : P.examples.capture) + '">' + esc(d.text) + "</textarea>" +
-        '<section class="section"><h3>' + esc(T("Fotos")) + " · " + d.photos.length + "</h3>" +
+        '<section class="section"><div class="section-head"><h3>' + esc(T("Fotos")) + " · " + d.photos.length + '</h3><button class="btn ghost" data-a="gallery">' + ic("file") + esc(T("Aus der Galerie")) + "</button></div>" +
         (t.photoHint ? '<div class="hint">' + ic("info") + "<span>" + esc(t.photoHint) + "</span></div>" : "") +
-        (d.photos.length ? '<div class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="' + esc(T("Foto {n} markieren", { n: i + 1 })) + '"><img alt="" src="' + p.data + '">' + (p.marked ? '<span class="badge">' + esc(T("markiert")) + "</span>" : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="' + esc(T("Foto entfernen")) + '">' + ic("x") + "</button></div>").join("") + "</div>" +
+        (d.photos.length ? '<div class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="' + esc(T("Foto {n} markieren", { n: i + 1 })) + '"><img alt="" src="' + srcOf(p.data) + '">' + (p.marked ? '<span class="badge">' + esc(T("markiert")) + "</span>" : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="' + esc(T("Foto entfernen")) + '">' + ic("x") + "</button></div>").join("") + "</div>" +
           '<p class="small muted" style="margin:0">' + esc(T("Foto antippen, um etwas einzukreisen oder einen Pfeil zu setzen.")) + "</p>" : "") + "</section>",
       dock: '<button class="btn water xl" style="flex:.75" data-a="photo">' + ic("camera") + esc(T("Foto")) + "</button>" +
         '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length || (d.audio || []).length ? "" : " disabled") + ">" + esc(T("Weiter")) + ic("chev") + "</button>",
@@ -2715,7 +2841,7 @@ window.DEMO_JOBS = function () {
       main:
         (miss.length ? '<div class="banner">' + esc(miss.length === 1 ? T("Eine Angabe fehlt noch. Antippen und eintragen, dann speichern.") : T("{n} Angaben fehlen noch. Antippen und eintragen, dann speichern.", { n: miss.length })) + "</div>"
           : unsure ? '<div class="banner">' + esc(unsure === 1 ? T("1 Feld ist gelb markiert. Kurz prüfen, antippen zum Ändern.") : T("{n} Felder sind gelb markiert. Kurz prüfen, antippen zum Ändern.", { n: unsure })) + "</div>" : "") +
-        (d.photos.length ? '<div class="thumbs">' + d.photos.map((p) => '<img alt="' + esc(T("Foto")) + '" src="' + p.data + '">').join("") + "</div>" : "") +
+        (d.photos.length ? '<div class="thumbs">' + d.photos.map((p) => '<img alt="' + esc(T("Foto")) + '" src="' + srcOf(p.data) + '">').join("") + "</div>" : "") +
         '<section class="chips">' + chips.join("") + "</section>" +
         '<div class="row"><button class="btn" data-a="sheet" data-kind="addfield">' + ic("gauge") + esc(T("Messwert")) + '</button><button class="btn" data-a="sheet" data-kind="addmaterial">' + ic("box") + esc(T("Material")) + "</button>" +
         (!r.place && (P.places || []).length ? '<button class="btn" data-a="sheet" data-kind="place">' + ic("door") + esc(P.labels.place) + "</button>" : "") + "</div>" +
@@ -2776,7 +2902,7 @@ window.DEMO_JOBS = function () {
       const pl = S.plate, a = job().asset;
       title = P.labels.assetPhoto;
       body = '<div class="hint">' + ic("info") + "<span>" + esc(P.plate.hint) + "</span></div>" +
-        (a.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + a.photo.data + '"></div>' : "") +
+        (a.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + srcOf(a.photo.data) + '"></div>' : "") +
         (Speech.available() ? talkBtn("plate", T("Vorlesen · halten und sprechen"), true) + '<div class="partial" id="partial"></div>' : "") +
         '<textarea class="say short" id="plate-say" data-bind="plate.text" placeholder="' + esc(T("z. B. {ex}", { ex: quote(P.plate.example) })) + '">' + esc(pl.text) + "</textarea>" +
         '<div class="platef">' + plateFields().map((f) => '<label class="pf' + (pl.hit[f.key] ? " hit" : "") + '"><span class="lbl">' + esc(f.label) + (f.unit ? " · " + esc(f.unit) : "") + "</span>" +
@@ -2839,7 +2965,7 @@ window.DEMO_JOBS = function () {
           return '<div class="check' + (lacks ? " lacks" : "") + '"><div class="q"><span>' + esc(x.label) + "</span>" +
             (x.photo ? '<span class="pill' + (lacks ? " warn" : phs.length ? " ok" : "") + '">' + ic("camera") + esc(lacks ? T("Foto fehlt") : phs.length ? T("Foto da") : T("Foto Pflicht")) + "</span>" : "") + "</div>" +
             (x.unit ? '<div class="valrow"><input class="field num" inputmode="decimal" data-bind="check" data-item="' + esc(x.id) + '" value="' + esc(v.v || "") + '" aria-label="' + esc(x.label) + '" placeholder="' + esc(T("Wert")) + '"><span class="unit">' + esc(x.unit) + "</span></div>" : "") +
-            (phs.length ? '<div class="photos">' + phs.map((p, pi) => '<div class="ph"><button class="phbtn" data-a="viewcheck" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="' + esc(T("Foto ansehen")) + '"><img alt="" src="' + p.data + '"></button>' +
+            (phs.length ? '<div class="photos">' + phs.map((p, pi) => '<div class="ph"><button class="phbtn" data-a="viewcheck" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="' + esc(T("Foto ansehen")) + '"><img alt="" src="' + srcOf(p.data) + '"></button>' +
               '<button class="del" data-a="delcheckphoto" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="' + esc(T("Foto entfernen")) + '">' + ic("x") + "</button></div>").join("") + "</div>" : "") +
             '<div class="tri cam">' + [["ok", T("In Ordnung")], ["bad", T("Mangel")], ["na", T("entfällt")]].map(([s, l]) => '<button class="' + s + '" data-a="checkset" data-item="' + esc(x.id) + '" data-s="' + s + '" aria-pressed="' + (v.s === s) + '">' + (s === "bad" ? ic("alert") : "") + l + "</button>").join("") +
             '<button class="camb" data-a="checkphoto" data-item="' + esc(x.id) + '" aria-label="' + esc(T("Foto zu: {x}", { x: x.label })) + '">' + ic("camera") + "</button></div></div>";
@@ -2853,7 +2979,7 @@ window.DEMO_JOBS = function () {
     let n = 0;
     cl.items.forEach((x) => {
       const f = x.measure && ex.fields.find((ff) => ff.key === x.measure);
-      if (f) { j.checklist.items[x.id] = Object.assign({}, j.checklist.items[x.id], { v: f.value, s: (j.checklist.items[x.id] || {}).s || "ok" }); n++; }
+      if (f) { j.checklist.items[x.id] = Object.assign({}, j.checklist.items[x.id], { v: f.value }); n++; } // nur der Wert: „In Ordnung“ oder „Mangel“ wählt die Fachkraft selbst
     });
     save(); render();
     toast(n ? (n === 1 ? T("1 Wert eingetragen") : T("{n} Werte eingetragen", { n })) : T("Keinen Messwert erkannt. Bitte mit Einheit sagen, z. B. „1,6 bar“."));
@@ -2867,10 +2993,13 @@ window.DEMO_JOBS = function () {
     const cl = j.checklist ? P.checklists.find((c) => c.id === j.checklist.id) : null;
     const bad = cl ? cl.items.filter((x) => (j.checklist.items[x.id] || {}).s === "bad") : [];
     const lack = Checklists.missingPhotos(j, P);
+    // Messwert eingetragen, aber noch nicht bewertet: das entscheidet die Fachkraft, nicht das Diktat
+    const unrated = cl ? cl.items.filter((x) => { const v = j.checklist.items[x.id] || {}; return v.v != null && v.v !== "" && !v.s; }) : [];
     const docs = Reports.forJob(j, P);
     return {
       top: '<button class="iconbtn" data-a="backjob" aria-label="' + esc(T("Zurück")) + '">' + ic("back") + '</button><div class="title"><h1>' + esc(T("Abschluss")) + '</h1><div class="sub">' + esc(k.report) + " · " + esc(j.customer.name) + "</div></div>" + syncPill(),
       main:
+        (unrated.length ? '<div class="banner">' + esc(T("Wert eingetragen, aber noch nicht bewertet:")) + " " + unrated.map((x) => esc(quote(x.label))).join(", ") + '. <button class="linkbtn" data-a="checklist">' + esc(T("Zur Checkliste")) + "</button></div>" : "") +
         (lack.length ? '<div class="banner">' + esc(T("Pflicht-Foto fehlt in der Checkliste:")) + " " + lack.map((x) => esc(quote(x.label))).join(", ") + '. <button class="linkbtn" data-a="checklist">' + esc(T("Zur Checkliste")) + "</button></div>" : "") +
         '<section class="card"><dl class="kv">' +
         (j.departedAt ? "<dt>" + esc(T("Losgefahren")) + "</dt><dd class=\"num\">" + tFmt(j.departedAt) + "</dd><dt>" + esc(T("Fahrzeit")) + "</dt><dd class=\"num\"><b>" + dur(j.departedAt, j.arrivedAt) + "</b></dd>" : "") +
@@ -2886,9 +3015,13 @@ window.DEMO_JOBS = function () {
         custCard(j) +
         '<section class="section"><h3>' + esc(T("Unterschrift {who}", { who: P.labels.customer })) + "</h3>" +
         '<div class="confirm small"><span>' + esc(T("Mit der Unterschrift bestätigt der {who}:", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() })) + "</span><ul>" + docs.map((t) => "<li>" + esc(t.confirm || Reports.title(j, P, t)) + "</li>").join("") + "</ul></div>" +
-        '<input class="field" id="signer" data-bind="signer" placeholder="' + esc(T("Name in Blockschrift")) + '" value="' + esc(j.signer || "") + '">' +
-        '<div class="sig" id="sigbox">' + (j.signature ? '<img alt="' + esc(T("Unterschrift")) + '" src="' + j.signature + '">' : '<canvas id="sigpad"></canvas><div class="lbl">' + esc(T("Hier mit dem Finger unterschreiben")) + "</div>") + "</div>" +
-        '<div class="row"><button class="btn" data-a="sigclear">' + ic("x") + esc(T("Unterschrift löschen")) + "</button></div></section>",
+        (j.absent
+          // Kunde nicht da (Hausverwaltung, Schlüssel): Abschluss ohne Unterschrift, mit Grund, im PDF deutlich ausgewiesen
+          ? '<input class="field" id="absentReason" data-bind="absentReason" placeholder="' + esc(T("Grund, z. B. Schlüssel von der Hausverwaltung")) + '" value="' + esc(j.absentReason || "") + '">'
+          : '<input class="field" id="signer" data-bind="signer" placeholder="' + esc(T("Name in Blockschrift")) + '" value="' + esc(j.signer || "") + '">' +
+            '<div class="sig" id="sigbox">' + (j.signature ? '<img alt="' + esc(T("Unterschrift")) + '" src="' + srcOf(j.signature) + '">' : '<canvas id="sigpad"></canvas><div class="lbl">' + esc(T("Hier mit dem Finger unterschreiben")) + "</div>") + "</div>") +
+        '<div class="row">' + (j.absent ? "" : '<button class="btn" data-a="sigclear">' + ic("x") + esc(T("Unterschrift löschen")) + "</button>") +
+        '<button class="toggle" data-a="absent" aria-pressed="' + !!j.absent + '">' + esc(T("{who} nicht anwesend", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() })) + "</button></div></section>",
       dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + esc(T("Bericht senden")) + "</button>",
     };
   }
@@ -2981,11 +3114,11 @@ window.DEMO_JOBS = function () {
         '<section class="card"><h3>' + esc(T("Ihr Betrieb")) + "</h3>" + inp("company", "Name (steht auf dem Bericht)") + inp("tech", leadRole(), "text", "Vor- und Nachname") +
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
         extCard() +
-        fieldTestCard() +
+        (isNative() ? "" : fieldTestCard()) +
         '<section class="card"><h3>' + esc(T("Gerät")) + "</h3><dl class=\"kv\"><dt>" + esc(T("Speicher")) + "</dt><dd>" + esc({ idb: T("IndexedDB (groß, dauerhaft)"), ls: T("Browser-Speicher (klein)"), ram: T("Nur im Arbeitsspeicher") }[Store.kind] || Store.kind) + "</dd><dt>" + esc(T("Spracherkennung")) + "</dt><dd>" +
         esc({ dictation: T("claude.ai-Diktat"), native: T("Spracherkennung des Handys"), webspeech: T("Spracherkennung des Browsers"), none: T("Mikrofon der Tastatur") }[Speech.kind]) +
-        "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>" + esc(T("Gelernt")) + "</dt><dd>" + esc(T("{n} Korrekturen", { n: Object.keys(S.learned).length })) + "</dd></dl>" +
-        (Recorder.supported ? '<button class="toggle" data-a="togglerec" aria-pressed="' + (s.recordAudio !== false) + '">' + ic("mic") + esc(T("Original-Aufnahme mitspeichern")) + "</button>" +
+        "</dd><dt>" + esc(T("Version")) + "</dt><dd>" + esc(APP_VERSION) + " · " + esc(P.name) + " " + esc(P.version) + "</dd><dt>" + esc(T("Gelernt")) + "</dt><dd>" + esc(T("{n} Korrekturen", { n: Object.keys(S.learned).length })) + "</dd></dl>" +
+        (Recorder.supported ? '<button class="toggle" data-a="togglerec" aria-pressed="' + (s.recordAudio === true) + '">' + ic("mic") + esc(T("Original-Aufnahme mitspeichern")) + "</button>" +
           '<p class="small muted" style="margin:0">' + esc(T("Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.")) + "</p>" : "") + "</section>" +
         '<section class="card"><h3>' + esc(T("Sichern und an das Büro geben")) + "</h3>" +
         '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + esc(T("Sicherung speichern")) + '</button><button class="btn" data-a="exportcsv">' + ic("box") + esc(T("Materialliste (CSV)")) + "</button></div>" +
@@ -2995,10 +3128,20 @@ window.DEMO_JOBS = function () {
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset
           ? "<p>" + esc(T("Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
           : '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Beispieldaten neu laden")) + "</button>") + "</section>" +
+        legalCard() +
         '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · Pack v" + esc(P.version) + "</span></div>",
       dock: "",
       tabs: "more",
     };
+  }
+
+  // Hilfe und Rechtliches: eigene Seiten in rechtliches/, in der App mit „Zurück zur App“ (?app)
+  function legalCard() {
+    const en = P.lang === "en";
+    const l = (file, label) => '<a class="btn ghost" href="rechtliches/' + file + '.html?app">' + esc(label) + "</a>";
+    return '<section class="card"><h3>' + esc(T("Hilfe und Rechtliches")) + '</h3><div class="row wrap">' +
+      l(en ? "help" : "support", T("Hilfe und Kontakt")) + l(en ? "privacy" : "datenschutz", T("Datenschutz")) + l(en ? "terms" : "nutzungsbedingungen", T("Nutzungsbedingungen")) +
+      "</div></section>";
   }
 
   // Sprache: nur zeigen, wenn es mehr als ein Pack gibt. Namen jeweils in der eigenen Sprache
@@ -3175,7 +3318,7 @@ window.DEMO_JOBS = function () {
   function vViewer() {
     const v = S.viewer; if (!v) return "";
     return '<div class="overlay" role="dialog" aria-modal="true" aria-label="' + esc(T("Foto")) + '"><div class="ov-top"><button class="iconbtn" data-a="viewClose" aria-label="' + esc(T("Schließen")) + '">' + ic("x") + "</button><h2>" + esc(v.showOrig ? T("Original") : T("Foto")) + '</h2><span style="flex:1"></span>' +
-      (v.orig ? '<button class="toggle" data-a="viewOrig" aria-pressed="' + v.showOrig + '">' + esc(T("Original zeigen")) + "</button>" : "") + '</div><div class="ov-stage"><img alt="' + esc(T("Foto")) + '" src="' + (v.showOrig ? v.orig : v.src) + '"></div></div>';
+      (v.orig ? '<button class="toggle" data-a="viewOrig" aria-pressed="' + v.showOrig + '">' + esc(T("Original zeigen")) + "</button>" : "") + '</div><div class="ov-stage"><img alt="' + esc(T("Foto")) + '" src="' + srcOf((v.showOrig ? v.orig : v.src)) + '"></div></div>';
   }
 
   /* ---------- Unterschrift ---------- */
@@ -3200,8 +3343,13 @@ window.DEMO_JOBS = function () {
   const fileInput = document.createElement("input");
   fileInput.type = "file"; fileInput.accept = "image/*"; fileInput.setAttribute("capture", "environment"); fileInput.multiple = true; fileInput.hidden = true; fileInput.id = "file-cap";
   document.body.appendChild(fileInput);
-  fileInput.addEventListener("change", async () => {
-    const files = Array.from(fileInput.files || []); fileInput.value = "";
+  // vorhandene Fotos: ohne capture öffnet das Handy die Galerie bzw. Dateien
+  const galleryInput = document.createElement("input");
+  galleryInput.type = "file"; galleryInput.accept = "image/*"; galleryInput.multiple = true; galleryInput.hidden = true; galleryInput.id = "file-gal";
+  document.body.appendChild(galleryInput);
+  let photoWait = 0;
+  const onPhotos = async (input) => {
+    const files = Array.from(input.files || []); input.value = ""; photoWait = 0;
     for (const f of files) {
       try {
         const p = await compressImage(f);
@@ -3214,7 +3362,11 @@ window.DEMO_JOBS = function () {
       } catch (e) { toast(T("Foto konnte nicht gelesen werden.")); }
     }
     render();
-  });
+  };
+  fileInput.addEventListener("change", () => onPhotos(fileInput));
+  galleryInput.addEventListener("change", () => onPhotos(galleryInput));
+  // Kommt nach dem Öffnen der Kamera nichts zurück (Kamera verweigert, abgebrochen), einen Hinweis zeigen statt still nichts zu tun
+  window.addEventListener("focus", () => { if (photoWait && Date.now() - photoWait > 600) setTimeout(() => { if (photoWait) { photoWait = 0; toast(T("Kein Foto übernommen. Falls die Kamera nicht aufgeht: Kamera-Zugriff in den Einstellungen des Handys erlauben oder „Aus der Galerie“ wählen.")); } }, 1200); });
   const importInput = document.createElement("input");
   importInput.type = "file"; importInput.accept = "application/json,.json"; importInput.hidden = true;
   document.body.appendChild(importInput);
@@ -3226,11 +3378,31 @@ window.DEMO_JOBS = function () {
         if (d.pack !== P.id) { toast(T("Diese Liste gehört zu einem anderen Pack ({x}).", { x: d.pack })); return; }
         const n = mergeExt(d.ext); applyExt(); await save(); render(); toast(T("Liste eingespielt: {n} neu", { n })); return;
       }
-      if (d.app !== "feldapp" || !Array.isArray(d.jobs)) throw new Error("falsches Format");
+      if (d.app !== "feldapp" || !validBackup(d)) throw new Error("falsches Format");
       if (d.pack !== P.id) { toast(T("Diese Sicherung gehört zu einem anderen Pack ({x}).", { x: d.pack })); return; }
       S.importData = d; render();
-    } catch (e) { toast(T("Diese Datei ist keine Sicherung der Feld-App.")); }
+    } catch (e) { toast(T("Diese Datei ist keine gültige Sicherung dieser App.")); }
   });
+  // Sicherung vor dem Einspielen ganz prüfen: Aufbau, Textfelder, und Fotos, Ton und Unterschrift nur als eingebettete Bilder bzw. Töne
+  function validBackup(d) {
+    const str = (v) => v == null || typeof v === "string";
+    const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
+    const media = (m) => m == null || (obj(m) && MEDIA.test(m.data || "") && (m.orig == null || MEDIA.test(m.orig)));
+    const medias = (l) => l == null || (Array.isArray(l) && l.length <= 500 && l.every(media));
+    if (!Array.isArray(d.jobs) || d.jobs.length > 5000) return false;
+    if (d.outbox != null && !Array.isArray(d.outbox)) return false;
+    for (const o of [d.learned, d.usage, d.settings, d.ext]) if (o != null && !obj(o)) return false;
+    for (const j of d.jobs) {
+      if (!obj(j) || typeof j.id !== "string" || !obj(j.customer) || !Array.isArray(j.entries)) return false;
+      if (!["name", "address", "phone", "email"].every((k) => str(j.customer[k]))) return false;
+      if (!(j.signature == null || MEDIA.test(j.signature))) return false;
+      if (j.asset != null && (!obj(j.asset) || !media(j.asset.photo))) return false;
+      if (j.checklist != null && (!obj(j.checklist) || !obj(j.checklist.items || {}) || !Object.values(j.checklist.items || {}).every((v) => obj(v) && medias(v.photos)))) return false;
+      if (j.frozen != null && (!obj(j.frozen) || !Object.values(j.frozen).every((f) => obj(f) && typeof f.name === "string" && /^data:application\/pdf;[^,]*base64,[A-Za-z0-9+/=]+$/.test(f.data || "")))) return false;
+      for (const e of j.entries) if (!obj(e) || !str(e.text) || !medias(e.photos) || !medias(e.audio) || !(e.fields == null || Array.isArray(e.fields))) return false;
+    }
+    return d.outbox == null || d.outbox.every((m) => obj(m) && str(m.subject) && str(m.body));
+  }
   // Liste eines anderen Handys dazunehmen: Neues anhängen (gleiche Bezeichnung = gleicher Eintrag), Favoriten vereinen
   function mergeExt(x) {
     let n = 0; const map = {};
@@ -3245,7 +3417,10 @@ window.DEMO_JOBS = function () {
     });
     return n;
   }
-  function pickPhoto(target) { photoTarget = target; fileInput.multiple = target === "draft"; fileInput.click(); }
+  function pickPhoto(target, gallery) {
+    photoTarget = target; const inp = gallery ? galleryInput : fileInput;
+    inp.multiple = target === "draft"; photoWait = gallery ? 0 : Date.now(); inp.click();
+  }
 
   /* ---------- Teilen, Kopieren, PDF ---------- */
   // App aus dem Store (Capacitor): Teilen über das Teilen-Menü des Handys, Dateien vorher in den Cache schreiben
@@ -3276,15 +3451,24 @@ window.DEMO_JOBS = function () {
       return true;
     } catch (e) {
       if (e && (e.name === "AbortError" || e.code === "declined")) return false;
-      toast(T("PDF konnte nicht gespeichert werden.")); return false;
+      toast(/\.pdf$/i.test(filename) ? T("PDF konnte nicht gespeichert werden.") : T("Datei konnte nicht gespeichert werden.")); return false;
     }
   }
 
   // PDF-Bericht aus einer Vorlage des Packs. Der Kern liefert die Bausteine, das Pack Reihenfolge, Titel und Überschriften.
-  function makePdf(j, tpl) {
+  // Unterschriebener Bericht: die beim Abschluss erzeugte Datei, sonst neu erzeugen
+  function pdfFile(j, t) {
+    const f = j.frozen && j.frozen[t.id];
+    if (f && /^data:application\/pdf;[^,]*base64,/.test(f.data)) {
+      const bin = atob(f.data.split(",")[1]); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return { blob: new Blob([u], { type: "application/pdf" }), name: f.name };
+    }
+    const blob = makePdf(j, t); return blob ? { blob, name: pdfName(j, t) } : null;
+  }
+  function makePdf(j, tpl, asUri) {
     tpl = tpl || Reports.forJob(j, P)[0];
     const J = window.jspdf && window.jspdf.jsPDF;
-    if (!J) { toast(T("PDF-Baustein noch nicht geladen. Bitte einmal mit Netz öffnen.")); return null; }
+    if (!J) { toast(T("PDF-Baustein fehlt. Bitte die App einmal schließen und neu öffnen.")); return null; }
     const doc = new J({ unit: "mm", format: "a4" });
     const W = 210, M = 16, CW = W - 2 * M; let y = M;
     const title = Reports.title(j, P, tpl), heads = tpl.heads || {};
@@ -3445,6 +3629,7 @@ window.DEMO_JOBS = function () {
         rule(); need(56);
         if (tpl.confirm) txt(tpl.confirm, 9.5, false, MUTED);
         txt(T("Unterschrift {who}", { who: P.labels.customer }), 11, true);
+        if (j.absent && !j.signature) { txt(T("{who} nicht anwesend – ohne Bestätigung.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }), 10.5, true); if (j.absentReason) txt(T("Grund") + ": " + j.absentReason, 9.5, false, MUTED); return; }
         if (j.signature) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) {} y += 31; }
         else y += 20;
         doc.setDrawColor(INK); doc.line(M, y, M + 80, y); y += 4;
@@ -3454,7 +3639,7 @@ window.DEMO_JOBS = function () {
     Reports.sections(j, P, tpl).forEach((id) => { if (sec[id]) sec[id](); });
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(MUTED); doc.text(title + " · " + j.customer.name + " · " + T("Erstellt mit {x}", { x: brandName() }) + " · " + T("Seite {i}/{n}", { i, n }), M, 297 - 8); }
-    return doc.output("blob");
+    return asUri ? doc.output("datauristring") : doc.output("blob");
   }
   // Excel in Österreich/Deutschland erwartet „;“, im englischen Raum „,“
   const csvSep = () => (fmtNum(1.5).indexOf(",") >= 0 ? ";" : ",");
@@ -3478,6 +3663,7 @@ window.DEMO_JOBS = function () {
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
     photo: () => pickPhoto("draft"),
+    gallery: () => pickPhoto("draft", true),
     assetphoto: () => pickPhoto("asset"),
     plate: () => {
       const a = job().asset, vals = {};
@@ -3657,7 +3843,7 @@ window.DEMO_JOBS = function () {
     },
     viewOrig: () => { S.viewer.showOrig = !S.viewer.showOrig; render(); },
     viewClose: () => { S.viewer = null; render(); },
-    togglerec: () => { S.settings.recordAudio = S.settings.recordAudio === false; save(); render(); },
+    togglerec: () => { S.settings.recordAudio = S.settings.recordAudio !== true; save(); render(); },
     exportjson: async () => {
       const data = JSON.stringify({ app: "feldapp", pack: P.id, packVersion: P.version, at: new Date().toISOString(), jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, settings: S.settings, ext: S.ext });
       await deliverFile(new Blob([data], { type: "application/json" }), T("Sicherung") + "_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", T("Sicherung") + " " + brandName());
@@ -3672,9 +3858,14 @@ window.DEMO_JOBS = function () {
     import1: () => { importInput.click(); },
     import0: () => { S.importData = null; render(); },
     import2: async () => {
-      const d = S.importData; S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; S.usage = d.usage || {}; Object.assign(S.settings, d.settings || {});
-      if (d.ext) { S.ext = d.ext; applyExt(); }
-      S.importData = null; await save(); go("today"); toast(T("Sicherung eingespielt"));
+      const d = S.importData;
+      const old = { jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, settings: Object.assign({}, S.settings), ext: S.ext };
+      S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; S.usage = d.usage || {}; Object.assign(S.settings, d.settings || {});
+      if (d.ext) { S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, d.ext); applyExt(); }
+      S.importData = null;
+      // klappt das Speichern nicht, bleibt der bisherige Bestand
+      if (!(await save())) { Object.assign(S, old); applyExt(); await save(); render(); toast(T("Sicherung konnte nicht gespeichert werden. Der bisherige Stand bleibt.")); return; }
+      go("today"); toast(T("Sicherung eingespielt"));
     },
     leave: () => { const j = job(); j.leftAt = new Date().toISOString(); save(); render(); },
     checklist: () => go("checklist"),
@@ -3694,17 +3885,20 @@ window.DEMO_JOBS = function () {
     },
     finish: () => go("finish"),
     sigclear: () => { const j = job(); j.signature = null; j.signedAt = null; save(); render(); },
+    absent: () => { const j = job(); j.absent = !j.absent; save(); render(); },
     pdf: async (el) => {
       const j = el.dataset.job ? S.jobs.find((x) => x.id === el.dataset.job) : job(); if (!j) return;
       const tpl = tplById(el.dataset.doc) || Reports.forJob(j, P)[0];
-      const blob = makePdf(j, tpl); if (blob) await deliverFile(blob, pdfName(j, tpl), Reports.title(j, P, tpl) + " " + j.customer.name);
+      const f = pdfFile(j, tpl); if (f) await deliverFile(f.blob, f.name, Reports.title(j, P, tpl) + " " + j.customer.name);
     },
     close: () => {
       const j = job();
       const lack = Checklists.missingPhotos(j, P);
       if (lack.length) { toast(T("Pflicht-Foto fehlt: {x}. Bitte in der Checkliste nachholen.", { x: quote(lack[0].label) })); return; }
       if (toCust(j) && !validEmail(j.customer.email)) { toast(T("E-Mail-Adresse für den Bericht {to} fehlt oder stimmt nicht.", { to: P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) })); return; }
-      if (!j.signature) { toast(T("Bitte zuerst unterschreiben lassen.")); return; }
+      if (j.absent && !(j.absentReason || "").trim()) { toast(T("Bitte einen Grund eintragen, warum ohne Unterschrift abgeschlossen wird.")); return; }
+      if (!j.signature && !j.absent) { toast(T("Bitte zuerst unterschreiben lassen.")); return; }
+      if (j.absent) { j.signature = null; j.signedAt = null; }
       if (!j.leftAt) j.leftAt = new Date().toISOString();
       j.closedAt = new Date().toISOString();
       const mats = aggregateMaterials(j.entries); const k = kindOf(j.kind);
@@ -3715,11 +3909,18 @@ window.DEMO_JOBS = function () {
       const body = jobHead(j) + "\n\n" + (j.departedAt ? T("Losgefahren") + " " + tFmt(j.departedAt) + " · " + T("Fahrzeit") + " " + dur(j.departedAt, j.arrivedAt) + "\n" : "") + T("Angekommen") + " " + tFmt(j.arrivedAt) + " · " + T("fertig") + " " + tFmt(j.leftAt) + " · " + T("Arbeitszeit") + " " + dur(j.arrivedAt, j.leftAt) + crewTxt +
         (extra.length ? "\n\n" + extra.join("\n") : "") +
         "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\n" + T("Material gesamt") + ":\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (" + T("zu bestellen") + ")" : "")).join("\n") : "") +
-        "\n\n" + T("Unterschrieben von {who} um {t}. Im Anhang als PDF: {docs}.", { who: j.signer || P.labels.customer, t: tFmt(j.signedAt), docs: docs.map((t) => Reports.title(j, P, t)).join(", ") });
+        "\n\n" + (j.absent
+          ? T("Ohne Unterschrift ({who} nicht anwesend: {why}). Im Anhang als PDF: {docs}.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase(), why: (j.absentReason || "").trim(), docs: docs.map((t) => Reports.title(j, P, t)).join(", ") })
+          : T("Unterschrieben von {who} um {t}. Im Anhang als PDF: {docs}.", { who: j.signer || P.labels.customer, t: tFmt(j.signedAt), docs: docs.map((t) => Reports.title(j, P, t)).join(", ") }));
       queue("buero", k.report + ": " + j.customer.name + " · " + T("zur Verrechnung"), body, j.id, j.id, docs.map((t) => t.id));
       const cust = toCust(j);
       if (cust) queueCustomer(j, k, docs);
-      save(); go("job"); toast(T("{x} liegt im Postausgang", { x: k.report }) + (cust ? " · " + T("für Büro und {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) : ""));
+      // Die unterschriebenen Berichte werden jetzt einmal erzeugt und unverändert aufbewahrt: spätere Änderungen an Name, Betrieb oder Sprache ändern sie nicht mehr
+      j.frozen = {}; docs.forEach((t) => { const uri = makePdf(j, t, true); if (uri) j.frozen[t.id] = { name: pdfName(j, t), data: uri }; });
+      save().then((ok) => {
+        go("job");
+        if (ok) toast(T("{x} liegt im Postausgang", { x: k.report }) + (cust ? " · " + T("für Büro und {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) : ""));
+      });
     },
     tocust: () => { const j = job(); j.toCustomer = !toCust(j); save(); render(); },
     sendmsg: async (el) => {
@@ -3733,8 +3934,13 @@ window.DEMO_JOBS = function () {
           const share = { title: m.subject, text: m.body };
           if (m.attach) {
             const j = S.jobs.find((x) => x.id === m.attach);
-            const files = j ? msgDocs(m, j).map((t) => { const blob = makePdf(j, t); return blob && new File([blob], pdfName(j, t), { type: "application/pdf" }); }).filter(Boolean) : [];
-            if (files.length && (nativeShare() || (navigator.canShare && navigator.canShare({ files })))) share.files = files;
+            const want = j ? msgDocs(m, j) : [];
+            const files = want.map((t) => { const f = pdfFile(j, t); return f && new File([f.blob], f.name, { type: "application/pdf" }); }).filter(Boolean);
+            // fehlt ein Anhang, bleibt die Nachricht offen statt „übergeben“
+            if (files.length < want.length || (files.length && !(nativeShare() || (navigator.canShare && navigator.canShare({ files }))))) {
+              toast(T("Die PDF-Anhänge lassen sich hier nicht mitgeben. Bitte die Berichte im Einsatz einzeln als PDF speichern.")); copy(full); return;
+            }
+            if (files.length) share.files = files;
           }
           await shareAny(share); m.state = "übergeben"; save(); render(); toast(T("Übergeben"));
         } catch (e) { if (e.name !== "AbortError") copy(full); }
@@ -3851,6 +4057,7 @@ window.DEMO_JOBS = function () {
     else if (b.startsWith("settings.")) { S.settings[b.slice(9)] = el.value; save(); }
     else if (b.startsWith("nj.")) { S.newJob[b.slice(3)] = el.value; }
     else if (b === "signer") { job().signer = el.value; save(); }
+    else if (b === "absentReason") { job().absentReason = el.value; save(); }
     else if (b === "crewname") { const j = job(); const p = j.crew && j.crew[+el.dataset.i]; if (p) { p.name = el.value; save(); } }
     else if (b === "check") { const j = job(); const id = el.dataset.item; j.checklist.items[id] = Object.assign({}, j.checklist.items[id], { v: el.value }); save(); }
     else if (b === "plate.text" && S.plate) {
@@ -3983,6 +4190,7 @@ window.DEMO_JOBS = function () {
     render();
     await Speech.init();
     render();
+    nativeBack();
     // nicht in der App aus dem Store: dort kommt jede neue Version mit dem Update, ein Cache würde die alte zeigen
     if ("serviceWorker" in navigator && !window.claude && location.protocol === "https:" && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) navigator.serviceWorker.register("sw.js").catch(() => {});
   })();

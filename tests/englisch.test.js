@@ -128,3 +128,9 @@ test("Every pack file in docs/ registers itself under its language", () => {
   assert.deepEqual(files.sort(), ["pack-shk.en.js", "pack-shk.js"]);
   assert.deepEqual(Object.keys(window.PACKS).sort(), ["de", "en"]);
 });
+
+test("Negative readings and fault code with a dot (consortium 30 Nov 2026)", () => {
+  const r = run("Flow minus 5 degrees, boiler showing F.28");
+  assert.equal(field(r, "code"), "F28");
+  assert.ok(String(field(r, "vorlauf")).startsWith("-5"), String(field(r, "vorlauf")));
+});

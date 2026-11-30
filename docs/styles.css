@@ -495,3 +495,9 @@ table.mt .num { text-align: right; }
 details.favs > summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; color: var(--water); }
 details.favs .toggles { padding-top: 6px; }
 details.favs .toggle svg { color: var(--warn); fill: currentColor; }
+a.btn { text-decoration: none; }
+/* Heute: weitere Einsätze aufklappbar (offen von früher, später, frühere Berichte) */
+details.more > summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; font-family: var(--f-head); }
+details.more > summary::after { content: " ▾"; margin-left: 4px; }
+details.more[open] > summary::after { content: " ▴"; }
+details.more .day .h { font-size: .78rem; }

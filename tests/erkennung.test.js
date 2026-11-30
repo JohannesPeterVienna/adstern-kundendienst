@@ -52,3 +52,13 @@ test("Ohne Bauteil im Satz gilt die Anlage des Einsatzes, aber unsicher", () => 
   assert.equal(r.component.id, "therme");
   assert.equal(r.component.sure, false);
 });
+
+// KI-Konsortium 30.11.2026 (Codex): Vorzeichen und Störcode mit Punkt
+test("Minusgrade bleiben negativ, Störcode auch als „F.28“", () => {
+  assert.equal(field(run("Vorlauf minus 5 Grad"), "vorlauf"), "-5");
+  assert.equal(field(run("Vorlauf -5 Grad"), "vorlauf"), "-5");
+  assert.equal(field(run("Vorlauf 55 Grad"), "vorlauf"), "55");
+  assert.equal(field(run("Vorlauf-Temperatur 60 Grad"), "vorlauf"), "60");
+  assert.equal(field(run("Therme zeigt F.28"), "code"), "F28");
+  assert.equal(field(run("Therme zeigt F 28"), "code"), "F28");
+});

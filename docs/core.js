@@ -275,7 +275,11 @@
       if (z) { push("0", ms.unit, z); work = work.replace(z, " "); return; }
       const m = new RegExp(ms.pattern, "i").exec(work);
       if (m) {
-        const v = toNum(m.slice(1).find((g) => g != null));
+        const g = m.slice(1).find((x) => x != null);
+        let v = toNum(g);
+        // Vorzeichen: „-5“, „− 5“ oder „minus 5“ direkt vor der Zahl (Wörter aus dem Pack, sonst „minus“)
+        const before = m[0].slice(0, m[0].indexOf(g)).toLowerCase();
+        if (!isNaN(v) && new RegExp("(?:[-−]|(?:^|[^a-zäöüß])(?:" + ((pack.minusWords || ["minus"]).map(escRe).join("|")) + "))\\s*$").test(before)) v = -v;
         if (!isNaN(v)) {
           const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
           push(fmtNum(v, pack.lang), alt ? alt.unit : ms.unit, m[0]);
@@ -406,7 +410,7 @@
   const native = (name) => { const C = typeof window !== "undefined" && window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins ? C.Plugins[name] || null : null; };
   const Speech = {
     kind: "none",
-    _dict: null, _nat: null, _last: "",
+    _dict: null, _nat: null, _last: "", _active: false, _sid: null, _ptt: false,
     _rec: null,
     _handlers: null,
     async init() {
@@ -426,15 +430,32 @@
         const N = native("SpeechRecognition");
         if (N && (await N.available()).available) {
           this._nat = N; this.kind = "native";
-          N.addListener("partialResults", (e) => { const t = (e.matches || [])[0] || ""; this._last = t; this._handlers && this._handlers.partial(t); });
+          // Android 13+ hört mit keepListeningMs über Sprechpausen weiter: fertige Abschnitte kommen in „accumulated“, der laufende in matches
+          N.addListener("partialResults", (e) => {
+            if (!this._active) return;
+            const t = [e.accumulated || "", (e.matches || [])[0] || ""].filter(Boolean).join(" ").trim();
+            if (!t && e.matches === undefined) return;
+            this._last = t; this._handlers && this._handlers.partial(t);
+          });
           N.addListener("listeningState", (e) => {
             const h = this._handlers; if (!h) return;
-            if (e.status === "started") h.state("listening");
-            if (e.status === "stopped") { const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
+            if (e.status === "started") { this._sid = e.sessionId; if (this._active) h.state("listening"); }
+            if (e.status === "stopped") {
+              if (e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
+              if (!this._active) return;
+              this._active = false; const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped");
+            }
           });
+          // Fehlercodes genau zuordnen: Android liefert NO_MATCH/SPEECH_TIMEOUT/NETWORK_TIMEOUT…, iOS DOMAIN_CODE (z. B. KAFASSISTANTERRORDOMAIN_1110 = nichts gehört)
           N.addListener("error", (e) => {
-            const h = this._handlers; if (!h) return; const c = String((e && e.code) || "").toLowerCase();
-            h.error(/permission|denied|not_?allowed/.test(c) ? "not_granted" : /no.?(speech|match)|timeout/.test(c) ? "no_speech" : /busy|audio/.test(c) ? "audio_conflict" : "upstream_error");
+            const h = this._handlers; if (!h || !this._active) return; const c = String((e && e.code) || "").toUpperCase();
+            const kind = /INSUFFICIENT_PERMISSIONS|PERMISSION|DENIED|NOT_?ALLOWED/.test(c) ? "not_granted"
+              : /^(NO_MATCH|SPEECH_TIMEOUT)$|^KAFASSISTANTERRORDOMAIN_(1110|203)$|^KLSRERRORDOMAIN_301$/.test(c) ? "no_speech"
+              : /^(AUDIO|RECOGNIZER_BUSY)$/.test(c) ? "audio_conflict"
+              : /^(NETWORK|NETWORK_TIMEOUT|SERVER|SERVER_DISCONNECTED)$/.test(c) ? "network" : "upstream_error";
+            const t = this._last; this._last = ""; this._active = false; // das folgende „stopped“ gehört zu diesem Fehler
+            if (t && kind !== "not_granted") { h.partial(""); h.final(" " + t); }
+            h.error(kind);
           });
           return;
         }
@@ -451,11 +472,34 @@
         return;
       }
       if (this.kind === "native") {
-        const N = this._nat; this._last = ""; handlers.state("starting");
+        const N = this._nat; this._last = ""; this._active = true; this._sid = null; handlers.state("starting");
+        const opts = { language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 };
+        const C = window.Capacitor, android = C && C.getPlatform && C.getPlatform() === "android";
+        const av = android ? +((navigator.userAgent.match(/Android (\d+)/) || [])[1] || 0) : 0;
+        // Android 13+: segmentierte Sitzung bis zu 2 Minuten; ältere Android: neu starten, solange gesprochen wird
+        this._ptt = android && av > 0 && av < 13;
+        if (android && !this._ptt) opts.keepListeningMs = 120000;
+        if (this._ptt) opts.continuousPTT = true;
         N.requestPermissions().then((p) => {
-          if (p && p.speechRecognition && p.speechRecognition !== "granted") { handlers.error("not_granted"); return; }
-          return N.start({ language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 });
-        }).catch(() => handlers.error("upstream_error"));
+          if (p && p.speechRecognition && p.speechRecognition !== "granted") { this._active = false; handlers.error("not_granted"); return; }
+          if (!this._active) return; // schon wieder losgelassen
+          if (this._ptt && N.setPTTState) N.setPTTState({ held: true }).catch(() => {});
+          // iPhone: wenn die Sprache auf dem Gerät erkannt werden kann, dort erkennen (kein Ton an Apple, geht auch ohne Netz)
+          if (android || !N.isOnDeviceRecognitionAvailable) return N.start(opts);
+          const key = opts.language;
+          const ond = this._ond && key in this._ond ? Promise.resolve(this._ond[key])
+            : N.isOnDeviceRecognitionAvailable({ language: key, preferLegacyRecognizer: true }).then((r) => !!(r && r.available)).catch(() => false);
+          return ond.then((on) => {
+            (this._ond = this._ond || {})[key] = on;
+            if (!this._active) return;
+            if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = true; }
+            return N.start(opts);
+          });
+        }).catch((err) => {
+          // stop() während „Mikrofon startet…“ lehnt den Start ab: das ist kein Fehler
+          if (!this._active || /stopped before/i.test(String((err && err.message) || err))) return;
+          this._active = false; handlers.error("upstream_error");
+        });
         return;
       }
       if (this.kind === "webspeech") {
@@ -480,7 +524,15 @@
     },
     stop() {
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
-      if (this.kind === "native" && this._nat) return this._nat.stop().catch(() => {});
+      if (this.kind === "native" && this._nat) {
+        if (this._ptt && this._nat.setPTTState) this._nat.setPTTState({ held: false }).catch(() => {});
+        if (this._active && this._sid == null) {
+          // noch nicht gestartet (Berechtigung oder Start läuft): selbst beenden, das Plugin meldet dann nichts mehr
+          this._active = false; const h = this._handlers, t = this._last; this._last = "";
+          if (h) { h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
+        }
+        return this._nat.stop().catch(() => {});
+      }
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }
       return Promise.resolve();
     },

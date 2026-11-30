@@ -32,8 +32,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Fotos vom Einsatz (Kamera über das Datei-Feld der App) und Sprechen statt Tippen -->
-    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Sprechen statt Tippen. Fotos: ohne CAMERA-Recht öffnet das Datei-Feld die Kamera-App des Handys
+         (mit dem Recht im Manifest müsste die App selbst fragen, und nach einer Ablehnung bliebe der Foto-Knopf stumm) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -41,6 +41,10 @@
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- Android 11+: Kamera-App für Fotos aus dem Datei-Feld finden -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
     </queries>
 </manifest>
