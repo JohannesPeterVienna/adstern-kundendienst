@@ -754,6 +754,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Sprache: {x}": "Language: {x}",
       "Spracherkennung": "Speech",
       "Spracherkennung des Browsers": "Browser speech recognition",
+      "Spracherkennung des Handys": "Phone speech recognition",
       "Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal.": "Speech recognition can't be reached right now. Type the text or try again later.",
       "Status": "Status",
       "Std.": "h",
@@ -2042,10 +2043,12 @@ window.DEMO_JOBS = function () {
     },
   };
 
-  /* ---------- Sprache: claude.ai-Diktat, Browser-Spracherkennung oder Tastatur ---------- */
+  /* ---------- Sprache: claude.ai-Diktat, Spracherkennung des Handys (App aus dem Store), des Browsers oder Tastatur ---------- */
+  // In der App aus dem Store (Capacitor) liegen die nativen Teile unter window.Capacitor.Plugins
+  const native = (name) => { const C = typeof window !== "undefined" && window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins ? C.Plugins[name] || null : null; };
   const Speech = {
     kind: "none",
-    _dict: null,
+    _dict: null, _nat: null, _last: "",
     _rec: null,
     _handlers: null,
     async init() {
@@ -2061,6 +2064,19 @@ window.DEMO_JOBS = function () {
           }
         }
       } catch (e) { /* weiter */ }
+      try {
+        const N = native("SpeechRecognition");
+        if (N && (await N.available()).available) {
+          this._nat = N; this.kind = "native";
+          N.addListener("partialResults", (e) => { const t = (e.matches || [])[0] || ""; this._last = t; this._handlers && this._handlers.partial(t); });
+          N.addListener("listeningState", (e) => {
+            const h = this._handlers; if (!h) return;
+            if (e.status === "started") h.state("listening");
+            if (e.status === "stopped") { const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
+          });
+          return;
+        }
+      } catch (e) { /* weiter */ }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SR && !window.claude) this.kind = "webspeech";
     },
@@ -2070,6 +2086,14 @@ window.DEMO_JOBS = function () {
       this._handlers = handlers;
       if (this.kind === "dictation") {
         this._dict.start().catch((err) => handlers.error(err && err.code || "upstream_error"));
+        return;
+      }
+      if (this.kind === "native") {
+        const N = this._nat; this._last = ""; handlers.state("starting");
+        N.requestPermissions().then((p) => {
+          if (p && p.speechRecognition && p.speechRecognition !== "granted") { handlers.error("not_granted"); return; }
+          return N.start({ language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 });
+        }).catch(() => handlers.error("upstream_error"));
         return;
       }
       if (this.kind === "webspeech") {
@@ -2094,6 +2118,7 @@ window.DEMO_JOBS = function () {
     },
     stop() {
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
+      if (this.kind === "native" && this._nat) return this._nat.stop().catch(() => {});
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }
       return Promise.resolve();
     },
@@ -2101,7 +2126,7 @@ window.DEMO_JOBS = function () {
 
   /* ---------- Original-Aufnahme: läuft neben der Erkennung mit (nur eigenständige App) ---------- */
   const Recorder = {
-    supported: !!(typeof navigator !== "undefined" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") && !(typeof window !== "undefined" && window.claude),
+    supported: !!(typeof navigator !== "undefined" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") && !(typeof window !== "undefined" && window.claude) && !native("SpeechRecognition"),
     _rec: null, _stream: null, _chunks: [], _t0: 0, _starting: null,
     start() {
       if (!this.supported || this._rec || this._starting) return;
@@ -2955,7 +2980,7 @@ window.DEMO_JOBS = function () {
         extCard() +
         fieldTestCard() +
         '<section class="card"><h3>' + esc(T("Gerät")) + "</h3><dl class=\"kv\"><dt>" + esc(T("Speicher")) + "</dt><dd>" + esc({ idb: T("IndexedDB (groß, dauerhaft)"), ls: T("Browser-Speicher (klein)"), ram: T("Nur im Arbeitsspeicher") }[Store.kind] || Store.kind) + "</dd><dt>" + esc(T("Spracherkennung")) + "</dt><dd>" +
-        esc({ dictation: T("claude.ai-Diktat"), webspeech: T("Spracherkennung des Browsers"), none: T("Mikrofon der Tastatur") }[Speech.kind]) +
+        esc({ dictation: T("claude.ai-Diktat"), native: T("Spracherkennung des Handys"), webspeech: T("Spracherkennung des Browsers"), none: T("Mikrofon der Tastatur") }[Speech.kind]) +
         "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>" + esc(T("Gelernt")) + "</dt><dd>" + esc(T("{n} Korrekturen", { n: Object.keys(S.learned).length })) + "</dd></dl>" +
         (Recorder.supported ? '<button class="toggle" data-a="togglerec" aria-pressed="' + (s.recordAudio !== false) + '">' + ic("mic") + esc(T("Original-Aufnahme mitspeichern")) + "</button>" +
           '<p class="small muted" style="margin:0">' + esc(T("Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.")) + "</p>" : "") + "</section>" +
@@ -3220,7 +3245,18 @@ window.DEMO_JOBS = function () {
   function pickPhoto(target) { photoTarget = target; fileInput.multiple = target === "draft"; fileInput.click(); }
 
   /* ---------- Teilen, Kopieren, PDF ---------- */
-  function canShare() { return !window.claude && !!navigator.share; }
+  // App aus dem Store (Capacitor): Teilen über das Teilen-Menü des Handys, Dateien vorher in den Cache schreiben
+  const nativeShare = () => { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Share && C.Plugins.Filesystem ? C.Plugins : null; };
+  const b64 = (blob) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(blob); });
+  async function shareAny(d) {
+    const N = nativeShare();
+    if (!N) return navigator.share(d);
+    const files = [];
+    for (const f of d.files || []) files.push((await N.Filesystem.writeFile({ path: f.name, data: await b64(f), directory: "CACHE" })).uri);
+    try { await N.Share.share(Object.assign({ title: d.title, text: d.text, dialogTitle: d.title }, files.length ? { files } : {})); }
+    catch (e) { const a = new Error(e && e.message); a.name = /cancel/i.test(String(e && e.message)) ? "AbortError" : "Error"; throw a; }
+  }
+  function canShare() { return !window.claude && (!!navigator.share || !!nativeShare()); }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); toast(T("Text kopiert. In Mail oder WhatsApp einfügen.")); return true; }
     catch (e) { toast(T("Kopieren nicht möglich. Text bitte markieren.")); return false; }
@@ -3232,7 +3268,7 @@ window.DEMO_JOBS = function () {
         if (dl) { await dl.save({ filename, data: blob }); toast(T("PDF gespeichert")); return true; }
       }
       const file = new File([blob], filename, { type: blob.type });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename, text: text || "" }); return true; }
+      if (nativeShare() || (navigator.canShare && navigator.canShare({ files: [file] }))) { await shareAny({ files: [file], title: filename, text: text || "" }); return true; }
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
       return true;
     } catch (e) {
@@ -3695,9 +3731,9 @@ window.DEMO_JOBS = function () {
           if (m.attach) {
             const j = S.jobs.find((x) => x.id === m.attach);
             const files = j ? msgDocs(m, j).map((t) => { const blob = makePdf(j, t); return blob && new File([blob], pdfName(j, t), { type: "application/pdf" }); }).filter(Boolean) : [];
-            if (files.length && navigator.canShare && navigator.canShare({ files })) share.files = files;
+            if (files.length && (nativeShare() || (navigator.canShare && navigator.canShare({ files })))) share.files = files;
           }
-          await navigator.share(share); m.state = "übergeben"; save(); render(); toast(T("Übergeben"));
+          await shareAny(share); m.state = "übergeben"; save(); render(); toast(T("Übergeben"));
         } catch (e) { if (e.name !== "AbortError") copy(full); }
       } else if (await copy(full)) { /* bleibt „wartet“, bis „Ist erledigt“ getippt wird */ }
     },
@@ -3944,7 +3980,8 @@ window.DEMO_JOBS = function () {
     render();
     await Speech.init();
     render();
-    if ("serviceWorker" in navigator && !window.claude && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+    // nicht in der App aus dem Store: dort kommt jede neue Version mit dem Update, ein Cache würde die alte zeigen
+    if ("serviceWorker" in navigator && !window.claude && location.protocol === "https:" && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
 })();
 

@@ -1,0 +1,30 @@
+# Baut die Android-App (Testversion, nicht signiert für den Store) aus docs/ und legt die APK als Download an den Lauf.
+# Zum Installieren: Lauf öffnen → Artifacts → „app-debug“ herunterladen, entpacken, APK am Handy öffnen.
+name: Android-Testversion
+on:
+  push:
+    branches: [main, store-huelle]
+    paths: ["docs/**", "android/**", "capacitor.config.json", "package.json", "package-lock.json", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npx cap sync android
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

@@ -1,0 +1,6 @@
+/* Deutsche Texte für die Berechtigungs-Abfragen. In Xcode einmal zum Projekt hinzufügen (siehe STORE.md). */
+"CFBundleDisplayName" = "Servicebericht";
+"NSCameraUsageDescription" = "Fotos vom Einsatz (Gerät, Typenschild, Mängel) kommen in den Bericht.";
+"NSMicrophoneUsageDescription" = "Sie sprechen Ihre Notizen, statt zu tippen.";
+"NSSpeechRecognitionUsageDescription" = "Ihre gesprochenen Notizen werden zu Text und Feldern im Bericht.";
+"NSPhotoLibraryUsageDescription" = "Vorhandene Fotos für den Bericht auswählen.";

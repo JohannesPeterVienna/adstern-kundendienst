@@ -248,6 +248,7 @@
       "Sprache: {x}": "Language: {x}",
       "Spracherkennung": "Speech",
       "Spracherkennung des Browsers": "Browser speech recognition",
+      "Spracherkennung des Handys": "Phone speech recognition",
       "Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal.": "Speech recognition can't be reached right now. Type the text or try again later.",
       "Status": "Status",
       "Std.": "h",

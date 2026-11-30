@@ -11,7 +11,7 @@ const EN = window.PACKS.en;
 // „Keller“ ist im Kern der Name der dunklen Anzeige (Hell, Keller, Sonne), kein Raum aus dem Pack
 // Eintragsarten wie Arbeit, Mangel, Folgetermin sind Abläufe jedes Gewerks; Baujahr hat jedes Gerät; "type" ist ein Wort im Code
 const ERLAUBT = new Set(["speicher", "filter", "sieb", "fitting", "steuerung", "elektronik", "material", "dichtung", "pumpe", "lager", "termin", "angebot", "rechnung", "keller",
-  "arbeit", "messwerte", "mangel", "folgetermin", "in ordnung", "baujahr", "type"]);
+  "arbeit", "messwerte", "mangel", "folgetermin", "in ordnung", "baujahr", "type", "split"]); // split: String-Methode im Code
 
 function packTerms(P, erlaubt) {
   const t = new Set();

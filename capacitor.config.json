@@ -1,0 +1,8 @@
+{
+  "appId": "at.adstern.feldapp",
+  "appName": "Servicebericht",
+  "webDir": "docs",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" },
+  "plugins": {}
+}

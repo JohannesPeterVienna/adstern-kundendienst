@@ -401,10 +401,12 @@
     },
   };
 
-  /* ---------- Sprache: claude.ai-Diktat, Browser-Spracherkennung oder Tastatur ---------- */
+  /* ---------- Sprache: claude.ai-Diktat, Spracherkennung des Handys (App aus dem Store), des Browsers oder Tastatur ---------- */
+  // In der App aus dem Store (Capacitor) liegen die nativen Teile unter window.Capacitor.Plugins
+  const native = (name) => { const C = typeof window !== "undefined" && window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins ? C.Plugins[name] || null : null; };
   const Speech = {
     kind: "none",
-    _dict: null,
+    _dict: null, _nat: null, _last: "",
     _rec: null,
     _handlers: null,
     async init() {
@@ -420,6 +422,19 @@
           }
         }
       } catch (e) { /* weiter */ }
+      try {
+        const N = native("SpeechRecognition");
+        if (N && (await N.available()).available) {
+          this._nat = N; this.kind = "native";
+          N.addListener("partialResults", (e) => { const t = (e.matches || [])[0] || ""; this._last = t; this._handlers && this._handlers.partial(t); });
+          N.addListener("listeningState", (e) => {
+            const h = this._handlers; if (!h) return;
+            if (e.status === "started") h.state("listening");
+            if (e.status === "stopped") { const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
+          });
+          return;
+        }
+      } catch (e) { /* weiter */ }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SR && !window.claude) this.kind = "webspeech";
     },
@@ -429,6 +444,14 @@
       this._handlers = handlers;
       if (this.kind === "dictation") {
         this._dict.start().catch((err) => handlers.error(err && err.code || "upstream_error"));
+        return;
+      }
+      if (this.kind === "native") {
+        const N = this._nat; this._last = ""; handlers.state("starting");
+        N.requestPermissions().then((p) => {
+          if (p && p.speechRecognition && p.speechRecognition !== "granted") { handlers.error("not_granted"); return; }
+          return N.start({ language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 });
+        }).catch(() => handlers.error("upstream_error"));
         return;
       }
       if (this.kind === "webspeech") {
@@ -453,6 +476,7 @@
     },
     stop() {
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
+      if (this.kind === "native" && this._nat) return this._nat.stop().catch(() => {});
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }
       return Promise.resolve();
     },
@@ -460,7 +484,7 @@
 
   /* ---------- Original-Aufnahme: läuft neben der Erkennung mit (nur eigenständige App) ---------- */
   const Recorder = {
-    supported: !!(typeof navigator !== "undefined" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") && !(typeof window !== "undefined" && window.claude),
+    supported: !!(typeof navigator !== "undefined" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") && !(typeof window !== "undefined" && window.claude) && !native("SpeechRecognition"),
     _rec: null, _stream: null, _chunks: [], _t0: 0, _starting: null,
     start() {
       if (!this.supported || this._rec || this._starting) return;
