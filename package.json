@@ -8,7 +8,8 @@
     "start": "cd docs && python3 -m http.server 8080",
     "cap:sync": "npx cap sync",
     "android": "npx cap open android",
-    "ios": "npx cap open ios"
+    "ios": "npx cap open ios",
+    "postinstall": "node scripts/patch-plugins.js"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.0.0"
