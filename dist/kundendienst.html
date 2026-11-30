@@ -1,0 +1,1531 @@
+<title>Kundendienst Feld-App</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+/* Feld-App · Kundendienst
+   Layout: eine Spalte, Kopfzeile oben, Haupt-Aktion unten in der Daumenzone. */
+:root {
+  --bg: #eef2f4;
+  --surface: #ffffff;
+  --surface-2: #f6f8f9;
+  --ink: #10202b;
+  --muted: #566875;
+  --line: #d3dce1;
+  --accent: #a9481f;      /* Kupfer */
+  --accent-ink: #ffffff;
+  --accent-soft: #f6e4da;
+  --water: #1b5a77;       /* Leitungswasser-Petrol */
+  --water-soft: #dcecf3;
+  --ok: #1d7347;
+  --ok-soft: #dcf1e5;
+  --warn: #c98a00;
+  --warn-soft: #fff3cf;
+  --bad: #b42318;
+  --bad-soft: #fde4e1;
+  --shadow: 0 1px 2px rgba(16, 32, 43, .08), 0 4px 14px rgba(16, 32, 43, .06);
+  --f-head: "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --f-body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --tap: 56px;
+  --tap-xl: 72px;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151b; --surface: #16212a; --surface-2: #1c2933; --ink: #e9eff3; --muted: #97a8b4; --line: #2b3a45;
+    --accent: #e27a4b; --accent-ink: #1a0d06; --accent-soft: #3a2419; --water: #63aecf; --water-soft: #173141;
+    --ok: #52c58e; --ok-soft: #15362a; --warn: #f2c14e; --warn-soft: #3a2f10; --bad: #f2786c; --bad-soft: #3d1c19;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151b; --surface: #16212a; --surface-2: #1c2933; --ink: #e9eff3; --muted: #97a8b4; --line: #2b3a45;
+  --accent: #e27a4b; --accent-ink: #1a0d06; --accent-soft: #3a2419; --water: #63aecf; --water-soft: #173141;
+  --ok: #52c58e; --ok-soft: #15362a; --warn: #f2c14e; --warn-soft: #3a2f10; --bad: #f2786c; --bad-soft: #3d1c19;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4); color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.45 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--water); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--f-head); line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: 1.35rem; font-weight: 700; }
+h2 { font-size: 1.2rem; font-weight: 700; }
+h3 { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: .88rem; }
+
+/* ---------- Gerüst ---------- */
+#app { min-height: 100%; display: flex; flex-direction: column; }
+.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+  display: flex; align-items: center; gap: 8px;
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  min-height: 60px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.top .title { flex: 1; min-width: 0; }
+.top .title h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .title .sub { font-size: .85rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iconbtn {
+  width: var(--tap); height: var(--tap); flex: none; border: 0; border-radius: 12px;
+  background: transparent; display: grid; place-items: center; color: var(--ink);
+}
+.iconbtn:active { background: var(--surface-2); }
+.iconbtn svg { width: 28px; height: 28px; }
+
+.sync { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 20px; border: 0;
+  font-size: .85rem; font-weight: 600; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.sync .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.sync.ok .dot { background: var(--ok); }
+.sync.wait .dot { background: var(--muted); }
+.sync.attn { color: var(--accent); } .sync.attn .dot { background: var(--accent); }
+
+main {
+  flex: 1; display: flex; flex-direction: column; gap: 16px;
+  padding-block: 16px 140px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  max-width: 720px; width: 100%; margin: 0 auto;
+}
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(to top, var(--bg) 70%, transparent);
+  display: flex; gap: 10px; justify-content: center;
+}
+.dock > * { max-width: 688px; }
+
+/* ---------- Knöpfe ---------- */
+.btn {
+  min-height: var(--tap); padding: 0 18px; border-radius: var(--r); border: 2px solid var(--line);
+  background: var(--surface); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-family: var(--f-head); font-size: 1.1rem; letter-spacing: .01em;
+}
+.btn svg { width: 24px; height: 24px; flex: none; }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.water { background: var(--water); border-color: var(--water); color: var(--surface); }
+.btn.xl { min-height: var(--tap-xl); font-size: 1.3rem; flex: 1; border-radius: 18px; }
+.btn.block { width: 100%; }
+.btn.ghost { background: transparent; }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row > .btn { flex: 1 1 140px; }
+
+/* ---------- Karten ---------- */
+.card { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.section { display: flex; flex-direction: column; gap: 10px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+
+.job {
+  display: grid; grid-template-columns: 64px 1fr; gap: 4px 14px; text-align: left; width: 100%;
+  border: 0; background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px;
+  border-left: 6px solid var(--line);
+}
+.job.k-stoerung { border-left-color: var(--bad); }
+.job.k-wartung { border-left-color: var(--water); }
+.job.k-reparatur { border-left-color: var(--accent); }
+.job .time { grid-row: span 3; font-family: var(--f-head); font-weight: 700; font-size: 1.35rem; }
+.job .who { font-weight: 700; font-size: 1.1rem; }
+.job .where { color: var(--muted); font-size: .95rem; }
+.job .what { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.job.done { opacity: .6; }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700;
+  background: var(--surface-2); color: var(--muted); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.water { background: var(--water-soft); color: var(--water); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); }
+.pill.warn { background: var(--warn-soft); color: var(--ink); }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: .98rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.links { display: flex; gap: 10px; flex-wrap: wrap; }
+.links a { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 12px;
+  background: var(--water-soft); color: var(--water); font-weight: 700; text-decoration: none; }
+.links a svg { width: 20px; height: 20px; }
+
+/* Zeitstempel ankommen / fertig */
+.clock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.clock .btn { flex-direction: column; gap: 0; min-height: 76px; font-size: 1rem; }
+.clock .btn b { font-size: 1.4rem; }
+.clock .btn.set { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+
+/* Kacheln */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.tile { min-height: 92px; border-radius: var(--r); border: 2px solid var(--line); background: var(--surface);
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 12px 14px; text-align: left; }
+.tile svg { width: 28px; height: 28px; color: var(--accent); margin-bottom: 4px; }
+.tile b { font-family: var(--f-head); font-size: 1.15rem; }
+.tile span { font-size: .85rem; color: var(--muted); }
+.tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+
+/* Zeitleiste der Einträge */
+.timeline { display: flex; flex-direction: column; gap: 10px; }
+.entry { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.entry .head { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.entry .text { font-style: italic; color: var(--muted); font-size: .95rem; }
+.thumbs { display: flex; gap: 8px; overflow-x: auto; }
+.thumbs img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; flex: none; background: var(--surface-2); }
+.chips-ro { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-ro { padding: 4px 10px; border-radius: 8px; background: var(--surface-2); font-size: .9rem; }
+.chip-ro b { font-weight: 700; }
+
+/* ---------- Erfassen ---------- */
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.photos .ph { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--surface-2); max-width: 100%; }
+.photos .ph img { width: 100%; height: 100%; object-fit: cover; }
+.photos .ph button { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
+.photos .ph button svg { width: 20px; height: 20px; }
+.addphoto { aspect-ratio: 1; border-radius: 12px; border: 2px dashed var(--line); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 700; color: var(--accent); max-width: 100%; }
+.addphoto svg { width: 34px; height: 34px; }
+.hint { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--water-soft); color: var(--water); font-size: .92rem; font-weight: 600; }
+.hint svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+
+.talk {
+  width: 100%; min-height: 128px; border-radius: 24px; border: 0; background: var(--water); color: var(--surface);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  font-family: var(--f-head); font-size: 1.3rem; font-weight: 700; user-select: none; -webkit-user-select: none; touch-action: none;
+}
+.talk svg { width: 44px; height: 44px; }
+.talk small { font-family: var(--f-body); font-weight: 500; font-size: .85rem; opacity: .85; }
+.talk.live { background: var(--bad); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--bad) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .talk.live { animation: none; } }
+textarea.say { width: 100%; min-height: 120px; resize: vertical; border-radius: var(--r); border: 2px solid var(--line); background: var(--surface); padding: 12px 14px; font-size: 1.05rem; line-height: 1.45; }
+textarea.say:focus { border-color: var(--water); outline: none; }
+.partial { color: var(--muted); font-style: italic; min-height: 1.4em; }
+
+/* ---------- Prüfen ---------- */
+.chips { display: flex; flex-direction: column; gap: 8px; }
+.chip {
+  min-height: var(--tap); width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+  border-radius: var(--r); border: 2px solid var(--line); background: var(--surface); padding: 8px 14px;
+}
+.chip .lab { width: 7.5em; flex: none; font-size: .85rem; color: var(--muted); font-weight: 600; }
+.chip .val { flex: 1; min-width: 0; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+.chip .val small { font-weight: 500; color: var(--muted); }
+.chip svg { width: 22px; height: 22px; color: var(--muted); flex: none; }
+.chip.unsure { border-color: var(--warn); background: var(--warn-soft); }
+.chip.unsure .lab::after { content: " · prüfen"; color: var(--warn); }
+.chip.empty .val { color: var(--muted); font-weight: 500; }
+.toggles { display: flex; gap: 8px; flex-wrap: wrap; }
+.toggle { min-height: 52px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+.toggle svg { width: 20px; height: 20px; }
+.toggle[aria-pressed="true"] { border-color: var(--water); background: var(--water-soft); color: var(--water); }
+.toggle.st-offen[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.toggle.st-erledigt[aria-pressed="true"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+
+/* Auswahl-Blatt */
+.sheet-back { position: fixed; inset: 0; background: rgba(5, 12, 18, .5); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+.sheet {
+  width: 100%; max-width: 720px; max-height: 86vh; overflow: auto; background: var(--surface); border-radius: 22px 22px 0 0;
+  padding-block: 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 14px;
+}
+.sheet .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); align-self: center; }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.opt { min-height: 60px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-2); font-weight: 700; padding: 8px 12px; text-align: left; }
+.opt.cur { border-color: var(--water); background: var(--water-soft); color: var(--water); }
+.qty { display: grid; grid-template-columns: var(--tap-xl) 1fr var(--tap-xl); gap: 10px; align-items: center; }
+.qty .btn { font-size: 2rem; min-height: var(--tap-xl); padding: 0; }
+.qty output { text-align: center; font-family: var(--f-head); font-size: 2.6rem; font-weight: 700; }
+input.field { width: 100%; min-height: var(--tap); border-radius: 12px; border: 2px solid var(--line); background: var(--surface); padding: 0 14px; font-size: 1.15rem; }
+input.field:focus { border-color: var(--water); outline: none; }
+
+/* ---------- Checkliste ---------- */
+.check { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.check .q { font-weight: 700; }
+.tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tri button { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-2); font-weight: 700; }
+.tri button[aria-pressed="true"].ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.tri button[aria-pressed="true"].bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.tri button[aria-pressed="true"].na { border-color: var(--muted); background: var(--surface-2); color: var(--ink); }
+.valrow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.valrow .unit { font-weight: 700; color: var(--muted); min-width: 3em; }
+.progress { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--ok); }
+
+/* ---------- Unterschrift ---------- */
+.sig { position: relative; border: 2px dashed var(--line); border-radius: var(--r); background: #fff; touch-action: none; height: 200px; max-width: 100%; }
+.sig canvas { width: 100%; height: 100%; display: block; border-radius: var(--r); }
+.sig .lbl { position: absolute; left: 14px; bottom: 34px; right: 14px; border-top: 1px solid #9aa7b0; padding-top: 4px; font-size: .8rem; color: #5b6872; pointer-events: none; }
+.sig img { width: 100%; height: 100%; object-fit: contain; }
+
+/* ---------- Postausgang ---------- */
+.msg { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.msg pre { margin: 0; white-space: pre-wrap; font: .9rem/1.45 var(--f-body); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; max-height: 220px; overflow: auto; }
+
+.toast { position: fixed; left: 50%; width: max-content; transform: translateX(-50%); bottom: calc(108px + env(safe-area-inset-bottom, 0px)); z-index: 60;
+  background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 600; display: flex; gap: 14px; align-items: center; max-width: calc(100% - 32px); box-shadow: var(--shadow); }
+.toast button { background: transparent; border: 0; color: var(--accent); font-weight: 800; min-height: 40px; }
+:root[data-theme="dark"] .toast button { color: var(--accent); }
+
+.empty-state { text-align: center; padding: 28px 12px; color: var(--muted); }
+.banner { background: var(--warn-soft); border-radius: 12px; padding: 10px 14px; font-size: .9rem; }
+.pack-note { font-size: .8rem; color: var(--muted); text-align: center; }
+
+</style>
+<div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+/*
+ * SHK-Pack (Kundendienst) – reine Konfiguration, kein Programmcode.
+ * Der Kern (core.js / app.js) kennt keinen einzigen SHK-Begriff.
+ * Ein neues Gewerk = eine neue Datei in genau diesem Format.
+ */
+window.PACK = {
+  id: "shk-kundendienst",
+  version: "0.1.0",
+  name: "SHK · Kundendienst",
+  locale: "de-AT",
+
+  labels: {
+    job: "Einsatz",
+    jobs: "Einsätze",
+    customer: "Kunde",
+    asset: "Anlage",
+    assetPhotoHint: "Typenschild fotografieren",
+    company: "Ihr Installateurbetrieb",
+  },
+
+  jobKinds: [
+    { id: "stoerung", label: "Störung", report: "Störungsbericht" },
+    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll" },
+    { id: "reparatur", label: "Reparatur", report: "Servicebericht" },
+  ],
+
+  entryTypes: [
+    { id: "befund", label: "Befund", sub: "Störung, Fehlercode", icon: "alert", photoHint: "Display mit Fehlercode und Typenschild fotografieren", route: [] },
+    { id: "arbeit", label: "Arbeit", sub: "erledigt, getauscht", icon: "wrench", photoHint: "Vorher und nachher fotografieren", route: [] },
+    { id: "material", label: "Material", sub: "bestellen, verbaut", icon: "box", photoHint: "Altteil oder Typenschild fotografieren", route: ["lager"] },
+    { id: "messung", label: "Messwerte", sub: "Druck, Abgas, °C", icon: "gauge", photoHint: "Messgerät oder Ausdruck fotografieren", route: [] },
+    { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", icon: "calendar", photoHint: "", route: ["buero"] },
+  ],
+
+  recipients: [
+    { id: "buero", label: "Büro" },
+    { id: "lager", label: "Lager / Einkauf" },
+    { id: "meister", label: "Meister" },
+  ],
+
+  // Bauteile (für die Zuordnung „worum geht's“)
+  components: [
+    { id: "therme", label: "Gastherme", syn: ["therme", "gastherme", "kombitherme", "brennwerttherme", "heizgerät", "heizgerat", "gasgerät"] },
+    { id: "kessel", label: "Kessel", syn: ["kessel", "gaskessel", "ölkessel", "pelletskessel", "heizkessel"] },
+    { id: "waermepumpe", label: "Wärmepumpe", syn: ["wärmepumpe", "warmepumpe", "luftwärmepumpe", "wp", "außeneinheit", "aussengerät", "außengerät"] },
+    { id: "boiler", label: "Boiler", syn: ["boiler", "speicher", "warmwasserspeicher", "warmwasserbereiter", "durchlauferhitzer"] },
+    { id: "pumpe", label: "Umwälzpumpe", syn: ["umwälzpumpe", "heizungspumpe", "pumpe"] },
+    { id: "mag", label: "Ausdehnungsgefäß", syn: ["ausdehnungsgefäß", "ausdehnungsgefäss", "ausdehnungsgefass", "expansionsgefäß", "expansionsgefäss", "mag"] },
+    { id: "sv", label: "Sicherheitsventil", syn: ["sicherheitsventil", "überdruckventil"] },
+    { id: "dwv", label: "Umschaltventil", syn: ["dreiwegeventil", "3-wege-ventil", "umschaltventil", "vorrangventil"] },
+    { id: "regelung", label: "Regelung", syn: ["regelung", "raumthermostat", "thermostat", "raumregler", "steuerung"] },
+    { id: "heizkoerper", label: "Heizkörper", syn: ["heizkörper", "heizkorper", "radiator"] },
+    { id: "fbh", label: "Fußbodenheizung", syn: ["fußbodenheizung", "fussbodenheizung", "verteiler", "heizkreisverteiler"] },
+    { id: "klima", label: "Klimagerät", syn: ["klimagerät", "klimaanlage", "split", "klima"] },
+    { id: "abgas", label: "Abgasanlage", syn: ["abgasleitung", "abgasrohr", "kamin", "rauchfang", "luft-abgas"] },
+  ],
+
+  // Material / Artikel (für die Materialliste und die Lagerbestellung)
+  articles: [
+    { id: "zuendel", label: "Zündelektrode", unit: "Stk.", syn: ["zündelektrode", "zündelektroden", "zund elektrode", "zünd elektrode", "zündelektrode"] },
+    { id: "ionel", label: "Überwachungselektrode", unit: "Stk.", syn: ["überwachungselektrode", "ionisationselektrode", "ionisationsfühler", "flammenfühler"] },
+    { id: "dicht", label: "Dichtungssatz", unit: "Pkg.", syn: ["dichtungssatz", "dichtungen", "dichtung", "o-ringe", "o-ring"] },
+    { id: "pumpe", label: "Umwälzpumpe", unit: "Stk.", syn: ["umwälzpumpe", "heizungspumpe", "neue pumpe"] },
+    { id: "mag", label: "Ausdehnungsgefäß", unit: "Stk.", syn: ["ausdehnungsgefäß", "ausdehnungsgefäss", "expansionsgefäß"] },
+    { id: "sv", label: "Sicherheitsventil 3 bar", unit: "Stk.", syn: ["sicherheitsventil", "überdruckventil"] },
+    { id: "anode", label: "Magnesium-Schutzanode", unit: "Stk.", syn: ["anode", "schutzanode", "opferanode", "magnesiumanode"] },
+    { id: "siphon", label: "Kondensatsiphon", unit: "Stk.", syn: ["siphon", "kondensatsiphon", "syphon"] },
+    { id: "gasarm", label: "Gasarmatur", unit: "Stk.", syn: ["gasarmatur", "gasventil", "gaskombiventil", "gasregelblock"] },
+    { id: "geblaese", label: "Gebläse", unit: "Stk.", syn: ["gebläse", "geblase", "lüfter", "ventilator"] },
+    { id: "ntc", label: "NTC-Fühler", unit: "Stk.", syn: ["ntc", "fühler", "temperaturfühler", "vorlauffühler", "speicherfühler"] },
+    { id: "druckschalter", label: "Wasserdrucksensor", unit: "Stk.", syn: ["drucksensor", "druckschalter", "wasserdruckschalter", "wasserdrucksensor"] },
+    { id: "platine", label: "Steuerplatine", unit: "Stk.", syn: ["platine", "steuerplatine", "leiterplatte", "elektronik"] },
+    { id: "filter", label: "Schmutzfänger / Filter", unit: "Stk.", syn: ["schmutzfänger", "magnetitfilter", "filter", "sieb"] },
+    { id: "inhibitor", label: "Inhibitor", unit: "l", syn: ["inhibitor", "heizungsschutz"] },
+    { id: "r32", label: "Kältemittel R32", unit: "kg", syn: ["r32", "r 32", "kältemittel"] },
+    { id: "eckventil", label: "Eckventil", unit: "Stk.", syn: ["eckventil", "eckventile", "eck ventil"] },
+    { id: "flex", label: "Flexschlauch", unit: "Stk.", syn: ["flexschlauch", "panzerschlauch", "anschlussschlauch"] },
+    { id: "cu", label: "Kupferrohr", unit: "m", syn: ["kupferrohr", "kupfer rohr", "cu-rohr", "cu rohr"] },
+    { id: "pressfit", label: "Pressfitting", unit: "Stk.", syn: ["pressfitting", "fitting", "fittinge", "pressbogen"] },
+  ],
+
+  // Wörter, die einen Satz zur Materialangabe machen
+  materialTriggers: ["bestellen", "bestellt", "neue", "neuen", "neues", "tauschen", "getauscht", "gewechselt", "ersetzt", "eingebaut", "verbaut", "mitbringen", "material", "brauche", "brauchen", "stück"],
+
+  units: ["Stk.", "m", "l", "kg", "Pkg.", "Rolle"],
+  unitWords: { "stück": "Stk.", "stk": "Stk.", "stuck": "Stk.", "meter": "m", "liter": "l", "kilo": "kg", "kilogramm": "kg", "packung": "Pkg.", "packungen": "Pkg.", "rolle": "Rolle", "rollen": "Rolle" },
+  quantityPresets: [1, 2, 5, 10],
+
+  // Messwerte – Reihenfolge zählt: spezifische Muster zuerst (Vordruck vor Anlagendruck)
+  measures: [
+    { key: "vordruck", label: "Vordruck Ausdehnungsgefäß", unit: "bar", pattern: "vordruck\\D{0,30}?(\\d+(?:[.,]\\d+)?)" },
+    { key: "druck", label: "Anlagendruck", unit: "bar", pattern: "(\\d+(?:[.,]\\d+)?)\\s*bar|(?:anlagen|wasser)?druck\\D{0,12}?(\\d+,\\d+)" },
+    { key: "vorlauf", label: "Vorlauf", unit: "°C", pattern: "vorlauf\\D{0,15}?(\\d+(?:[.,]\\d+)?)" },
+    { key: "ruecklauf", label: "Rücklauf", unit: "°C", pattern: "rücklauf\\D{0,15}?(\\d+(?:[.,]\\d+)?)" },
+    { key: "ww", label: "Warmwasser", unit: "°C", pattern: "warmwasser\\D{0,15}?(\\d+(?:[.,]\\d+)?)\\s*grad" },
+    { key: "co", label: "CO", unit: "ppm", pattern: "\\b(?:co|kohlenmonoxid)\\b\\D{0,12}?(\\d+(?:[.,]\\d+)?)" },
+    { key: "abgasverlust", label: "Abgasverlust", unit: "%", pattern: "abgasverlust\\D{0,12}?(\\d+(?:[.,]\\d+)?)" },
+  ],
+
+  // Störcode am Display (F28, E 133, Fehler 28 …)
+  code: { label: "Störcode", patterns: ["\\b([fe])\\s?(\\d{2,3})\\b", "(?:fehler(?:code)?|störcode|code)\\s+(\\d{1,3})\\b"] },
+
+  status: {
+    done: ["erledigt", "behoben", "getauscht", "gewechselt", "ersetzt", "läuft wieder", "funktioniert wieder", "repariert", "in ordnung", "passt wieder"],
+    open: ["bestellen", "bestellt", "wiederkommen", "folgetermin", "nochmal kommen", "noch offen", "angebot", "nicht lagernd", "muss bestellt"],
+  },
+
+  routeRules: [
+    { to: "lager", words: ["bestellen", "bestellung", "besorgen", "nicht lagernd", "lager"] },
+    { to: "buero", words: ["wiederkommen", "folgetermin", "termin", "angebot", "rechnung", "rückruf", "kunde ruft"] },
+    { to: "meister", words: ["meister", "chef", "rückfrage", "unklar", "gefährlich", "abgeschaltet", "stillgelegt"] },
+  ],
+
+  followUp: {
+    days: ["heute", "morgen", "übermorgen", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "nächste woche"],
+    parts: ["vormittag", "nachmittag", "früh", "abend", "mittag"],
+  },
+
+  numberWords: { "ein": 1, "eine": 1, "einen": 1, "eins": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "fünfzehn": 15, "zwanzig": 20 },
+
+  checklists: [
+    {
+      id: "wartung-therme", label: "Wartung Gastherme", for: ["therme", "kessel"],
+      items: [
+        { id: "brenner", label: "Brenner und Wärmetauscher gereinigt" },
+        { id: "elektr", label: "Zünd- und Überwachungselektrode geprüft" },
+        { id: "siphon", label: "Kondensatsiphon gereinigt und befüllt" },
+        { id: "gasdicht", label: "Gasseitige Dichtheit geprüft" },
+        { id: "druck", label: "Anlagendruck", unit: "bar", measure: "druck" },
+        { id: "vordruck", label: "Vordruck Ausdehnungsgefäß", unit: "bar", measure: "vordruck" },
+        { id: "co", label: "CO-Messung", unit: "ppm", measure: "co" },
+        { id: "abgasverlust", label: "Abgasverlust", unit: "%", measure: "abgasverlust" },
+        { id: "abgasweg", label: "Abgasführung und Zuluft frei" },
+        { id: "funktion", label: "Funktionsprüfung Heizung und Warmwasser" },
+      ],
+    },
+    {
+      id: "wartung-wp", label: "Wartung Wärmepumpe", for: ["waermepumpe"],
+      items: [
+        { id: "verdampfer", label: "Verdampfer / Außeneinheit gereinigt" },
+        { id: "kondensat", label: "Kondensatablauf frei" },
+        { id: "filter", label: "Schmutzfänger gereinigt" },
+        { id: "druck", label: "Anlagendruck", unit: "bar", measure: "druck" },
+        { id: "vorlauf", label: "Vorlauftemperatur", unit: "°C", measure: "vorlauf" },
+        { id: "ruecklauf", label: "Rücklauftemperatur", unit: "°C", measure: "ruecklauf" },
+        { id: "kaeltekreis", label: "Kältekreis Sichtprüfung dicht" },
+        { id: "fehlerspeicher", label: "Fehlerspeicher ausgelesen" },
+        { id: "funktion", label: "Funktionsprüfung Heizung und Warmwasser" },
+      ],
+    },
+    {
+      id: "wartung-boiler", label: "Wartung Boiler", for: ["boiler"],
+      items: [
+        { id: "anode", label: "Schutzanode geprüft" },
+        { id: "entkalkt", label: "Speicher entkalkt / gespült" },
+        { id: "sv", label: "Sicherheitsventil angelüftet" },
+        { id: "ww", label: "Warmwassertemperatur", unit: "°C", measure: "ww" },
+        { id: "dicht", label: "Anschlüsse dicht" },
+      ],
+    },
+  ],
+};
+
+/* Beispiel-Einsätze für den ersten Start. Gehören zum Pack-Demo, nicht zum Kern. */
+window.DEMO_JOBS = function () {
+  const d = new Date();
+  const at = (h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x.toISOString(); };
+  return [
+    {
+      id: "demo-1", demo: true, kind: "stoerung", scheduled: at(8, 0),
+      customer: { name: "Fam. Huber", address: "Gentzgasse 12/4, 1180 Wien", phone: "+43 1 000 00 01" },
+      asset: { component: "therme", label: "Gas-Brennwerttherme", maker: "Vaillant ecoTEC plus", year: "2014" },
+      issue: "Therme geht immer wieder auf Störung, kein Warmwasser.",
+    },
+    {
+      id: "demo-2", demo: true, kind: "wartung", scheduled: at(10, 30),
+      customer: { name: "Novak, Petra", address: "Hauptstraße 41, 2340 Mödling", phone: "+43 660 000 00 02" },
+      asset: { component: "waermepumpe", label: "Luft-Wasser-Wärmepumpe", maker: "Daikin Altherma 3", year: "2021" },
+      issue: "Jährliche Wartung laut Wartungsvertrag.",
+    },
+    {
+      id: "demo-3", demo: true, kind: "reparatur", scheduled: at(13, 30),
+      customer: { name: "Berger GmbH, Büro 2. OG", address: "Lerchenfelder Gürtel 9, 1070 Wien", phone: "+43 1 000 00 03" },
+      asset: { component: "boiler", label: "Elektro-Boiler 120 l", maker: "Austria Email", year: "2009" },
+      issue: "Sicherheitsventil tropft dauernd.",
+    },
+  ];
+};
+
+/*
+ * Universal-Kern: Speicher, Erkennung (Sprache -> Felder), Sprach-Adapter, Bilder.
+ * Gewerkneutral. Jedes Fachwort kommt aus window.PACK.
+ */
+(function () {
+  "use strict";
+
+  /* ---------- Speicher: IndexedDB, Fallback localStorage, Fallback RAM ---------- */
+  const mem = {};
+  let idb = null;
+  function openIdb() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open("feldapp", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("kv");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  const Store = {
+    kind: "ram",
+    async init() {
+      idb = await openIdb();
+      if (idb) { this.kind = "Gerät (IndexedDB)"; return; }
+      try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); this.kind = "Gerät (localStorage)"; } catch (e) { this.kind = "nur Arbeitsspeicher"; }
+    },
+    async get(key, fallback) {
+      try {
+        if (idb) {
+          const v = await new Promise((res, rej) => {
+            const r = idb.transaction("kv").objectStore("kv").get(key);
+            r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+          });
+          return v === undefined ? fallback : v;
+        }
+        if (this.kind.includes("localStorage")) {
+          const s = localStorage.getItem("feldapp:" + key);
+          return s == null ? fallback : JSON.parse(s);
+        }
+      } catch (e) { /* weiter mit RAM */ }
+      return key in mem ? mem[key] : fallback;
+    },
+    async set(key, value) {
+      mem[key] = value;
+      try {
+        if (idb) {
+          await new Promise((res, rej) => {
+            const tx = idb.transaction("kv", "readwrite");
+            tx.objectStore("kv").put(value, key);
+            tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+          });
+          return true;
+        }
+        if (this.kind.includes("localStorage")) { localStorage.setItem("feldapp:" + key, JSON.stringify(value)); return true; }
+      } catch (e) { return false; }
+      return false;
+    },
+  };
+
+  /* ---------- Erkennung: gesprochener Text -> Felder ---------- */
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+  function normalize(text, pack) {
+    let t = " " + String(text || "").toLowerCase().replace(/[“”„"]/g, " ") + " ";
+    const nw = pack.numberWords || {};
+    Object.keys(nw).sort((a, b) => b.length - a.length).forEach((w) => {
+      t = t.replace(new RegExp("(^|[\\s,.;])" + escRe(w) + "(?=[\\s,.;])", "g"), "$1" + nw[w]);
+    });
+    t = t.replace(/(\d+)\s*(?:komma|beistrich|punkt)\s*(\d+)/g, "$1,$2");
+    t = t.replace(/(\d)\.(\d)/g, "$1,$2");
+    return t.replace(/\s+/g, " ");
+  }
+
+  function toNum(s) { return parseFloat(String(s).replace(",", ".")); }
+  function fmtNum(n) { return String(n).replace(".", ","); }
+
+  function findTerms(t, list, learned, kind) {
+    // liefert Treffer {item, start, end, raw}, längste Synonyme zuerst, ohne Überlappung
+    const cands = [];
+    list.forEach((item) => {
+      const syns = [item.label.toLowerCase()].concat(item.syn || []);
+      Object.keys(learned || {}).forEach((heard) => {
+        const l = learned[heard];
+        if (l.kind === kind && l.id === item.id) syns.push(heard);
+      });
+      syns.forEach((s) => cands.push({ item, s }));
+    });
+    cands.sort((a, b) => b.s.length - a.s.length);
+    const taken = [];
+    const hits = [];
+    cands.forEach(({ item, s }) => {
+      const re = new RegExp("(^|[^a-zäöüß])(" + escRe(s) + ")(?:n|en|e|s)?(?=[^a-zäöüß]|$)", "g");
+      let m;
+      while ((m = re.exec(t))) {
+        const start = m.index + m[1].length, end = start + m[2].length;
+        if (taken.some(([a, b]) => start < b && end > a)) continue;
+        taken.push([start, end]);
+        const isLearned = !(item.syn || []).includes(s) && s !== item.label.toLowerCase();
+        hits.push({ item, start, end, raw: s, learned: isLearned });
+      }
+    });
+    return hits.sort((a, b) => a.start - b.start);
+  }
+
+  function hasAny(t, words) { return (words || []).some((w) => t.includes(w)); }
+
+  function extract(text, pack, opts) {
+    opts = opts || {};
+    const learned = opts.learned || {};
+    let t = normalize(text, pack);
+    const fields = [];
+    const out = { fields, materials: [], status: null, statusSure: false, route: [], component: null };
+    if (!t.trim()) return out;
+
+    // Bauteil
+    const comps = findTerms(t, pack.components || [], learned, "component");
+    if (comps.length) out.component = { id: comps[0].item.id, label: comps[0].item.label, sure: !comps[0].learned, raw: comps[0].raw };
+    else if (opts.defaultComponent) {
+      const c = (pack.components || []).find((x) => x.id === opts.defaultComponent);
+      if (c) out.component = { id: c.id, label: c.label, sure: false, raw: "" };
+    }
+
+    // Störcode
+    let work = t;
+    for (const p of (pack.code && pack.code.patterns) || []) {
+      const m = new RegExp(p, "i").exec(work);
+      if (m) {
+        const code = m.length > 2 && m[2] ? (m[1] + m[2]).toUpperCase() : m[1].toUpperCase();
+        fields.push({ key: "code", label: pack.code.label, value: code, unit: "", sure: true, raw: m[0].trim() });
+        work = work.replace(m[0], " ");
+        break;
+      }
+    }
+
+    // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt)
+    (pack.measures || []).forEach((ms) => {
+      const m = new RegExp(ms.pattern, "i").exec(work);
+      if (m) {
+        const v = toNum(m.slice(1).find((g) => g != null));
+        if (!isNaN(v)) {
+          fields.push({ key: ms.key, label: ms.label, value: fmtNum(v), unit: ms.unit, sure: true, raw: m[0].trim() });
+          work = work.replace(m[0], " ");
+        }
+      }
+    });
+
+    // Material – nur wenn Kontext nach Material klingt oder Typ = Material
+    const materialContext = opts.materialMode || hasAny(t, pack.materialTriggers || []);
+    if (materialContext) {
+      const unitWords = pack.unitWords || {};
+      const unitAlt = Object.keys(unitWords).sort((a, b) => b.length - a.length).map(escRe).join("|");
+      findTerms(work, pack.articles || [], learned, "article").forEach((h) => {
+        const before = work.slice(Math.max(0, h.start - 32), h.start);
+        const after = work.slice(h.end, h.end + 40);
+        let qty = null, unit = h.item.unit, sure = !h.learned;
+        let m = new RegExp("(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")?\\s*(?:x\\s*)?(?:neue[nrs]?|alte[nrs]?|stück)?\\s*$").exec(before);
+        if (!m) m = new RegExp("^[^\\d]{0,22}?(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")(?=[^a-zäöüß]|$)").exec(after);
+        if (m) { qty = toNum(m[1]); if (m[2] && unitWords[m[2]]) unit = unitWords[m[2]]; }
+        if (qty == null) { qty = 1; sure = false; }
+        const existing = out.materials.find((x) => x.id === h.item.id);
+        if (existing) return;
+        out.materials.push({ id: h.item.id, label: h.item.label, qty, unit, sure, raw: h.raw });
+      });
+    }
+
+    // Folgetermin
+    const fu = pack.followUp;
+    if (fu) {
+      const day = fu.days.find((d) => t.includes(" " + d));
+      if (day) {
+        const part = fu.parts.find((p) => t.includes(p));
+        const v = (day.charAt(0).toUpperCase() + day.slice(1)) + (part ? " " + part.charAt(0).toUpperCase() + part.slice(1) : "");
+        fields.push({ key: "folge", label: "Folgetermin", value: v, unit: "", sure: true, raw: day });
+      }
+    }
+
+    // Status
+    const st = pack.status || {};
+    const isOpen = hasAny(t, st.open), isDone = hasAny(t, st.done);
+    if (isOpen) { out.status = "offen"; out.statusSure = true; }
+    else if (isDone) { out.status = "erledigt"; out.statusSure = true; }
+    else { out.status = opts.defaultStatus || "erledigt"; out.statusSure = false; }
+
+    // Weiterleitung
+    const route = new Set(opts.defaultRoute || []);
+    (pack.routeRules || []).forEach((r) => { if (hasAny(t, r.words)) route.add(r.to); });
+    if (out.materials.length && out.status === "offen") route.add("lager");
+    if (fields.some((f) => f.key === "folge")) route.add("buero");
+    out.route = Array.from(route);
+    return out;
+  }
+
+  /* ---------- Sprache: claude.ai-Diktat, Browser-Spracherkennung oder Tastatur ---------- */
+  const Speech = {
+    kind: "none",
+    _dict: null,
+    _rec: null,
+    _handlers: null,
+    async init() {
+      try {
+        if (window.claude && typeof window.claude.use === "function") {
+          const d = await window.claude.use("dictation");
+          if (d) {
+            this._dict = d; this.kind = "dictation";
+            d.onPartial((e) => this._handlers && this._handlers.partial(e.text));
+            d.onFinal((e) => this._handlers && this._handlers.final(e.text));
+            d.onState((e) => this._handlers && this._handlers.state(e.state, e.reason));
+            return;
+          }
+        }
+      } catch (e) { /* weiter */ }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR && !window.claude) this.kind = "webspeech";
+    },
+    available() { return this.kind !== "none"; },
+    // muss synchron aus einem Tipp heraus aufgerufen werden
+    start(handlers, lang) {
+      this._handlers = handlers;
+      if (this.kind === "dictation") {
+        this._dict.start().catch((err) => handlers.error(err && err.code || "upstream_error"));
+        return;
+      }
+      if (this.kind === "webspeech") {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const r = new SR();
+        r.lang = lang || "de-AT"; r.continuous = true; r.interimResults = true;
+        r.onstart = () => handlers.state("listening");
+        r.onresult = (ev) => {
+          let interim = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            if (res.isFinal) handlers.final((" " + res[0].transcript).replace(/\s+/g, " "));
+            else interim += res[0].transcript;
+          }
+          handlers.partial(interim);
+        };
+        r.onerror = (e) => handlers.error(e.error === "not-allowed" ? "not_granted" : "upstream_error");
+        r.onend = () => { handlers.partial(""); handlers.state("idle", "stopped"); this._rec = null; };
+        this._rec = r;
+        try { r.start(); handlers.state("starting"); } catch (e) { handlers.error("upstream_error"); }
+      }
+    },
+    stop() {
+      if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
+      if (this._rec) { try { this._rec.stop(); } catch (e) {} }
+      return Promise.resolve();
+    },
+  };
+
+  /* ---------- Fotos: verkleinern, bevor sie gespeichert werden ---------- */
+  function compressImage(file, maxSide, quality) {
+    maxSide = maxSide || 1280; quality = quality || 0.72;
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve({ data: c.toDataURL("image/jpeg", quality), w, h, at: new Date().toISOString() });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Bild konnte nicht gelesen werden")); };
+      img.src = url;
+    });
+  }
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  window.Core = { Store, extract, normalize, Speech, compressImage, uid };
+})();
+
+/*
+ * Feld-App · Bildschirme und Abläufe.
+ * Liest Fachbegriffe ausschließlich aus window.PACK.
+ */
+(function () {
+  "use strict";
+  const P = window.PACK;
+  const { Store, extract, Speech, compressImage, uid } = window.Core;
+  const $app = document.getElementById("app");
+
+  /* ---------- Hilfen ---------- */
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const tFmt = (iso) => iso ? new Date(iso).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "–";
+  const dFmt = (iso) => new Date(iso).toLocaleDateString("de-AT", { weekday: "long", day: "numeric", month: "long" });
+  const dShort = (iso) => new Date(iso).toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const kindOf = (id) => P.jobKinds.find((k) => k.id === id) || P.jobKinds[0];
+  const typeOf = (id) => P.entryTypes.find((t) => t.id === id) || P.entryTypes[0];
+  const recip = (id) => P.recipients.find((r) => r.id === id) || { id, label: id };
+  const comp = (id) => P.components.find((c) => c.id === id);
+  const dur = (a, b) => {
+    if (!a || !b) return "–";
+    const m = Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
+    return (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
+  };
+  const fmtQty = (q) => String(q).replace(".", ",");
+
+  const I = {
+    back: '<path d="M15 18l-6-6 6-6"/>',
+    alert: '<path d="M12 3l9.5 16.5h-19z"/><path d="M12 10v4M12 17.5v.01"/>',
+    wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+    box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+    gauge: '<path d="M3.5 18a9 9 0 1 1 17 0"/><path d="M12 14l4-4"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    send: '<path d="M4 12l16-8-6 16-3-7z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    tray: '<path d="M3 13h5l1 3h6l1-3h5"/><path d="M3 13l3-8h12l3 8v6H3z"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  };
+  const ic = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[n] || "") + "</svg>";
+
+  /* ---------- Zustand ---------- */
+  const S = {
+    jobs: [], outbox: [], learned: {},
+    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "" },
+    view: "today", jobId: null, draft: null, sheet: null, toast: null,
+    listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null,
+  };
+  const job = () => S.jobs.find((j) => j.id === S.jobId);
+  async function save() {
+    await Store.set("jobs", S.jobs); await Store.set("outbox", S.outbox);
+    await Store.set("learned", S.learned); await Store.set("settings", S.settings);
+  }
+  function go(view, extra) { Object.assign(S, { view, sheet: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
+
+  let toastTimer = null;
+  function toast(text, undo) {
+    S.toast = { text, undo }; renderToast();
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; renderToast(); }, undo ? 6000 : 3000);
+  }
+
+  /* ---------- Sprache ---------- */
+  function startListening(target) {
+    if (!Speech.available()) return false;
+    S.listen = { target, t0: Date.now(), state: "starting" };
+    S.partial = "";
+    paintTalk();
+    Speech.start({
+      partial: (t) => { S.partial = t || ""; const el = document.getElementById("partial"); if (el) el.textContent = S.partial; },
+      final: (t) => onSpoken(target, t),
+      state: (st, reason) => {
+        if (!S.listen) return;
+        S.listen.state = st;
+        if (st === "idle") {
+          S.listen = null; S.partial = "";
+          if (reason === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
+          else if (reason === "unavailable") { Speech.kind = "none"; toast("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen."); }
+        }
+        paintTalk();
+      },
+      error: (code) => {
+        S.listen = null; S.partial = ""; paintTalk();
+        if (code === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
+        else if (code === "unavailable") { Speech.kind = "none"; toast("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen."); render(); }
+        else if (code !== "stopped" && code !== "dismissed") toast("Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal.");
+      },
+    }, P.locale);
+    return true;
+  }
+  function stopListening() { if (S.listen) { Speech.stop(); } }
+  function paintTalk() {
+    document.querySelectorAll("[data-talk]").forEach((b) => {
+      const live = !!S.listen && S.listen.target === b.dataset.talk;
+      b.classList.toggle("live", live);
+      const l = b.querySelector(".tl"); if (l) l.textContent = live ? (S.listen.state === "starting" ? "Mikrofon startet…" : "Ich höre zu · loslassen oder tippen zum Beenden") : b.dataset.idle;
+    });
+    const p = document.getElementById("partial"); if (p) p.textContent = S.partial;
+  }
+  function onSpoken(target, text) {
+    if (target === "draft" && S.draft) {
+      S.draft.text = (S.draft.text ? S.draft.text : "") + (S.draft.text ? text : text.replace(/^\s+/, ""));
+      const ta = document.getElementById("say"); if (ta) ta.value = S.draft.text;
+      updateDock();
+    } else if (target === "field" && S.draft && S.sheet) {
+      applyFieldSpeech(text.trim());
+    } else if (target === "check") {
+      applyChecklistSpeech(text);
+    } else if (target === "issue" && S.newJob) {
+      S.newJob.issue = ((S.newJob.issue || "") + " " + text).trim();
+      const ta = document.getElementById("nj-issue"); if (ta) ta.value = S.newJob.issue;
+    }
+  }
+
+  /* ---------- Postausgang ---------- */
+  function queue(to, subject, body, jobId, attach) {
+    S.outbox.unshift({ id: uid(), at: new Date().toISOString(), to, subject, body, jobId, attach: attach || null, state: "wartet" });
+  }
+  function syncPill() {
+    const waiting = S.outbox.filter((m) => m.state !== "übergeben").length;
+    let cls = "ok", txt = "Alles übergeben";
+    if (waiting) { cls = S.online ? "attn" : "wait"; txt = (S.online ? "" : "Offline · ") + waiting + " im Postausgang"; }
+    else if (!S.online) { cls = "wait"; txt = "Offline · gespeichert"; }
+    return '<button class="sync ' + cls + '" data-a="outbox" aria-label="Postausgang öffnen"><span class="dot"></span>' + esc(txt) + "</button>";
+  }
+
+  function entryText(e) {
+    const lines = [];
+    lines.push(typeOf(e.type).label + (e.component ? " · " + e.component.label : "") + " · " + (e.status === "offen" ? "OFFEN" : "erledigt"));
+    e.fields.forEach((f) => lines.push("  " + f.label + ": " + f.value + (f.unit ? " " + f.unit : "")));
+    e.materials.forEach((m) => lines.push("  Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label));
+    if (e.text) lines.push("  Notiz: „" + e.text.trim() + "“");
+    if (e.photos.length) lines.push("  Fotos: " + e.photos.length);
+    return lines.join("\n");
+  }
+  function jobHead(j) {
+    return j.customer.name + "\n" + j.customer.address + "\n" + P.labels.asset + ": " + j.asset.label + (j.asset.maker ? " · " + j.asset.maker : "") + (j.asset.year ? " · Bj. " + j.asset.year : "");
+  }
+
+  /* ---------- Bildschirm: Heute ---------- */
+  function vToday() {
+    const jobs = S.jobs.slice().sort((a, b) => (a.scheduled || "").localeCompare(b.scheduled || ""));
+    const next = jobs.find((j) => j.arrivedAt && !j.closedAt) || jobs.find((j) => !j.closedAt);
+    const list = jobs.map((j) => {
+      const k = kindOf(j.kind);
+      const st = j.closedAt ? '<span class="pill ok">' + ic("check") + "abgeschlossen</span>" : j.arrivedAt ? '<span class="pill accent">vor Ort seit ' + tFmt(j.arrivedAt) + "</span>" : "";
+      const open = j.entries.filter((e) => e.status === "offen").length;
+      return '<button class="job k-' + esc(j.kind) + (j.closedAt ? " done" : "") + '" data-a="open" data-id="' + esc(j.id) + '">' +
+        '<span class="time num">' + tFmt(j.scheduled) + "</span>" +
+        '<span class="who">' + esc(j.customer.name) + "</span>" +
+        '<span class="where">' + esc(j.customer.address) + "</span>" +
+        '<span class="what"><span class="pill ' + (j.kind === "stoerung" ? "bad" : j.kind === "wartung" ? "water" : "accent") + '">' + esc(k.label) + "</span>" +
+        '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + open + " offen</span>" : "") + (j.demo ? '<span class="pill">Beispiel</span>' : "") + "</span>" +
+        "</button>";
+    }).join("");
+    return {
+      top: '<div class="title"><h1>Heute</h1><div class="sub">' + esc(dFmt(new Date().toISOString())) + "</div></div>" + syncPill() +
+        '<button class="iconbtn" data-a="settings" aria-label="Einstellungen">' + ic("gear") + "</button>",
+      main: '<section class="section"><div class="section-head"><h3>' + esc(P.labels.jobs) + " · " + jobs.length + "</h3></div>" +
+        (list || '<div class="empty-state">Keine Einsätze für heute.</div>') + "</section>" +
+        '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(P.labels.job) + " anlegen</button>" +
+        '<p class="pack-note">Pack: ' + esc(P.name) + " · v" + esc(P.version) + "</p>",
+      dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("camera") + "Erfassen · " + esc(next.customer.name) + "</button>" : "",
+    };
+  }
+
+  /* ---------- Bildschirm: Einsatz ---------- */
+  function vJob() {
+    const j = job(); if (!j) return vToday();
+    const k = kindOf(j.kind);
+    const cl = P.checklists.find((c) => c.for.includes(j.asset.component));
+    const clDone = j.checklist ? Object.values(j.checklist.items).filter((x) => x.s).length : 0;
+    const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(j.customer.address);
+    const entries = j.entries.slice().reverse().map((e, idx) => {
+      const ri = j.entries.length - 1 - idx;
+      return '<article class="entry"><div class="head"><b>' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + '</b><span class="small muted num">' + tFmt(e.at) + "</span></div>" +
+        (e.photos.length ? '<div class="thumbs">' + e.photos.map((p) => '<img alt="Foto" src="' + p.data + '">').join("") + "</div>" : "") +
+        '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
+        e.materials.map((m) => '<span class="chip-ro">' + ic("box").replace("<svg", '<svg width="14" height="14"') + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
+        (e.text ? '<div class="text">„' + esc(e.text.trim()) + "“</div>" : "") +
+        '<div class="head"><span>' + (e.status === "offen" ? '<span class="pill accent">offen</span>' : '<span class="pill ok">erledigt</span>') + " " +
+        e.route.map((r) => '<span class="pill water">' + ic("send").replace("<svg", '<svg width="14" height="14"') + esc(recip(r).label) + "</span>").join(" ") + "</span>" +
+        (j.closedAt ? "" : '<button class="btn ghost" style="min-height:44px" data-a="delentry" data-i="' + ri + '" aria-label="Eintrag löschen">' + ic("trash") + "</button>") + "</div></article>";
+    }).join("");
+    return {
+      top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
+      main:
+        '<section class="card"><dl class="kv"><dt>Adresse</dt><dd>' + esc(j.customer.address) + "</dd><dt>Telefon</dt><dd class=\"num\">" + esc(j.customer.phone || "–") + "</dd><dt>Anliegen</dt><dd>" + esc(j.issue || "–") + "</dd></dl>" +
+        '<div class="links"><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + ic("pin") + "Route</a>" + (j.customer.phone ? '<a href="tel:' + esc(j.customer.phone.replace(/\s/g, "")) + '">' + ic("phone") + "Anrufen</a>" : "") + "</div></section>" +
+        '<section class="card"><div class="section-head"><h3>' + esc(P.labels.asset) + "</h3></div>" +
+        '<dl class="kv"><dt>Gerät</dt><dd>' + esc(j.asset.label) + "</dd><dt>Typ</dt><dd>" + esc(j.asset.maker || "–") + "</dd><dt>Baujahr</dt><dd class=\"num\">" + esc(j.asset.year || "–") + "</dd></dl>" +
+        (j.asset.photo ? '<div class="thumbs"><img alt="Typenschild" src="' + j.asset.photo.data + '"></div>' : "") +
+        (j.closedAt ? "" : '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? "Typenschild neu fotografieren" : esc(P.labels.assetPhotoHint)) + "</button>") + "</section>" +
+        '<section class="clock">' +
+        '<button class="btn ' + (j.arrivedAt ? "set" : "") + '" data-a="arrive"' + (j.closedAt ? " disabled" : "") + '><span>Angekommen</span><b class="num">' + (j.arrivedAt ? tFmt(j.arrivedAt) : "jetzt") + "</b></button>" +
+        '<button class="btn ' + (j.leftAt ? "set" : "") + '" data-a="leave"' + (j.closedAt || !j.arrivedAt ? " disabled" : "") + '><span>Arbeit fertig</span><b class="num">' + (j.leftAt ? tFmt(j.leftAt) : "jetzt") + "</b></button></section>" +
+        (j.closedAt ? "" :
+          '<section class="section"><h3>Neuer Eintrag</h3><div class="tiles">' +
+          P.entryTypes.map((t) => '<button class="tile" data-a="capture" data-id="' + esc(j.id) + '" data-type="' + esc(t.id) + '">' + ic(t.icon) + "<b>" + esc(t.label) + "</b><span>" + esc(t.sub) + "</span></button>").join("") +
+          (cl ? '<button class="tile" data-a="checklist">' + ic("list") + "<b>" + esc(cl.label) + "</b><span>" + clDone + " von " + cl.items.length + " erledigt</span></button>" : "") +
+          "</div></section>") +
+        '<section class="section"><div class="section-head"><h3>Einträge · ' + j.entries.length + "</h3></div>" +
+        '<div class="timeline">' + (entries || '<div class="empty-state">Noch nichts erfasst. Foto machen, draufreden, fertig.</div>') + "</div></section>",
+      dock: j.closedAt
+        ? '<button class="btn water xl" data-a="pdf">' + ic("file") + "Bericht als PDF</button>"
+        : '<button class="btn primary xl" data-a="capture" data-id="' + esc(j.id) + '">' + ic("camera") + "Erfassen</button>" +
+          '<button class="btn water xl" style="flex:.7" data-a="finish">' + ic("pen") + "Abschluss</button>",
+    };
+  }
+
+  /* ---------- Bildschirm: Erfassen ---------- */
+  function vCapture() {
+    const d = S.draft, j = job(); const t = typeOf(d.type);
+    const talkIdle = Speech.available() ? "Halten und reden · oder einmal tippen" : "Tippen, dann Mikrofon der Tastatur nutzen";
+    return {
+      top: '<button class="iconbtn" data-a="backjob" aria-label="Abbrechen">' + ic("x") + '</button><div class="title"><h1>Erfassen</h1><div class="sub">' + esc(j.customer.name) + "</div></div>" + syncPill(),
+      main:
+        '<section class="toggles" aria-label="Art des Eintrags">' + P.entryTypes.map((x) => '<button class="toggle" data-a="settype" data-type="' + esc(x.id) + '" aria-pressed="' + (x.id === d.type) + '">' + ic(x.icon) + esc(x.label) + "</button>").join("") + "</section>" +
+        (t.photoHint ? '<div class="hint">' + ic("info") + "<span>" + esc(t.photoHint) + "</span></div>" : "") +
+        '<section class="photos">' + d.photos.map((p, i) => '<div class="ph"><img alt="Foto ' + (i + 1) + '" src="' + p.data + '"><button data-a="delphoto" data-i="' + i + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") +
+        '<button class="addphoto" data-a="photo">' + ic("camera") + "Foto</button></section>" +
+        '<button class="talk" data-talk="draft" data-idle="' + esc(talkIdle) + '">' + ic("mic") + '<span>Sprechen</span><small class="tl">' + esc(talkIdle) + "</small></button>" +
+        '<div class="partial" id="partial" aria-live="polite"></div>' +
+        '<label class="small muted" for="say">Gesagter Text · kann korrigiert werden</label>' +
+        '<textarea class="say" id="say" data-bind="draft.text" placeholder="z. B. „Therme Störung F28, Zündelektrode verschlissen, zwei Stück bestellen, Anlagendruck 1,2 bar, morgen Vormittag wiederkommen“">' + esc(d.text) + "</textarea>",
+      dock: '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length ? "" : " disabled") + ">" + ic("check") + "Weiter: Prüfen</button>",
+    };
+  }
+
+  /* ---------- Bildschirm: Prüfen & Zuordnen ---------- */
+  function vReview() {
+    const d = S.draft, r = d.rev, j = job();
+    const chip = (a, attrs, lab, val, sure, empty) =>
+      '<button class="chip' + (sure ? "" : " unsure") + (empty ? " empty" : "") + '" data-a="' + a + '" ' + attrs + '><span class="lab">' + esc(lab) + '</span><span class="val">' + val + "</span>" + ic("pen") + "</button>";
+    const chips = [];
+    chips.push(chip("sheet", 'data-kind="type"', "Art", esc(typeOf(d.type).label), true));
+    chips.push(chip("sheet", 'data-kind="component"', "Bauteil", r.component ? esc(r.component.label) : "antippen zum Wählen", !r.component || r.component.sure, !r.component));
+    r.fields.forEach((f, i) => chips.push(chip("sheet", 'data-kind="field" data-i="' + i + '"', f.label, esc(f.value) + (f.unit ? " <small>" + esc(f.unit) + "</small>" : ""), f.sure)));
+    r.materials.forEach((m, i) => chips.push(chip("sheet", 'data-kind="material" data-i="' + i + '"', "Material", '<span class="num">' + esc(fmtQty(m.qty)) + "</span> <small>" + esc(m.unit) + "</small> " + esc(m.label), m.sure)));
+    const unsure = (r.component && !r.component.sure ? 1 : 0) + r.fields.filter((f) => !f.sure).length + r.materials.filter((m) => !m.sure).length;
+    return {
+      top: '<button class="iconbtn" data-a="backcapture" aria-label="Zurück zum Erfassen">' + ic("back") + '</button><div class="title"><h1>Prüfen</h1><div class="sub">' + esc(j.customer.name) + "</div></div>" + syncPill(),
+      main:
+        (unsure ? '<div class="banner">' + unsure + (unsure === 1 ? " Feld ist" : " Felder sind") + " gelb markiert. Kurz prüfen, antippen zum Ändern.</div>" : "") +
+        (d.photos.length ? '<div class="thumbs">' + d.photos.map((p) => '<img alt="Foto" src="' + p.data + '">').join("") + "</div>" : "") +
+        '<section class="chips">' + chips.join("") + "</section>" +
+        '<div class="row"><button class="btn" data-a="sheet" data-kind="addfield">' + ic("gauge") + "Messwert</button><button class=\"btn\" data-a=\"sheet\" data-kind=\"addmaterial\">" + ic("box") + "Material</button></div>" +
+        '<section class="section"><h3>Status</h3><div class="toggles">' +
+        ["erledigt", "offen"].map((s) => '<button class="toggle st-' + s + '" data-a="setstatus" data-s="' + s + '" aria-pressed="' + (r.status === s) + '">' + (s === "erledigt" ? ic("check") + "Erledigt" : ic("clock") + "Offen") + "</button>").join("") + "</div></section>" +
+        '<section class="section"><h3>Weiterleiten an</h3><div class="toggles">' +
+        P.recipients.map((x) => '<button class="toggle" data-a="route" data-r="' + esc(x.id) + '" aria-pressed="' + r.route.includes(x.id) + '">' + ic("send") + esc(x.label) + "</button>").join("") + "</div></section>" +
+        (d.text ? '<section class="card"><h3>Original-Sprachnotiz</h3><div class="text muted" style="font-style:italic">„' + esc(d.text.trim()) + "“</div></section>" : ""),
+      dock: '<button class="btn primary xl" data-a="saveentry">' + ic(r.route.length ? "send" : "check") + (r.route.length ? "Speichern & senden" : "Speichern") + "</button>",
+    };
+  }
+
+  function vSheet() {
+    const sh = S.sheet; if (!sh) return "";
+    const d = S.draft, r = d && d.rev;
+    let title = "", body = "";
+    const opt = (a, attrs, label, cur) => '<button class="opt' + (cur ? " cur" : "") + '" data-a="' + a + '" ' + attrs + ">" + esc(label) + "</button>";
+    const talk = Speech.available() ? '<button class="talk" style="min-height:84px" data-talk="field" data-idle="Nur dieses Feld neu einsprechen">' + ic("mic") + '<small class="tl">Nur dieses Feld neu einsprechen</small></button><div class="partial" id="partial"></div>' : "";
+    if (sh.kind === "type") {
+      title = "Art des Eintrags";
+      body = '<div class="opts">' + P.entryTypes.map((t) => opt("pick", 'data-v="' + esc(t.id) + '"', t.label, t.id === d.type)).join("") + "</div>";
+    } else if (sh.kind === "component") {
+      title = "Bauteil";
+      const j = job(); const fav = j.asset.component;
+      const list = P.components.slice().sort((a, b) => (b.id === fav) - (a.id === fav));
+      body = talk + '<div class="opts">' + list.map((c) => opt("pick", 'data-v="' + esc(c.id) + '"', c.label, r.component && r.component.id === c.id)).join("") + "</div>";
+    } else if (sh.kind === "field") {
+      const f = r.fields[sh.i]; title = f.label;
+      body = talk + '<div class="valrow"><input class="field num" id="fv" inputmode="' + (f.unit ? "decimal" : "text") + '" value="' + esc(f.value) + '" aria-label="' + esc(f.label) + '"><span class="unit">' + esc(f.unit) + "</span></div>" +
+        '<div class="row"><button class="btn" data-a="delfield">' + ic("trash") + 'Entfernen</button><button class="btn primary" data-a="savefield">' + ic("check") + "Übernehmen</button></div>";
+    } else if (sh.kind === "addfield") {
+      title = "Messwert hinzufügen";
+      const used = r.fields.map((f) => f.key);
+      body = '<div class="opts">' + P.measures.filter((m) => !used.includes(m.key)).map((m) => opt("addfield", 'data-k="' + esc(m.key) + '"', m.label + " (" + m.unit + ")")).join("") +
+        (used.includes("code") ? "" : opt("addfield", 'data-k="code"', P.code.label)) + "</div>";
+    } else if (sh.kind === "material" || sh.kind === "addmaterial") {
+      const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
+      title = sh.kind === "material" ? "Material" : "Material hinzufügen";
+      body = talk +
+        '<div class="qty"><button class="btn" data-a="qty" data-d="-1" aria-label="weniger">−</button><output class="num" id="qtyout">' + esc(fmtQty(m.qty)) + '</output><button class="btn" data-a="qty" data-d="1" aria-label="mehr">+</button></div>' +
+        '<div class="toggles">' + P.quantityPresets.map((q) => '<button class="toggle" data-a="qtyset" data-q="' + q + '" aria-pressed="' + (m.qty === q) + '">' + q + "</button>").join("") +
+        '<span style="flex:1"></span>' + P.units.map((u) => '<button class="toggle" data-a="unit" data-u="' + esc(u) + '" aria-pressed="' + (m.unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" +
+        "<h3>Artikel</h3>" + '<div class="opts">' + P.articles.map((a) => opt("pickart", 'data-v="' + esc(a.id) + '"', a.label, m.id === a.id)).join("") + "</div>" +
+        '<div class="row">' + (sh.kind === "material" ? '<button class="btn" data-a="delmaterial">' + ic("trash") + "Entfernen</button>" : "") + '<button class="btn primary" data-a="closesheet"' + (m.id ? "" : " disabled") + ">" + ic("check") + "Fertig</button></div>";
+    }
+    return '<div class="sheet-back" data-a="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" data-stop="1"><div class="grab"></div><div class="section-head"><h2>' + esc(title) + '</h2><button class="iconbtn" data-a="closesheet" aria-label="Schließen">' + ic("x") + "</button></div>" + body + "</div></div>";
+  }
+
+  function applyFieldSpeech(text) {
+    const sh = S.sheet, r = S.draft.rev, j = job();
+    const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null });
+    if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: true }); S.sheet = null; }
+    else if (sh.kind === "field") {
+      const f = r.fields[sh.i];
+      const same = ex.fields.find((x) => x.key === f.key);
+      const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
+      f.value = same ? same.value : (n ? n[0].replace(".", ",") : text); f.sure = true;
+      const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
+    } else if (sh.kind === "material" || sh.kind === "addmaterial") {
+      const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
+      const hit = ex.materials[0];
+      if (hit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hit.sure ? hit.qty : m.qty });
+      else { const n = text.match(/\d+(?:,\d+)?/); if (n) m.qty = parseFloat(n[0].replace(",", ".")); }
+    }
+    void j;
+    render();
+  }
+
+  /* ---------- Bildschirm: Checkliste ---------- */
+  function vChecklist() {
+    const j = job(); const cl = P.checklists.find((c) => c.for.includes(j.asset.component));
+    if (!j.checklist || j.checklist.id !== cl.id) j.checklist = { id: cl.id, items: {} };
+    const it = j.checklist.items;
+    const done = cl.items.filter((x) => it[x.id] && it[x.id].s).length;
+    return {
+      top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(cl.label) + '</h1><div class="sub">' + esc(j.customer.name) + " · " + done + " von " + cl.items.length + "</div></div>" + syncPill(),
+      main:
+        '<div class="progress" aria-hidden="true"><i style="width:' + Math.round(done / cl.items.length * 100) + '%"></i></div>' +
+        (Speech.available() ? '<button class="talk" style="min-height:96px" data-talk="check" data-idle="Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“">' + ic("mic") + '<small class="tl">Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“</small></button><div class="partial" id="partial"></div>' : "") +
+        cl.items.map((x) => {
+          const v = it[x.id] || {};
+          return '<div class="check"><div class="q">' + esc(x.label) + "</div>" +
+            (x.unit ? '<div class="valrow"><input class="field num" inputmode="decimal" data-bind="check" data-item="' + esc(x.id) + '" value="' + esc(v.v || "") + '" aria-label="' + esc(x.label) + '" placeholder="Wert"><span class="unit">' + esc(x.unit) + "</span></div>" : "") +
+            '<div class="tri">' + [["ok", "In Ordnung"], ["bad", "Mangel"], ["na", "entfällt"]].map(([s, l]) => '<button class="' + s + '" data-a="checkset" data-item="' + esc(x.id) + '" data-s="' + s + '" aria-pressed="' + (v.s === s) + '">' + l + "</button>").join("") + "</div></div>";
+        }).join(""),
+      dock: '<button class="btn primary xl" data-a="backjob">' + ic("check") + "Fertig</button>",
+    };
+  }
+  function applyChecklistSpeech(text) {
+    const j = job(); const cl = P.checklists.find((c) => c.for.includes(j.asset.component));
+    const ex = extract(text, P, { learned: S.learned });
+    let n = 0;
+    cl.items.forEach((x) => {
+      const f = x.measure && ex.fields.find((ff) => ff.key === x.measure);
+      if (f) { j.checklist.items[x.id] = Object.assign({}, j.checklist.items[x.id], { v: f.value, s: (j.checklist.items[x.id] || {}).s || "ok" }); n++; }
+    });
+    save(); render();
+    toast(n ? n + (n === 1 ? " Wert" : " Werte") + " eingetragen" : "Keinen Messwert erkannt. Bitte mit Einheit sagen, z. B. „1,6 bar“.");
+  }
+
+  /* ---------- Bildschirm: Abschluss ---------- */
+  function vFinish() {
+    const j = job(); const k = kindOf(j.kind);
+    const mats = aggregateMaterials(j);
+    const open = j.entries.filter((e) => e.status === "offen");
+    const cl = j.checklist ? P.checklists.find((c) => c.id === j.checklist.id) : null;
+    const bad = cl ? cl.items.filter((x) => (j.checklist.items[x.id] || {}).s === "bad") : [];
+    return {
+      top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Abschluss</h1><div class="sub">' + esc(k.report) + " · " + esc(j.customer.name) + "</div></div>" + syncPill(),
+      main:
+        '<section class="card"><dl class="kv">' +
+        "<dt>Angekommen</dt><dd class=\"num\">" + tFmt(j.arrivedAt) + "</dd><dt>Arbeit fertig</dt><dd class=\"num\">" + tFmt(j.leftAt || (j.arrivedAt ? new Date().toISOString() : null)) + "</dd>" +
+        "<dt>Arbeitszeit</dt><dd class=\"num\"><b>" + dur(j.arrivedAt, j.leftAt || new Date().toISOString()) + "</b></dd>" +
+        "<dt>Einträge</dt><dd>" + j.entries.length + " · Fotos " + j.entries.reduce((s, e) => s + e.photos.length, 0) + "</dd>" +
+        (cl ? "<dt>Checkliste</dt><dd>" + Object.values(j.checklist.items).filter((x) => x.s).length + " von " + cl.items.length + (bad.length ? ' · <span class="pill bad">' + bad.length + " Mangel</span>" : "") + "</dd>" : "") +
+        "</dl>" + (j.arrivedAt ? "" : '<div class="banner">Ankunftszeit fehlt. Oben im Einsatz „Angekommen“ antippen.</div>') + "</section>" +
+        (mats.length ? '<section class="card"><h3>Material</h3><dl class="kv">' + mats.map((m) => '<dt class="num">' + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</dt><dd>" + esc(m.label) + (m.open ? ' <span class="pill accent">zu bestellen</span>' : "") + "</dd>").join("") + "</dl></section>" : "") +
+        (open.length ? '<section class="card"><h3>Noch offen</h3>' + open.map((e) => "<div>• " + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + (e.fields.find((f) => f.key === "folge") ? " · Folgetermin " + esc(e.fields.find((f) => f.key === "folge").value) : "") + "</div>").join("") + "</section>" : "") +
+        '<section class="section"><h3>Unterschrift ' + esc(P.labels.customer) + '</h3><input class="field" id="signer" data-bind="signer" placeholder="Name in Blockschrift" value="' + esc(j.signer || "") + '">' +
+        '<div class="sig" id="sigbox">' + (j.signature ? '<img alt="Unterschrift" src="' + j.signature + '">' : '<canvas id="sigpad"></canvas><div class="lbl">Hier mit dem Finger unterschreiben</div>') + "</div>" +
+        '<div class="row"><button class="btn" data-a="sigclear">' + ic("x") + "Unterschrift löschen</button></div></section>",
+      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + "Abschließen & ans Büro</button>",
+    };
+  }
+  function aggregateMaterials(j) {
+    const map = {};
+    j.entries.forEach((e) => e.materials.forEach((m) => {
+      const key = m.id + "|" + m.unit;
+      map[key] = map[key] || { label: m.label, unit: m.unit, qty: 0, open: false };
+      map[key].qty += Number(m.qty) || 0; if (e.status === "offen") map[key].open = true;
+    }));
+    return Object.values(map);
+  }
+
+  /* ---------- Bildschirm: Postausgang ---------- */
+  function vOutbox() {
+    const items = S.outbox.map((m) => '<article class="msg"><div class="section-head"><b>An: ' + esc(recip(m.to).label) + "</b>" +
+      (m.state === "übergeben" ? '<span class="pill ok">' + ic("check") + "übergeben</span>" : '<span class="pill">wartet</span>') + "</div>" +
+      '<div class="small muted num">' + tFmt(m.at) + " · " + esc(m.subject) + "</div><pre>" + esc(m.body) + "</pre>" +
+      '<div class="row"><button class="btn" data-a="sendmsg" data-id="' + esc(m.id) + '">' + ic("send") + (canShare() ? "Teilen / Mail" : "Text kopieren") + "</button>" +
+      (m.attach ? '<button class="btn" data-a="pdf" data-job="' + esc(m.attach) + '">' + ic("file") + "PDF</button>" : "") +
+      (m.state === "übergeben" ? "" : '<button class="btn ghost" data-a="markdone" data-id="' + esc(m.id) + '">' + ic("check") + "Ist erledigt</button>") + "</div></article>").join("");
+    return {
+      top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Postausgang</h1><div class="sub">' + (S.online ? "Online" : "Offline · alles ist am Gerät gespeichert") + "</div></div>",
+      main: '<div class="hint">' + ic("info") + "<span>Prototyp: Es gibt noch keinen Server. Nachrichten an Büro und Lager gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen stehen in den Einstellungen.</span></div>" +
+        (items || '<div class="empty-state">Der Postausgang ist leer.</div>'),
+      dock: "",
+    };
+  }
+
+  /* ---------- Bildschirm: Einstellungen ---------- */
+  function vSettings() {
+    const s = S.settings;
+    const inp = (k, l, t, ph) => '<label class="section"><span class="small muted">' + esc(l) + '</span><input class="field" type="' + (t || "text") + '" data-bind="settings.' + k + '" value="' + esc(s[k] || "") + '" placeholder="' + esc(ph || "") + '"></label>';
+    return {
+      top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Einstellungen</h1></div>',
+      main: '<section class="card">' + inp("company", "Betrieb (steht auf dem Bericht)") + inp("tech", "Monteur", "text", "Vor- und Nachname") +
+        inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
+        '<section class="card"><h3>Gerät</h3><dl class="kv"><dt>Speicher</dt><dd>' + esc(Store.kind) + "</dd><dt>Sprache</dt><dd>" +
+        esc({ dictation: "claude.ai-Diktat", webspeech: "Spracherkennung des Browsers", none: "Mikrofon der Tastatur" }[Speech.kind]) +
+        "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>Gelernt</dt><dd>" + Object.keys(S.learned).length + " Korrekturen</dd></dl></section>" +
+        '<section class="card"><h3>Daten</h3>' + (S.confirmReset
+          ? '<p>Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?</p><div class="row"><button class="btn" data-a="reset0">Abbrechen</button><button class="btn primary" data-a="reset2">Ja, alles löschen</button></div>'
+          : '<button class="btn" data-a="reset1">' + ic("trash") + "Beispieldaten neu laden</button>") + "</section>",
+      dock: "",
+    };
+  }
+
+  /* ---------- Bildschirm: Einsatz anlegen ---------- */
+  function vNewJob() {
+    const n = S.newJob;
+    return {
+      top: '<button class="iconbtn" data-a="home" aria-label="Abbrechen">' + ic("x") + '</button><div class="title"><h1>' + esc(P.labels.job) + " anlegen</h1></div>",
+      main: '<section class="section"><h3>Art</h3><div class="toggles">' + P.jobKinds.map((k) => '<button class="toggle" data-a="njkind" data-k="' + esc(k.id) + '" aria-pressed="' + (n.kind === k.id) + '">' + esc(k.label) + "</button>").join("") + "</div></section>" +
+        '<label class="section"><span class="small muted">' + esc(P.labels.customer) + '</span><input class="field" data-bind="nj.name" value="' + esc(n.name) + '" placeholder="Name"></label>' +
+        '<label class="section"><span class="small muted">Adresse</span><input class="field" data-bind="nj.address" value="' + esc(n.address) + '" placeholder="Straße Nr/Tür, PLZ Ort"></label>' +
+        '<label class="section"><span class="small muted">Telefon</span><input class="field" type="tel" data-bind="nj.phone" value="' + esc(n.phone) + '"></label>' +
+        '<section class="section"><h3>' + esc(P.labels.asset) + '</h3><div class="opts">' + P.components.slice(0, 8).map((c) => '<button class="opt' + (n.component === c.id ? " cur" : "") + '" data-a="njcomp" data-v="' + esc(c.id) + '">' + esc(c.label) + "</button>").join("") + "</div>" +
+        '<input class="field" data-bind="nj.maker" value="' + esc(n.maker) + '" placeholder="Hersteller / Typ (optional)"></section>' +
+        '<section class="section"><h3>Anliegen</h3>' + (Speech.available() ? '<button class="talk" style="min-height:84px" data-talk="issue" data-idle="Anliegen einsprechen">' + ic("mic") + '<small class="tl">Anliegen einsprechen</small></button><div class="partial" id="partial"></div>' : "") +
+        '<textarea class="say" id="nj-issue" data-bind="nj.issue" placeholder="Was hat der Kunde gemeldet?">' + esc(n.issue) + "</textarea></section>",
+      dock: '<button class="btn primary xl" data-a="njsave">' + ic("check") + esc(P.labels.job) + " speichern</button>",
+    };
+  }
+
+  /* ---------- Rendern ---------- */
+  const views = { today: vToday, job: vJob, capture: vCapture, review: vReview, checklist: vChecklist, finish: vFinish, outbox: vOutbox, settings: vSettings, newjob: vNewJob };
+  function render() {
+    const v = (views[S.view] || vToday)();
+    $app.innerHTML = '<header class="top">' + v.top + "</header><main>" + v.main + "</main>" + (v.dock ? '<div class="dock">' + v.dock + "</div>" : "") + vSheet() + '<div id="toastbox"></div>';
+    renderToast(); paintTalk();
+    if (S.view === "finish") initSig();
+  }
+  function renderToast() {
+    const b = document.getElementById("toastbox"); if (!b) return;
+    b.innerHTML = S.toast ? '<div class="toast" role="status"><span>' + esc(S.toast.text) + "</span>" + (S.toast.undo ? '<button data-a="undo">Rückgängig</button>' : "") + "</div>" : "";
+  }
+  function updateDock() {
+    const b = document.getElementById("to-review");
+    if (b && S.draft) b.disabled = !(S.draft.text.trim() || S.draft.photos.length);
+  }
+
+  /* ---------- Unterschrift ---------- */
+  function initSig() {
+    const c = document.getElementById("sigpad"); if (!c) return;
+    const box = c.parentElement; const ratio = window.devicePixelRatio || 1;
+    c.width = box.clientWidth * ratio; c.height = box.clientHeight * ratio;
+    const g = c.getContext("2d"); g.scale(ratio, ratio); g.lineWidth = 2.6; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#0b1a2a";
+    let drawing = false, last = null, dirty = false;
+    const pos = (e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    c.addEventListener("pointerdown", (e) => { drawing = true; last = pos(e); c.setPointerCapture(e.pointerId); });
+    c.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pos(e); g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke(); last = p; dirty = true; });
+    const end = () => {
+      if (!drawing) return; drawing = false;
+      if (dirty) { const j = job(); j.signature = c.toDataURL("image/png"); j.signedAt = new Date().toISOString(); save(); }
+    };
+    c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+  }
+
+  /* ---------- Fotos ---------- */
+  let photoTarget = null;
+  const fileInput = document.createElement("input");
+  fileInput.type = "file"; fileInput.accept = "image/*"; fileInput.setAttribute("capture", "environment"); fileInput.multiple = true; fileInput.hidden = true; fileInput.id = "file-cap";
+  document.body.appendChild(fileInput);
+  fileInput.addEventListener("change", async () => {
+    const files = Array.from(fileInput.files || []); fileInput.value = "";
+    for (const f of files) {
+      try {
+        const p = await compressImage(f);
+        if (photoTarget === "draft" && S.draft) S.draft.photos.push(p);
+        if (photoTarget === "asset") { job().asset.photo = p; save(); }
+      } catch (e) { toast("Foto konnte nicht gelesen werden."); }
+    }
+    render();
+  });
+  function pickPhoto(target) { photoTarget = target; fileInput.multiple = target === "draft"; fileInput.click(); }
+
+  /* ---------- Teilen, Kopieren, PDF ---------- */
+  function canShare() { return !window.claude && !!navigator.share; }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); toast("Text kopiert. In Mail oder WhatsApp einfügen."); return true; }
+    catch (e) { toast("Kopieren nicht möglich. Text bitte markieren."); return false; }
+  }
+  async function deliverFile(blob, filename, text) {
+    try {
+      if (window.claude && window.claude.use) {
+        const dl = await window.claude.use("downloads");
+        if (dl) { await dl.save({ filename, data: blob }); toast("PDF gespeichert"); return true; }
+      }
+      const file = new File([blob], filename, { type: blob.type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename, text: text || "" }); return true; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      return true;
+    } catch (e) {
+      if (e && (e.name === "AbortError" || e.code === "declined")) return false;
+      toast("PDF konnte nicht gespeichert werden."); return false;
+    }
+  }
+
+  function makePdf(j) {
+    const J = window.jspdf && window.jspdf.jsPDF;
+    if (!J) { toast("PDF-Baustein noch nicht geladen. Bitte einmal mit Netz öffnen."); return null; }
+    const doc = new J({ unit: "mm", format: "a4" });
+    const W = 210, M = 16, CW = W - 2 * M; let y = M;
+    const k = kindOf(j.kind);
+    const need = (h) => { if (y + h > 297 - M) { doc.addPage(); y = M; } };
+    const txt = (s, size, bold, color) => {
+      doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size || 10); doc.setTextColor(color || "#10202b");
+      const lines = doc.splitTextToSize(String(s), CW); need(lines.length * (size || 10) * 0.42 + 1);
+      doc.text(lines, M, y + (size || 10) * 0.35); y += lines.length * (size || 10) * 0.42 + 1.5;
+    };
+    const rule = () => { need(4); doc.setDrawColor("#c9d3d9"); doc.line(M, y, W - M, y); y += 4; };
+    const kv = (pairs) => pairs.forEach(([a, b]) => { need(6); doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor("#566875"); doc.text(a, M, y + 3.5); doc.setTextColor("#10202b"); const l = doc.splitTextToSize(String(b), CW - 45); doc.text(l, M + 45, y + 3.5); y += l.length * 4.3 + 1.2; });
+
+    doc.setFillColor("#a9481f"); doc.rect(0, 0, W, 4, "F");
+    y = 12; txt(S.settings.company || P.labels.company, 10, true, "#566875");
+    txt(k.report, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · Monteur: " + S.settings.tech : ""), 10, false, "#566875"); rule();
+    kv([[P.labels.customer, j.customer.name], ["Adresse", j.customer.address], ["Telefon", j.customer.phone || "–"], [P.labels.asset, j.asset.label + (j.asset.maker ? " · " + j.asset.maker : "") + (j.asset.year ? " · Bj. " + j.asset.year : "")], ["Anliegen", j.issue || "–"],
+      ["Angekommen", tFmt(j.arrivedAt)], ["Arbeit fertig", tFmt(j.leftAt)], ["Arbeitszeit", dur(j.arrivedAt, j.leftAt)]]);
+    rule();
+    txt("Befunde und Arbeiten", 13, true);
+    j.entries.forEach((e) => {
+      need(12); txt(tFmt(e.at) + "  " + typeOf(e.type).label + (e.component ? " · " + e.component.label : "") + "  [" + (e.status === "offen" ? "offen" : "erledigt") + "]", 10.5, true);
+      e.fields.forEach((f) => txt("    " + f.label + ": " + f.value + (f.unit ? " " + f.unit : ""), 10));
+      e.materials.forEach((m) => txt("    Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label, 10));
+      if (e.text) txt("    „" + e.text.trim() + "“", 9.5, false, "#566875");
+      y += 1.5;
+    });
+    if (!j.entries.length) txt("Keine Einträge.", 10, false, "#566875");
+    const mats = aggregateMaterials(j);
+    if (mats.length) { rule(); txt("Material", 13, true); mats.forEach((m) => txt(fmtQty(m.qty) + " " + m.unit + "   " + m.label + (m.open ? "  (zu bestellen)" : ""), 10)); }
+    if (j.checklist) {
+      const cl = P.checklists.find((c) => c.id === j.checklist.id);
+      rule(); txt(cl.label, 13, true);
+      cl.items.forEach((x) => { const v = j.checklist.items[x.id] || {}; txt((v.s === "ok" ? "[ok]   " : v.s === "bad" ? "[MANGEL] " : v.s === "na" ? "[entf.] " : "[ – ]   ") + x.label + (v.v ? ": " + v.v + " " + (x.unit || "") : ""), 10); });
+    }
+    const photos = []; j.entries.forEach((e) => e.photos.forEach((p) => photos.push(p))); if (j.asset.photo) photos.unshift(j.asset.photo);
+    if (photos.length) {
+      rule(); txt("Fotos", 13, true);
+      const cols = 3, gap = 4, pw = (CW - gap * (cols - 1)) / cols;
+      photos.forEach((p, i) => {
+        const ph = pw * (p.h / p.w); if (i % cols === 0) need(Math.min(ph, 70) + gap);
+        const x = M + (i % cols) * (pw + gap);
+        try { doc.addImage(p.data, "JPEG", x, y, pw, Math.min(ph, 70)); } catch (e) { /* Bild überspringen */ }
+        if (i % cols === cols - 1 || i === photos.length - 1) y += Math.min(ph, 70) + gap;
+      });
+    }
+    rule(); need(48); txt("Unterschrift " + P.labels.customer, 11, true);
+    if (j.signature) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) {} y += 31; }
+    else y += 20;
+    doc.setDrawColor("#10202b"); doc.line(M, y, M + 80, y); y += 4;
+    txt((j.signer || "") + (j.signedAt ? " · " + dShort(j.signedAt) + " " + tFmt(j.signedAt) : ""), 9.5, false, "#566875");
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor("#566875"); doc.text("Erstellt mit Feld-App · Seite " + i + "/" + n, M, 297 - 8); }
+    return doc.output("blob");
+  }
+  function pdfName(j) { return (kindOf(j.kind).report + "_" + j.customer.name + "_" + dShort(j.arrivedAt || j.scheduled)).replace(/[^\wäöüÄÖÜß.-]+/g, "_") + ".pdf"; }
+
+  /* ---------- Aktionen ---------- */
+  let undoFn = null;
+  const A = {
+    home: () => go("today"),
+    open: (el) => go("job", { jobId: el.dataset.id }),
+    backjob: () => { save(); go("job"); },
+    outbox: () => go("outbox"),
+    settings: () => go("settings", { confirmReset: false }),
+    capture: (el) => {
+      const j = S.jobs.find((x) => x.id === (el.dataset.id || S.jobId));
+      const type = el.dataset.type || (j.kind === "wartung" ? "messung" : "befund");
+      go("capture", { jobId: j.id, draft: { type, photos: [], text: "" } });
+    },
+    settype: (el) => { S.draft.type = el.dataset.type; render(); },
+    photo: () => pickPhoto("draft"),
+    assetphoto: () => pickPhoto("asset"),
+    delphoto: (el) => {
+      const i = +el.dataset.i; const [p] = S.draft.photos.splice(i, 1); render();
+      undoFn = () => { S.draft.photos.splice(i, 0, p); render(); }; toast("Foto entfernt", true);
+    },
+    backcapture: () => go("capture"),
+    review: () => {
+      const d = S.draft, j = job(), t = typeOf(d.type);
+      const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: d.type === "material", defaultRoute: t.route, defaultStatus: d.type === "material" || d.type === "folge" ? "offen" : "erledigt" });
+      d.rev = { component: ex.component, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
+      go("review");
+    },
+    sheet: (el) => {
+      const kind = el.dataset.kind;
+      S.sheet = { kind, i: el.dataset.i != null ? +el.dataset.i : null };
+      if (kind === "addmaterial") S.sheet.tmp = { id: null, label: "", qty: 1, unit: "Stk.", sure: true, raw: "" };
+      render();
+    },
+    closesheet: (el, ev) => {
+      if (ev && ev.target.closest("[data-stop]") && el.classList.contains("sheet-back")) return;
+      stopListening();
+      if (S.sheet && S.sheet.kind === "addmaterial" && S.sheet.tmp.id) S.draft.rev.materials.push(S.sheet.tmp);
+      if (S.sheet && S.sheet.kind === "field") { const inp = document.getElementById("fv"); if (inp) { S.draft.rev.fields[S.sheet.i].value = inp.value; } }
+      S.sheet = null; render();
+    },
+    pick: (el) => {
+      const sh = S.sheet, r = S.draft.rev;
+      if (sh.kind === "type") S.draft.type = el.dataset.v;
+      if (sh.kind === "component") {
+        const c = comp(el.dataset.v);
+        if (r.component && r.component.raw && r.component.id !== c.id) learn(r.component.raw, "component", c.id, c.label);
+        r.component = { id: c.id, label: c.label, sure: true, raw: r.component ? r.component.raw : "" };
+      }
+      S.sheet = null; render();
+    },
+    savefield: () => { const f = S.draft.rev.fields[S.sheet.i]; f.value = document.getElementById("fv").value.trim(); f.sure = true; S.sheet = null; render(); },
+    delfield: () => { S.draft.rev.fields.splice(S.sheet.i, 1); S.sheet = null; render(); },
+    addfield: (el) => {
+      const key = el.dataset.k;
+      const m = key === "code" ? { key: "code", label: P.code.label, unit: "" } : P.measures.find((x) => x.key === key);
+      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit, sure: true, raw: "" });
+      S.sheet = { kind: "field", i: S.draft.rev.fields.length - 1 }; render();
+      setTimeout(() => { const i = document.getElementById("fv"); if (i) i.focus(); }, 50);
+    },
+    qty: (el) => { const m = curMat(); m.qty = Math.max(0, Math.round((Number(m.qty) + Number(el.dataset.d)) * 100) / 100); m.sure = true; render(); },
+    qtyset: (el) => { const m = curMat(); m.qty = +el.dataset.q; m.sure = true; render(); },
+    unit: (el) => { const m = curMat(); m.unit = el.dataset.u; render(); },
+    pickart: (el) => {
+      const m = curMat(); const a = P.articles.find((x) => x.id === el.dataset.v);
+      if (m.raw && m.id && m.id !== a.id) learn(m.raw, "article", a.id, a.label);
+      Object.assign(m, { id: a.id, label: a.label, unit: m.id ? m.unit : a.unit, sure: true }); render();
+    },
+    delmaterial: () => { S.draft.rev.materials.splice(S.sheet.i, 1); S.sheet = null; render(); },
+    setstatus: (el) => { S.draft.rev.status = el.dataset.s; render(); },
+    route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
+    saveentry: () => {
+      const d = S.draft, r = d.rev, j = job();
+      const e = { id: uid(), at: new Date().toISOString(), by: S.settings.tech || "", type: d.type, photos: d.photos, text: d.text, component: r.component, fields: r.fields, materials: r.materials, status: r.status, route: r.route.slice() };
+      j.entries.push(e);
+      if (!j.arrivedAt) j.arrivedAt = e.at;
+      r.route.forEach((to) => {
+        const subj = (to === "lager" ? "Materialbedarf" : typeOf(e.type).label) + ": " + j.customer.name;
+        let body = jobHead(j) + "\n\n" + entryText(e);
+        if (to === "lager" && e.materials.length) body = "Bitte bestellen / herrichten für " + j.customer.name + ":\n" + e.materials.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label).join("\n") + "\n\n" + jobHead(j) + (e.text ? "\n\nNotiz Monteur: „" + e.text.trim() + "“" : "");
+        queue(to, subj, body, j.id);
+      });
+      S.draft = null; save(); go("job");
+      toast(r.route.length ? "Gespeichert · " + r.route.length + " im Postausgang" : "Gespeichert");
+    },
+    delentry: (el) => {
+      const j = job(), i = +el.dataset.i; const [e] = j.entries.splice(i, 1); save(); render();
+      undoFn = () => { j.entries.splice(i, 0, e); save(); render(); }; toast("Eintrag gelöscht", true);
+    },
+    arrive: () => { const j = job(); j.arrivedAt = new Date().toISOString(); save(); render(); },
+    leave: () => { const j = job(); j.leftAt = new Date().toISOString(); save(); render(); },
+    checklist: () => go("checklist"),
+    checkset: (el) => {
+      const j = job(); const id = el.dataset.item; const cur = j.checklist.items[id] || {};
+      j.checklist.items[id] = Object.assign({}, cur, { s: cur.s === el.dataset.s ? null : el.dataset.s }); save(); render();
+    },
+    finish: () => go("finish"),
+    sigclear: () => { const j = job(); j.signature = null; j.signedAt = null; save(); render(); },
+    pdf: async (el) => {
+      const j = el.dataset.job ? S.jobs.find((x) => x.id === el.dataset.job) : job(); if (!j) return;
+      const blob = makePdf(j); if (blob) await deliverFile(blob, pdfName(j), kindOf(j.kind).report + " " + j.customer.name);
+    },
+    close: () => {
+      const j = job();
+      if (!j.signature) { toast("Bitte zuerst unterschreiben lassen."); return; }
+      if (!j.leftAt) j.leftAt = new Date().toISOString();
+      j.closedAt = new Date().toISOString();
+      const mats = aggregateMaterials(j); const k = kindOf(j.kind);
+      const body = jobHead(j) + "\n\nAngekommen " + tFmt(j.arrivedAt) + " · fertig " + tFmt(j.leftAt) + " · Arbeitszeit " + dur(j.arrivedAt, j.leftAt) +
+        "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\nMaterial gesamt:\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (zu bestellen)" : "")).join("\n") : "") +
+        "\n\nUnterschrieben von " + (j.signer || "Kunde") + " um " + tFmt(j.signedAt) + ". " + k.report + " als PDF im Anhang.";
+      queue("buero", k.report + ": " + j.customer.name + " · zur Verrechnung", body, j.id, j.id);
+      save(); go("job"); toast(k.report + " liegt im Postausgang");
+    },
+    sendmsg: async (el) => {
+      const m = S.outbox.find((x) => x.id === el.dataset.id);
+      const addr = m.to === "lager" ? S.settings.stockEmail : S.settings.officeEmail;
+      const full = (addr ? "An: " + addr + "\n" : "") + "Betreff: " + m.subject + "\n\n" + m.body;
+      if (canShare()) {
+        try {
+          const share = { title: m.subject, text: m.body };
+          if (m.attach) {
+            const j = S.jobs.find((x) => x.id === m.attach); const blob = j && makePdf(j);
+            if (blob) { const f = new File([blob], pdfName(j), { type: "application/pdf" }); if (navigator.canShare && navigator.canShare({ files: [f] })) share.files = [f]; }
+          }
+          await navigator.share(share); m.state = "übergeben"; save(); render(); toast("Übergeben");
+        } catch (e) { if (e.name !== "AbortError") copy(full); }
+      } else if (await copy(full)) { /* bleibt „wartet“, bis der Monteur „Ist erledigt“ tippt */ }
+    },
+    markdone: (el) => { const m = S.outbox.find((x) => x.id === el.dataset.id); m.state = "übergeben"; save(); render(); },
+    undo: () => { if (undoFn) { undoFn(); undoFn = null; } S.toast = null; renderToast(); },
+    reset1: () => { S.confirmReset = true; render(); },
+    reset0: () => { S.confirmReset = false; render(); },
+    reset2: async () => { S.jobs = seed(); S.outbox = []; S.learned = {}; S.confirmReset = false; await save(); go("today"); toast("Beispieldaten geladen"); },
+    newjob: () => go("newjob", { newJob: { kind: "stoerung", name: "", address: "", phone: "", component: P.components[0].id, maker: "", issue: "" } }),
+    njkind: (el) => { S.newJob.kind = el.dataset.k; render(); },
+    njcomp: (el) => { S.newJob.component = el.dataset.v; render(); },
+    njsave: () => {
+      const n = S.newJob; if (!n.name.trim()) { toast("Bitte den Namen des Kunden eintragen."); return; }
+      const c = comp(n.component);
+      const j = { id: uid(), kind: n.kind, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
+      S.jobs.push(j); save(); go("job", { jobId: j.id, newJob: null });
+    },
+  };
+  function curMat() { return S.sheet.kind === "material" ? S.draft.rev.materials[S.sheet.i] : S.sheet.tmp; }
+  function learn(raw, kind, id, label) {
+    if (!raw) return; S.learned[raw] = { kind, id }; save();
+    setTimeout(() => toast("Gemerkt: „" + raw + "“ heißt " + label), 60);
+  }
+
+  /* ---------- Ereignisse ---------- */
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest("[data-a]"); if (!el || el.disabled) return;
+    if (el.classList.contains("sheet-back") && ev.target !== el) return;
+    const fn = A[el.dataset.a]; if (fn) fn(el, ev);
+  });
+  document.addEventListener("input", (ev) => {
+    const el = ev.target; const b = el.dataset && el.dataset.bind; if (!b) return;
+    if (b === "draft.text") { S.draft.text = el.value; updateDock(); }
+    else if (b.startsWith("settings.")) { S.settings[b.slice(9)] = el.value; save(); }
+    else if (b.startsWith("nj.")) { S.newJob[b.slice(3)] = el.value; }
+    else if (b === "signer") { job().signer = el.value; save(); }
+    else if (b === "check") { const j = job(); const id = el.dataset.item; j.checklist.items[id] = Object.assign({}, j.checklist.items[id], { v: el.value }); save(); }
+  });
+  // Sprechtaste: halten = Funkgerät, kurz tippen = Ein/Aus
+  document.addEventListener("pointerdown", (ev) => {
+    const b = ev.target.closest("[data-talk]"); if (!b) return;
+    ev.preventDefault();
+    if (S.listen) { stopListening(); b.dataset.skipup = "1"; return; }
+    if (!startListening(b.dataset.talk)) {
+      const ta = document.getElementById("say") || document.getElementById("nj-issue");
+      if (ta) { ta.focus(); toast("Mikrofon-Taste der Tastatur antippen und reden."); }
+      return;
+    }
+    b.dataset.skipup = "";
+  });
+  document.addEventListener("pointerup", (ev) => {
+    const b = ev.target.closest("[data-talk]");
+    if (!S.listen) return;
+    if (b && b.dataset.skipup === "1") { b.dataset.skipup = ""; return; }
+    if (Date.now() - S.listen.t0 > 650) stopListening();
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && S.sheet) A.closesheet(null);
+    const b = ev.target.closest && ev.target.closest("[data-talk]");
+    if (b && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); if (S.listen) stopListening(); else startListening(b.dataset.talk); }
+  });
+  window.addEventListener("online", () => { S.online = true; render(); });
+  window.addEventListener("offline", () => { S.online = false; render(); });
+
+  /* ---------- Start ---------- */
+  function seed() { return window.DEMO_JOBS().map((j) => Object.assign({ entries: [] }, j)); }
+  (async function boot() {
+    render();
+    await Store.init();
+    S.jobs = await Store.get("jobs", null) || seed();
+    S.outbox = await Store.get("outbox", []);
+    S.learned = await Store.get("learned", {});
+    S.settings = Object.assign(S.settings, await Store.get("settings", {}));
+    // Beispiel-Einsätze auf heute ziehen, damit „Heute“ nie leer ist
+    const today = new Date().toDateString();
+    S.jobs.forEach((j) => { if (j.demo && !j.arrivedAt && new Date(j.scheduled).toDateString() !== today) { const d = new Date(j.scheduled), n = new Date(); n.setHours(d.getHours(), d.getMinutes(), 0, 0); j.scheduled = n.toISOString(); } });
+    render();
+    await Speech.init();
+    render();
+    if ("serviceWorker" in navigator && !window.claude && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  })();
+})();
+
+</script>
