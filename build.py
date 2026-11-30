@@ -1,6 +1,6 @@
 """Baut aus src/ eine einzelne HTML-Datei für das claude.ai-Artifact (alles inline)."""
 import pathlib, re
-src = pathlib.Path(__file__).parent / "src"
+src = pathlib.Path(__file__).parent / "docs"
 out = pathlib.Path(__file__).parent / "dist"; out.mkdir(exist_ok=True)
 css = (src / "styles.css").read_text()
 js = "\n".join((src / f).read_text() for f in ["pack-shk.js", "demo.js", "core.js", "app.js"]).replace("</script", "<\\/script")
