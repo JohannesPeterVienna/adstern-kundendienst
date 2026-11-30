@@ -10,7 +10,7 @@ erzeugt PDF-Berichte (Störungsbericht, Wartungsprotokoll, Regiebericht, Mängel
 Gerät (IndexedDB), kein Server, kein Login. Weitergabe an Büro/Lager/Kunde über das Teilen-Menü des Handys.
 Deutsch (AT/DE) und Englisch (UK), umschaltbar. Web-App in `docs/` (Vanilla JS), als Store-App mit Capacitor 9 (`android/`, `ios/`).
 Kennung at.adstern.servicebericht. Namen: DE „Servicebericht für SHK“, EN „Flowret: Plumber Job Sheets“.
-Store-Texte: store/STORE-TEXTE.txt im Repo. Technische Store-Schritte: STORE.md im Repo.
+Store-Texte: store/STORE-TEXTE.md, Konsolen-Angaben: store/KONSOLEN-ANGABEN.md, Funktionsvergleich und Apples 9 Fragen im Ordner store/. Technische Store-Schritte: STORE.md im Repo.
 
 ## Bitte prüfen und konkrete Verbesserungen vorschlagen (mit Datei/Zeile, Beleg, Wirkung, Aufwand)
 1. Funktionalität: fehlt etwas, das ein Installateur am ersten Tag braucht? Mehrwert gegenüber Mitbewerbern (z. B. Handwerker-Apps mit Formularen)?

@@ -10,9 +10,8 @@ siehe Pack `brand` und `design/store-auftritt.html` im Projekt.
 | Kennung | `applicationId` in `android/app/build.gradle` | Bundle Identifier in Xcode |
 | Rechte | Kamera, Mikrofon (AndroidManifest) | Kamera, Mikrofon, Spracherkennung, Fotos (Info.plist) |
 
-**Kennung (Bundle ID / applicationId):** steht vorläufig auf `at.adstern.servicebericht`. Sie lässt sich nach dem ersten
-Hochladen nie mehr ändern. Vor dem ersten Upload an drei Stellen gleich setzen: `capacitor.config.json`,
-`android/app/build.gradle`, Xcode-Projekt.
+**Kennung (Bundle ID / applicationId):** `at.adstern.servicebericht` (Schema der AdStern-Apps), gleich in
+`capacitor.config.json`, `android/app/build.gradle` und im Xcode-Projekt. Sie lässt sich nach dem ersten Hochladen nie mehr ändern.
 
 ## Ablauf nach einer Änderung in `docs/`
     npm test
@@ -27,12 +26,8 @@ Hochladen nie mehr ändern. Vor dem ersten Upload an drei Stellen gleich setzen:
 
 ## iOS (braucht einen Mac mit Xcode)
     npm ci && npx cap sync ios && npx cap open ios
-- In Xcode: Team wählen (Apple Developer Program), Bundle Identifier setzen, `de.lproj/InfoPlist.strings` und
-  `en.lproj/InfoPlist.strings` einmal per „Add Files…“ zum Ziel „App“ hinzufügen.
+- In Xcode: Team wählen (Apple Developer Program). Bundle Identifier, Sprachdateien und PrivacyInfo sind schon im Projekt.
 - `Product → Archive → Distribute App → App Store Connect`, dann TestFlight.
 
 ## In beiden Stores anzugeben
-- Datenschutzerklärung (URL), Angaben zum Datenschutz (Apple „App Privacy“, Google „Data safety“):
-  die App speichert alles nur am Gerät; Fotos, Ton und Text verlassen es nur, wenn der Monteur teilt.
-- Spracherkennung: auf dem Handy über die Spracherkennung von Apple bzw. Google; das gehört in die Datenschutzerklärung.
-- Altersfreigabe, Kategorie (Business / Produktivität), Support-Adresse, Screenshots (Texte: Store-Auftritt).
+Alle Texte, URLs und Formular-Antworten: `store/STORE-TEXTE.md` und `store/KONSOLEN-ANGABEN.md`.
