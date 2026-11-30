@@ -1027,7 +1027,7 @@
     const g = c.getContext("2d"); g.scale(ratio, ratio); g.lineWidth = 2.6; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#0b1a2a";
     let drawing = false, last = null, dirty = false;
     const pos = (e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    c.addEventListener("pointerdown", (e) => { drawing = true; last = pos(e); c.setPointerCapture(e.pointerId); });
+    c.addEventListener("pointerdown", (e) => { drawing = true; last = pos(e); c.setPointerCapture(e.pointerId); const l = box.querySelector(".lbl"); if (l) l.hidden = true; });
     c.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pos(e); g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke(); last = p; dirty = true; });
     const end = () => {
       if (!drawing) return; drawing = false;
@@ -1842,6 +1842,7 @@
   // Name der App, Seitentitel und Sprache des Dokuments kommen aus dem Pack (brand) der gewählten Sprache
   function applyMeta() {
     document.title = brandName();
+    document.documentElement.lang = P.lang === "en" ? "en-GB" : "de-AT"; // Vorlesen (VoiceOver/TalkBack) und Hinweise im CSS
     const m = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (m) m.content = (P.brand && P.brand.short) || brandName();
     const mf = document.getElementById("manifest"); if (mf) mf.href = P.lang && P.lang !== "de" ? "manifest." + P.lang + ".webmanifest" : "manifest.webmanifest";
   }

@@ -501,3 +501,7 @@ details.more > summary { min-height: 48px; display: flex; align-items: center; f
 details.more > summary::after { content: " ▾"; margin-left: 4px; }
 details.more[open] > summary::after { content: " ▴"; }
 details.more .day .h { font-size: .78rem; }
+/* Hinweise an den Feldern in der Sprache der App */
+:lang(en) .chip.unsure .lab::after { content: " · please check"; }
+:lang(en) .chip.empty .lab::after { content: " · missing"; }
+:lang(en) .chip.empty.opt .lab::after { content: " · optional"; }
