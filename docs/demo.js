@@ -6,19 +6,25 @@ window.DEMO_JOBS = function () {
     {
       id: "demo-1", demo: true, kind: "stoerung", scheduled: at(8, 0),
       customer: { name: "Fam. Huber", address: "Gentzgasse 12/4, 1180 Wien", phone: "+43 1 000 00 01" },
-      asset: { component: "therme", label: "Gas-Brennwerttherme", maker: "Vaillant ecoTEC plus", year: "2014" },
+      asset: { component: "therme", label: "Gas-Brennwerttherme", maker: "Vaillant ecoTEC plus", year: "2014",
+        history: [
+          { date: "2025-10-14", kind: "wartung", text: "Jahreswartung. Zündelektrode getauscht, CO 18 ppm, Anlagendruck 1,4 bar." },
+          { date: "2024-01-22", kind: "stoerung", text: "Störung F28 nach Gasunterbrechung, Gasarmatur geprüft, läuft wieder." },
+        ] },
       issue: "Therme geht immer wieder auf Störung, kein Warmwasser.",
     },
     {
       id: "demo-2", demo: true, kind: "wartung", scheduled: at(10, 30),
       customer: { name: "Novak, Petra", address: "Hauptstraße 41, 2340 Mödling", phone: "+43 660 000 00 02" },
-      asset: { component: "waermepumpe", label: "Luft-Wasser-Wärmepumpe", maker: "Daikin Altherma 3", year: "2021" },
+      asset: { component: "waermepumpe", label: "Luft-Wasser-Wärmepumpe", maker: "Daikin Altherma 3", year: "2021",
+        history: [{ date: "2025-11-18", kind: "wartung", text: "Verdampfer gereinigt, Schmutzfänger voll, Vorlauf 35 °C." }] },
       issue: "Jährliche Wartung laut Wartungsvertrag.",
     },
     {
       id: "demo-3", demo: true, kind: "reparatur", scheduled: at(13, 30),
       customer: { name: "Berger GmbH, Büro 2. OG", address: "Lerchenfelder Gürtel 9, 1070 Wien", phone: "+43 1 000 00 03" },
-      asset: { component: "boiler", label: "Elektro-Boiler 120 l", maker: "Austria Email", year: "2009" },
+      asset: { component: "boiler", label: "Elektro-Boiler 120 l", maker: "Austria Email", year: "2009",
+        history: [{ date: "2023-03-07", kind: "reparatur", text: "Schutzanode getauscht, Speicher entkalkt." }] },
       issue: "Sicherheitsventil tropft dauernd.",
     },
   ];

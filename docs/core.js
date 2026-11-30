@@ -236,7 +236,7 @@
           }
           handlers.partial(interim);
         };
-        r.onerror = (e) => handlers.error(e.error === "not-allowed" ? "not_granted" : "upstream_error");
+        r.onerror = (e) => handlers.error(e.error === "not-allowed" ? "not_granted" : e.error === "audio-capture" ? "audio_conflict" : e.error === "no-speech" ? "no_speech" : "upstream_error");
         r.onend = () => { handlers.partial(""); handlers.state("idle", "stopped"); this._rec = null; };
         this._rec = r;
         try { r.start(); handlers.state("starting"); } catch (e) { handlers.error("upstream_error"); }
@@ -246,6 +246,39 @@
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }
       return Promise.resolve();
+    },
+  };
+
+  /* ---------- Original-Aufnahme: läuft neben der Erkennung mit (nur eigenständige App) ---------- */
+  const Recorder = {
+    supported: !!(typeof navigator !== "undefined" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") && !(typeof window !== "undefined" && window.claude),
+    _rec: null, _stream: null, _chunks: [], _t0: 0, _starting: null,
+    start() {
+      if (!this.supported || this._rec || this._starting) return;
+      this._chunks = [];
+      this._starting = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then((stream) => {
+        this._stream = stream;
+        const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+        const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : undefined);
+        rec.ondataavailable = (e) => { if (e.data && e.data.size) this._chunks.push(e.data); };
+        rec.start(1000); this._rec = rec; this._t0 = Date.now();
+      }).catch(() => { this._stream = null; }).finally(() => { this._starting = null; });
+    },
+    // liefert {data (dataURL), mime, ms} oder null
+    async stop() {
+      if (this._starting) await this._starting;
+      const rec = this._rec; if (!rec) return null;
+      this._rec = null;
+      const done = new Promise((res) => { rec.onstop = res; });
+      try { rec.stop(); } catch (e) { /* schon gestoppt */ }
+      await done;
+      if (this._stream) this._stream.getTracks().forEach((t) => t.stop());
+      this._stream = null;
+      const ms = Date.now() - this._t0;
+      if (!this._chunks.length || ms < 600) return null;
+      const blob = new Blob(this._chunks, { type: rec.mimeType || "audio/webm" });
+      const data = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(blob); });
+      return data ? { data, mime: blob.type, ms, at: new Date().toISOString() } : null;
     },
   };
 
@@ -270,5 +303,5 @@
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  window.Core = { Store, extract, normalize, Speech, compressImage, uid };
+  window.Core = { Store, extract, normalize, Speech, Recorder, compressImage, uid };
 })();

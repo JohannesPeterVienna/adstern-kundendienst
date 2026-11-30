@@ -1,5 +1,5 @@
 /* Offline-Cache: App-Hülle sofort aus dem Cache, Aktualisierung im Hintergrund. */
-const CACHE = "feldapp-v1";
+const CACHE = "feldapp-v2";
 const SHELL = ["./", "index.html", "styles.css", "pack-shk.js", "demo.js", "core.js", "app.js", "manifest.webmanifest", "icon.svg",
   "vendor/jspdf.umd.min.js"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));

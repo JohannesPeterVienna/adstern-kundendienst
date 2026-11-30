@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const P = window.PACK;
-  const { Store, extract, Speech, compressImage, uid } = window.Core;
+  const { Store, extract, Speech, Recorder, compressImage, uid } = window.Core;
   const $app = document.getElementById("app");
 
   /* ---------- Hilfen ---------- */
@@ -49,22 +49,24 @@
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+    arrow: '<path d="M5 19L19 5M9 5h10v10"/>',
   };
   const ic = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[n] || "") + "</svg>";
 
   /* ---------- Zustand ---------- */
   const S = {
     jobs: [], outbox: [], learned: {},
-    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "" },
+    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: true },
     view: "today", jobId: null, draft: null, sheet: null, toast: null,
-    listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null,
+    listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null, markup: null, importData: null,
   };
   const job = () => S.jobs.find((j) => j.id === S.jobId);
   async function save() {
     await Store.set("jobs", S.jobs); await Store.set("outbox", S.outbox);
     await Store.set("learned", S.learned); await Store.set("settings", S.settings);
   }
-  function go(view, extra) { Object.assign(S, { view, sheet: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
+  function go(view, extra) { Object.assign(S, { view, sheet: null, markup: null, viewer: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
 
   let toastTimer = null;
   function toast(text, undo) {
@@ -78,6 +80,8 @@
     S.listen = { target, t0: Date.now(), state: "starting" };
     S.partial = "";
     paintTalk();
+    const withAudio = target === "draft" && S.settings.recordAudio !== false && Recorder.supported;
+    const ended = () => { if (withAudio) finishRecording(); };
     Speech.start({
       partial: (t) => { S.partial = t || ""; const el = document.getElementById("partial"); if (el) el.textContent = S.partial; },
       final: (t) => onSpoken(target, t),
@@ -85,22 +89,39 @@
         if (!S.listen) return;
         S.listen.state = st;
         if (st === "idle") {
-          S.listen = null; S.partial = "";
+          S.listen = null; S.partial = ""; ended();
           if (reason === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
           else if (reason === "unavailable") { Speech.kind = "none"; toast("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen."); }
         }
         paintTalk();
       },
       error: (code) => {
-        S.listen = null; S.partial = ""; paintTalk();
-        if (code === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
+        if (!S.listen) return;
+        S.listen = null; S.partial = ""; paintTalk(); ended();
+        if (code === "audio_conflict" && withAudio) { S.settings.recordAudio = false; save(); toast("Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen."); }
+        else if (code === "no_speech") toast("Nichts gehört. Taste halten und deutlich reden.");
+        else if (code === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
         else if (code === "unavailable") { Speech.kind = "none"; toast("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen."); render(); }
         else if (code !== "stopped" && code !== "dismissed") toast("Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal.");
       },
     }, P.locale);
+    if (withAudio) Recorder.start();
     return true;
   }
   function stopListening() { if (S.listen) { Speech.stop(); } }
+  async function finishRecording() {
+    const clip = await Recorder.stop();
+    if (!clip || !S.draft) return;
+    S.draft.audio = S.draft.audio || [];
+    S.draft.audio.push(clip);
+    if (S.view === "capture" || S.view === "review") render();
+  }
+  const mmss = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  function audioList(list, delAction) {
+    if (!list || !list.length) return "";
+    return '<div class="audios">' + list.map((a, i) => '<div class="audio"><span class="small muted num">' + ic("mic").replace("<svg", '<svg width="16" height="16"') + " " + mmss(a.ms) + '</span><audio controls preload="none" src="' + a.data + '"></audio>' +
+      (delAction ? '<button class="iconbtn" style="width:44px;height:44px" data-a="' + delAction + '" data-i="' + i + '" aria-label="Aufnahme löschen">' + ic("trash") + "</button>" : "") + "</div>").join("") + "</div>";
+  }
   function paintTalk() {
     document.querySelectorAll("[data-talk]").forEach((b) => {
       const live = !!S.listen && S.listen.target === b.dataset.talk;
@@ -142,7 +163,8 @@
     e.fields.forEach((f) => lines.push("  " + f.label + ": " + f.value + (f.unit ? " " + f.unit : "")));
     e.materials.forEach((m) => lines.push("  Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label));
     if (e.text) lines.push("  Notiz: „" + e.text.trim() + "“");
-    if (e.photos.length) lines.push("  Fotos: " + e.photos.length);
+    if (e.photos.length) lines.push("  Fotos: " + e.photos.length + (e.photos.some((p) => p.marked) ? " (markiert)" : ""));
+    if ((e.audio || []).length) lines.push("  Sprachaufnahme: " + e.audio.length);
     return lines.join("\n");
   }
   function jobHead(j) {
@@ -157,23 +179,66 @@
       const k = kindOf(j.kind);
       const st = j.closedAt ? '<span class="pill ok">' + ic("check") + "abgeschlossen</span>" : j.arrivedAt ? '<span class="pill accent">vor Ort seit ' + tFmt(j.arrivedAt) + "</span>" : "";
       const open = j.entries.filter((e) => e.status === "offen").length;
-      return '<button class="job k-' + esc(j.kind) + (j.closedAt ? " done" : "") + '" data-a="open" data-id="' + esc(j.id) + '">' +
+      return '<button class="job t-' + esc(k.tone || "accent") + (j.closedAt ? " done" : "") + '" data-a="open" data-id="' + esc(j.id) + '">' +
         '<span class="time num">' + tFmt(j.scheduled) + "</span>" +
         '<span class="who">' + esc(j.customer.name) + "</span>" +
         '<span class="where">' + esc(j.customer.address) + "</span>" +
-        '<span class="what"><span class="pill ' + (j.kind === "stoerung" ? "bad" : j.kind === "wartung" ? "water" : "accent") + '">' + esc(k.label) + "</span>" +
+        '<span class="what"><span class="pill ' + esc(k.tone || "accent") + '">' + esc(k.label) + "</span>" +
         '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + open + " offen</span>" : "") + (j.demo ? '<span class="pill">Beispiel</span>' : "") + "</span>" +
         "</button>";
     }).join("");
     return {
       top: '<div class="title"><h1>Heute</h1><div class="sub">' + esc(dFmt(new Date().toISOString())) + "</div></div>" + syncPill() +
         '<button class="iconbtn" data-a="settings" aria-label="Einstellungen">' + ic("gear") + "</button>",
-      main: '<section class="section"><div class="section-head"><h3>' + esc(P.labels.jobs) + " · " + jobs.length + "</h3></div>" +
+      main: openList() + '<section class="section"><div class="section-head"><h3>' + esc(P.labels.jobs) + " · " + jobs.length + "</h3></div>" +
         (list || '<div class="empty-state">Keine Einsätze für heute.</div>') + "</section>" +
         '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(P.labels.job) + " anlegen</button>" +
         '<p class="pack-note">Pack: ' + esc(P.name) + " · v" + esc(P.version) + "</p>",
       dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("camera") + "Erfassen · " + esc(next.customer.name) + "</button>" : "",
     };
+  }
+
+  function openList() {
+    const items = [];
+    S.jobs.forEach((j) => j.entries.forEach((e, i) => { if (e.status === "offen") items.push({ j, e, i }); }));
+    if (!items.length) return "";
+    items.sort((a, b) => a.e.at.localeCompare(b.e.at));
+    return '<section class="section"><div class="section-head"><h3>Offen · ' + items.length + '</h3></div><div class="openlist">' +
+      items.map(({ j, e }) => {
+        const fu = e.fields.find((f) => f.key === "folge");
+        const what = e.materials.length ? e.materials.map((m) => fmtQty(m.qty) + " " + m.unit + " " + m.label).join(", ") : (e.text || typeOf(e.type).label);
+        return '<button class="openitem" data-a="open" data-id="' + esc(j.id) + '"><span class="who">' + esc(j.customer.name) + '</span><span class="what">' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + " · " + esc(what.length > 70 ? what.slice(0, 68) + "…" : what) + "</span>" +
+          '<span class="meta">' + (fu ? '<span class="pill water">' + ic("calendar").replace("<svg", '<svg width="14" height="14"') + esc(fu.value) + "</span>" : "") +
+          e.route.map((r) => '<span class="pill">' + esc(recip(r).label) + "</span>").join("") + '<span class="small muted num">seit ' + esc(dShortOrTime(e.at)) + "</span></span></button>";
+      }).join("") + "</div></section>";
+  }
+  function dShortOrTime(iso) { return new Date(iso).toDateString() === new Date().toDateString() ? tFmt(iso) : dShort(iso); }
+  function entryCard(j, e, ri, opts) {
+    opts = opts || {};
+    const log = e.log || [];
+    return '<article class="entry"><div class="head"><b>' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + '</b><span class="small muted num">' + tFmt(e.at) + (e.by ? " · " + esc(e.by) : "") + "</span></div>" +
+      (e.photos.length ? '<div class="thumbs">' + e.photos.map((p, pi) => '<button class="thumbbtn" data-a="viewphoto" data-j="' + esc(j.id) + '" data-e="' + ri + '" data-p="' + pi + '" aria-label="Foto ansehen"><img alt="Foto" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + "</button>").join("") + "</div>" : "") +
+      '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
+      e.materials.map((m) => '<span class="chip-ro">' + ic("box").replace("<svg", '<svg width="14" height="14"') + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
+      (e.text ? '<div class="text">„' + esc(e.text.trim()) + "“</div>" : "") +
+      audioList(e.audio) +
+      '<div class="head"><span class="pills">' + (e.status === "offen" ? '<span class="pill accent">offen</span>' : '<span class="pill ok">erledigt</span>') +
+      e.route.map((r) => '<span class="pill water">' + ic("send").replace("<svg", '<svg width="14" height="14"') + esc(recip(r).label) + "</span>").join("") + "</span>" +
+      (opts.locked ? "" : '<button class="btn ghost" style="min-height:44px" data-a="delentry" data-i="' + ri + '" aria-label="Eintrag löschen">' + ic("trash") + "</button>") + "</div>" +
+      (log.length > 1 ? '<div class="small muted">Verlauf: ' + log.map((l) => esc(l.s) + " " + esc(dShortOrTime(l.at)) + (l.by ? " (" + esc(l.by) + ")" : "")).join(" → ") + "</div>" : "") +
+      (e.status === "offen" ? '<button class="btn" data-a="resolve" data-j="' + esc(j.id) + '" data-i="' + ri + '">' + ic("check") + "Als erledigt melden</button>" : "") +
+      "</article>";
+  }
+  function historyCard(j) {
+    const past = (j.asset.history || []).map((h) => ({ date: h.date, kind: h.kind, text: h.text }));
+    S.jobs.forEach((o) => {
+      if (o.id === j.id || !o.closedAt || o.customer.name !== j.customer.name || o.asset.label !== j.asset.label) return;
+      past.push({ date: o.closedAt, kind: o.kind, text: o.entries.map((e) => (e.component ? e.component.label + ": " : "") + (e.text || typeOf(e.type).label)).join(" · ").slice(0, 220) });
+    });
+    if (!past.length) return "";
+    past.sort((a, b) => b.date.localeCompare(a.date));
+    return '<details class="card history"' + (past.length <= 2 ? " open" : "") + '><summary><h3>' + esc(P.labels.history) + " · " + past.length + "</h3></summary>" +
+      past.map((h) => '<div class="hist"><span class="small num muted">' + esc(dShort(h.date)) + '</span><span class="pill">' + esc(kindOf(h.kind).label) + "</span><div>" + esc(h.text) + "</div></div>").join("") + "</details>";
   }
 
   /* ---------- Bildschirm: Einsatz ---------- */
@@ -183,17 +248,7 @@
     const cl = P.checklists.find((c) => c.for.includes(j.asset.component));
     const clDone = j.checklist ? Object.values(j.checklist.items).filter((x) => x.s).length : 0;
     const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(j.customer.address);
-    const entries = j.entries.slice().reverse().map((e, idx) => {
-      const ri = j.entries.length - 1 - idx;
-      return '<article class="entry"><div class="head"><b>' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + '</b><span class="small muted num">' + tFmt(e.at) + "</span></div>" +
-        (e.photos.length ? '<div class="thumbs">' + e.photos.map((p) => '<img alt="Foto" src="' + p.data + '">').join("") + "</div>" : "") +
-        '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
-        e.materials.map((m) => '<span class="chip-ro">' + ic("box").replace("<svg", '<svg width="14" height="14"') + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
-        (e.text ? '<div class="text">„' + esc(e.text.trim()) + "“</div>" : "") +
-        '<div class="head"><span>' + (e.status === "offen" ? '<span class="pill accent">offen</span>' : '<span class="pill ok">erledigt</span>') + " " +
-        e.route.map((r) => '<span class="pill water">' + ic("send").replace("<svg", '<svg width="14" height="14"') + esc(recip(r).label) + "</span>").join(" ") + "</span>" +
-        (j.closedAt ? "" : '<button class="btn ghost" style="min-height:44px" data-a="delentry" data-i="' + ri + '" aria-label="Eintrag löschen">' + ic("trash") + "</button>") + "</div></article>";
-    }).join("");
+    const entries = j.entries.slice().reverse().map((e, idx) => entryCard(j, e, j.entries.length - 1 - idx, { locked: !!j.closedAt })).join("");
     return {
       top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
       main:
@@ -201,9 +256,11 @@
         '<div class="links"><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + ic("pin") + "Route</a>" + (j.customer.phone ? '<a href="tel:' + esc(j.customer.phone.replace(/\s/g, "")) + '">' + ic("phone") + "Anrufen</a>" : "") + "</div></section>" +
         '<section class="card"><div class="section-head"><h3>' + esc(P.labels.asset) + "</h3></div>" +
         '<dl class="kv"><dt>Gerät</dt><dd>' + esc(j.asset.label) + "</dd><dt>Typ</dt><dd>" + esc(j.asset.maker || "–") + "</dd><dt>Baujahr</dt><dd class=\"num\">" + esc(j.asset.year || "–") + "</dd></dl>" +
-        (j.asset.photo ? '<div class="thumbs"><img alt="Typenschild" src="' + j.asset.photo.data + '"></div>' : "") +
-        (j.closedAt ? "" : '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? "Typenschild neu fotografieren" : esc(P.labels.assetPhotoHint)) + "</button>") + "</section>" +
+        (j.asset.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + j.asset.photo.data + '"></div>' : "") +
+        (j.closedAt ? "" : '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? esc(P.labels.assetPhoto) + " neu fotografieren" : esc(P.labels.assetPhotoHint)) + "</button>") + "</section>" +
+        historyCard(j) +
         '<section class="clock">' +
+        '<button class="btn ' + (j.departedAt ? "set" : "") + '" data-a="depart"' + (j.closedAt || j.arrivedAt ? " disabled" : "") + '><span>Losgefahren</span><b class="num">' + (j.departedAt ? tFmt(j.departedAt) : "jetzt") + "</b></button>" +
         '<button class="btn ' + (j.arrivedAt ? "set" : "") + '" data-a="arrive"' + (j.closedAt ? " disabled" : "") + '><span>Angekommen</span><b class="num">' + (j.arrivedAt ? tFmt(j.arrivedAt) : "jetzt") + "</b></button>" +
         '<button class="btn ' + (j.leftAt ? "set" : "") + '" data-a="leave"' + (j.closedAt || !j.arrivedAt ? " disabled" : "") + '><span>Arbeit fertig</span><b class="num">' + (j.leftAt ? tFmt(j.leftAt) : "jetzt") + "</b></button></section>" +
         (j.closedAt ? "" :
@@ -229,13 +286,15 @@
       main:
         '<section class="toggles" aria-label="Art des Eintrags">' + P.entryTypes.map((x) => '<button class="toggle" data-a="settype" data-type="' + esc(x.id) + '" aria-pressed="' + (x.id === d.type) + '">' + ic(x.icon) + esc(x.label) + "</button>").join("") + "</section>" +
         (t.photoHint ? '<div class="hint">' + ic("info") + "<span>" + esc(t.photoHint) + "</span></div>" : "") +
-        '<section class="photos">' + d.photos.map((p, i) => '<div class="ph"><img alt="Foto ' + (i + 1) + '" src="' + p.data + '"><button data-a="delphoto" data-i="' + i + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") +
+        '<section class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' markieren"><img alt="" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") +
         '<button class="addphoto" data-a="photo">' + ic("camera") + "Foto</button></section>" +
+        (d.photos.length ? '<p class="small muted" style="margin:-6px 0 0">Foto antippen, um etwas einzukreisen oder einen Pfeil zu setzen.</p>' : "") +
         '<button class="talk" data-talk="draft" data-idle="' + esc(talkIdle) + '">' + ic("mic") + '<span>Sprechen</span><small class="tl">' + esc(talkIdle) + "</small></button>" +
         '<div class="partial" id="partial" aria-live="polite"></div>' +
+        audioList(d.audio, "delaudio") +
         '<label class="small muted" for="say">Gesagter Text · kann korrigiert werden</label>' +
-        '<textarea class="say" id="say" data-bind="draft.text" placeholder="z. B. „Therme Störung F28, Zündelektrode verschlissen, zwei Stück bestellen, Anlagendruck 1,2 bar, morgen Vormittag wiederkommen“">' + esc(d.text) + "</textarea>",
-      dock: '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length ? "" : " disabled") + ">" + ic("check") + "Weiter: Prüfen</button>",
+        '<textarea class="say" id="say" data-bind="draft.text" placeholder="' + esc(P.examples.capture) + '">' + esc(d.text) + "</textarea>",
+      dock: '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length || (d.audio || []).length ? "" : " disabled") + ">" + ic("check") + "Weiter: Prüfen</button>",
     };
   }
 
@@ -261,7 +320,7 @@
         ["erledigt", "offen"].map((s) => '<button class="toggle st-' + s + '" data-a="setstatus" data-s="' + s + '" aria-pressed="' + (r.status === s) + '">' + (s === "erledigt" ? ic("check") + "Erledigt" : ic("clock") + "Offen") + "</button>").join("") + "</div></section>" +
         '<section class="section"><h3>Weiterleiten an</h3><div class="toggles">' +
         P.recipients.map((x) => '<button class="toggle" data-a="route" data-r="' + esc(x.id) + '" aria-pressed="' + r.route.includes(x.id) + '">' + ic("send") + esc(x.label) + "</button>").join("") + "</div></section>" +
-        (d.text ? '<section class="card"><h3>Original-Sprachnotiz</h3><div class="text muted" style="font-style:italic">„' + esc(d.text.trim()) + "“</div></section>" : ""),
+        (d.text || (d.audio || []).length ? '<section class="card"><h3>Original-Sprachnotiz</h3>' + (d.text ? '<div class="text muted" style="font-style:italic">„' + esc(d.text.trim()) + "“</div>" : "") + audioList(d.audio) + "</section>" : ""),
       dock: '<button class="btn primary xl" data-a="saveentry">' + ic(r.route.length ? "send" : "check") + (r.route.length ? "Speichern & senden" : "Speichern") + "</button>",
     };
   }
@@ -332,7 +391,7 @@
       top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(cl.label) + '</h1><div class="sub">' + esc(j.customer.name) + " · " + done + " von " + cl.items.length + "</div></div>" + syncPill(),
       main:
         '<div class="progress" aria-hidden="true"><i style="width:' + Math.round(done / cl.items.length * 100) + '%"></i></div>' +
-        (Speech.available() ? '<button class="talk" style="min-height:96px" data-talk="check" data-idle="Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“">' + ic("mic") + '<small class="tl">Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“</small></button><div class="partial" id="partial"></div>' : "") +
+        (Speech.available() ? '<button class="talk" style="min-height:96px" data-talk="check" data-idle="' + esc(P.examples.checklist) + '">' + ic("mic") + '<small class="tl">' + esc(P.examples.checklist) + '</small></button><div class="partial" id="partial"></div>' : "") +
         cl.items.map((x) => {
           const v = it[x.id] || {};
           return '<div class="check"><div class="q">' + esc(x.label) + "</div>" +
@@ -365,6 +424,7 @@
       top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Abschluss</h1><div class="sub">' + esc(k.report) + " · " + esc(j.customer.name) + "</div></div>" + syncPill(),
       main:
         '<section class="card"><dl class="kv">' +
+        (j.departedAt ? "<dt>Losgefahren</dt><dd class=\"num\">" + tFmt(j.departedAt) + "</dd><dt>Fahrzeit</dt><dd class=\"num\"><b>" + dur(j.departedAt, j.arrivedAt) + "</b></dd>" : "") +
         "<dt>Angekommen</dt><dd class=\"num\">" + tFmt(j.arrivedAt) + "</dd><dt>Arbeit fertig</dt><dd class=\"num\">" + tFmt(j.leftAt || (j.arrivedAt ? new Date().toISOString() : null)) + "</dd>" +
         "<dt>Arbeitszeit</dt><dd class=\"num\"><b>" + dur(j.arrivedAt, j.leftAt || new Date().toISOString()) + "</b></dd>" +
         "<dt>Einträge</dt><dd>" + j.entries.length + " · Fotos " + j.entries.reduce((s, e) => s + e.photos.length, 0) + "</dd>" +
@@ -414,7 +474,14 @@
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
         '<section class="card"><h3>Gerät</h3><dl class="kv"><dt>Speicher</dt><dd>' + esc(Store.kind) + "</dd><dt>Sprache</dt><dd>" +
         esc({ dictation: "claude.ai-Diktat", webspeech: "Spracherkennung des Browsers", none: "Mikrofon der Tastatur" }[Speech.kind]) +
-        "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>Gelernt</dt><dd>" + Object.keys(S.learned).length + " Korrekturen</dd></dl></section>" +
+        "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>Gelernt</dt><dd>" + Object.keys(S.learned).length + " Korrekturen</dd></dl>" +
+        (Recorder.supported ? '<button class="toggle" data-a="togglerec" aria-pressed="' + (s.recordAudio !== false) + '">' + ic("mic") + "Original-Aufnahme mitspeichern</button>" +
+          '<p class="small muted" style="margin:0">Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.</p>' : "") + "</section>" +
+        '<section class="card"><h3>Sichern und an das Büro geben</h3>' +
+        '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + 'Sicherung speichern</button><button class="btn" data-a="exportcsv">' + ic("box") + "Materialliste (CSV)</button></div>" +
+        (S.importData ? '<p>Sicherung vom ' + esc(dShort(S.importData.at)) + " mit " + S.importData.jobs.length + " Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.</p>" +
+          '<div class="row"><button class="btn" data-a="import0">Abbrechen</button><button class="btn primary" data-a="import2">Ja, einspielen</button></div>'
+          : '<button class="btn ghost" data-a="import1">' + ic("tray") + "Sicherung einspielen</button>") + "</section>" +
         '<section class="card"><h3>Daten</h3>' + (S.confirmReset
           ? '<p>Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?</p><div class="row"><button class="btn" data-a="reset0">Abbrechen</button><button class="btn primary" data-a="reset2">Ja, alles löschen</button></div>'
           : '<button class="btn" data-a="reset1">' + ic("trash") + "Beispieldaten neu laden</button>") + "</section>",
@@ -443,9 +510,10 @@
   const views = { today: vToday, job: vJob, capture: vCapture, review: vReview, checklist: vChecklist, finish: vFinish, outbox: vOutbox, settings: vSettings, newjob: vNewJob };
   function render() {
     const v = (views[S.view] || vToday)();
-    $app.innerHTML = '<header class="top">' + v.top + "</header><main>" + v.main + "</main>" + (v.dock ? '<div class="dock">' + v.dock + "</div>" : "") + vSheet() + '<div id="toastbox"></div>';
+    $app.innerHTML = '<header class="top">' + v.top + "</header><main>" + v.main + "</main>" + (v.dock ? '<div class="dock">' + v.dock + "</div>" : "") + vSheet() + vMarkup() + vViewer() + '<div id="toastbox"></div>';
     renderToast(); paintTalk();
     if (S.view === "finish") initSig();
+    if (S.markup) initMarkup();
   }
   function renderToast() {
     const b = document.getElementById("toastbox"); if (!b) return;
@@ -453,7 +521,77 @@
   }
   function updateDock() {
     const b = document.getElementById("to-review");
-    if (b && S.draft) b.disabled = !(S.draft.text.trim() || S.draft.photos.length);
+    if (b && S.draft) b.disabled = !(S.draft.text.trim() || S.draft.photos.length || (S.draft.audio || []).length);
+  }
+
+  /* ---------- Foto markieren ---------- */
+  function vMarkup() {
+    const m = S.markup; if (!m || !S.draft) return "";
+    const p = S.draft.photos[m.i];
+    const tool = (t, label, icon) => '<button class="toggle" data-a="mkTool" data-t="' + t + '" aria-pressed="' + (m.tool === t) + '">' + ic(icon) + label + "</button>";
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-label="Foto markieren">' +
+      '<div class="ov-top"><button class="iconbtn" data-a="mkCancel" aria-label="Abbrechen">' + ic("x") + '</button><h2>Markieren</h2><span style="flex:1"></span><button class="iconbtn" data-a="mkUndo" aria-label="Letzten Strich zurück">' + ic("undo") + "</button></div>" +
+      '<div class="ov-stage"><canvas id="mkcanvas"></canvas></div>' +
+      '<div class="ov-bar"><div class="toggles">' + tool("pen", "Einkreisen", "pen") + tool("arrow", "Pfeil", "arrow") +
+      (p.orig ? '<button class="toggle" data-a="mkReset">' + ic("undo") + "Original</button>" : "") + "</div>" +
+      '<button class="btn primary xl" data-a="mkSave">' + ic("check") + "Übernehmen</button></div></div>";
+  }
+  let mk = null;
+  function initMarkup() {
+    const c = document.getElementById("mkcanvas"); if (!c) return;
+    const p = S.draft.photos[S.markup.i];
+    const img = new Image();
+    img.onload = () => {
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      mk = { c, g: c.getContext("2d"), img, lw: Math.max(6, Math.round(Math.max(c.width, c.height) / 110)) };
+      sizeMarkup(); drawMarkup();
+    };
+    img.src = p.data;
+    const pos = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) }; };
+    let cur = null;
+    c.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); c.setPointerCapture(e.pointerId);
+      const pt = pos(e); cur = S.markup.tool === "arrow" ? { type: "arrow", a: pt, b: pt } : { type: "pen", pts: [pt] };
+      S.markup.strokes.push(cur); drawMarkup();
+    });
+    c.addEventListener("pointermove", (e) => { if (!cur) return; const pt = pos(e); if (cur.type === "arrow") cur.b = pt; else cur.pts.push(pt); drawMarkup(); });
+    const end = () => { if (cur && cur.type === "pen" && cur.pts.length < 2) S.markup.strokes.pop(); cur = null; drawMarkup(); };
+    c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+  }
+  // Bild so groß wie möglich, aber ganz sichtbar zwischen Kopfzeile und Werkzeugleiste
+  function sizeMarkup() {
+    if (!mk || !mk.c.isConnected) return;
+    const st = mk.c.parentElement; const sw = st.clientWidth - 16, sh = st.clientHeight - 16;
+    const sc = Math.min(sw / mk.c.width, sh / mk.c.height);
+    mk.c.style.width = Math.floor(mk.c.width * sc) + "px"; mk.c.style.height = Math.floor(mk.c.height * sc) + "px";
+  }
+  window.addEventListener("resize", () => { if (S.markup) sizeMarkup(); });
+  function drawMarkup() {
+    if (!mk || !S.markup) return;
+    const { g, img, lw, c } = mk;
+    g.drawImage(img, 0, 0, c.width, c.height);
+    g.lineCap = "round"; g.lineJoin = "round";
+    S.markup.strokes.forEach((st) => {
+      // weißer Rand unter Rot, damit die Markierung auf jedem Hintergrund lesbar bleibt
+      [["#ffffff", lw + Math.round(lw * 0.6)], ["#e3120b", lw]].forEach(([col, w]) => {
+        g.strokeStyle = col; g.fillStyle = col; g.lineWidth = w;
+        if (st.type === "pen") {
+          g.beginPath(); st.pts.forEach((pt, i) => (i ? g.lineTo(pt.x, pt.y) : g.moveTo(pt.x, pt.y))); g.stroke();
+        } else {
+          const { a, b } = st; const ang = Math.atan2(b.y - a.y, b.x - a.x); const head = lw * 4;
+          g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+          g.beginPath(); g.moveTo(b.x, b.y);
+          g.lineTo(b.x - head * Math.cos(ang - 0.45), b.y - head * Math.sin(ang - 0.45));
+          g.lineTo(b.x - head * Math.cos(ang + 0.45), b.y - head * Math.sin(ang + 0.45));
+          g.closePath(); g.fill(); if (col === "#ffffff") g.stroke();
+        }
+      });
+    });
+  }
+  function vViewer() {
+    const v = S.viewer; if (!v) return "";
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-label="Foto"><div class="ov-top"><button class="iconbtn" data-a="viewClose" aria-label="Schließen">' + ic("x") + '</button><h2>' + (v.showOrig ? "Original" : "Foto") + '</h2><span style="flex:1"></span>' +
+      (v.orig ? '<button class="toggle" data-a="viewOrig" aria-pressed="' + v.showOrig + '">Original zeigen</button>' : "") + '</div><div class="ov-stage"><img alt="Foto" src="' + (v.showOrig ? v.orig : v.src) + '"></div></div>';
   }
 
   /* ---------- Unterschrift ---------- */
@@ -488,6 +626,18 @@
       } catch (e) { toast("Foto konnte nicht gelesen werden."); }
     }
     render();
+  });
+  const importInput = document.createElement("input");
+  importInput.type = "file"; importInput.accept = "application/json,.json"; importInput.hidden = true;
+  document.body.appendChild(importInput);
+  importInput.addEventListener("change", async () => {
+    const f = importInput.files && importInput.files[0]; importInput.value = ""; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (d.app !== "feldapp" || !Array.isArray(d.jobs)) throw new Error("falsches Format");
+      if (d.pack !== P.id) { toast("Diese Sicherung gehört zu einem anderen Pack (" + d.pack + ")."); return; }
+      S.importData = d; render();
+    } catch (e) { toast("Diese Datei ist keine Sicherung der Feld-App."); }
   });
   function pickPhoto(target) { photoTarget = target; fileInput.multiple = target === "draft"; fileInput.click(); }
 
@@ -532,6 +682,7 @@
     y = 12; txt(S.settings.company || P.labels.company, 10, true, "#566875");
     txt(k.report, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · Monteur: " + S.settings.tech : ""), 10, false, "#566875"); rule();
     kv([[P.labels.customer, j.customer.name], ["Adresse", j.customer.address], ["Telefon", j.customer.phone || "–"], [P.labels.asset, j.asset.label + (j.asset.maker ? " · " + j.asset.maker : "") + (j.asset.year ? " · Bj. " + j.asset.year : "")], ["Anliegen", j.issue || "–"],
+      ...(j.departedAt ? [["Losgefahren", tFmt(j.departedAt)], ["Fahrzeit", dur(j.departedAt, j.arrivedAt)]] : []),
       ["Angekommen", tFmt(j.arrivedAt)], ["Arbeit fertig", tFmt(j.leftAt)], ["Arbeitszeit", dur(j.arrivedAt, j.leftAt)]]);
     rule();
     txt("Befunde und Arbeiten", 13, true);
@@ -540,6 +691,8 @@
       e.fields.forEach((f) => txt("    " + f.label + ": " + f.value + (f.unit ? " " + f.unit : ""), 10));
       e.materials.forEach((m) => txt("    Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label, 10));
       if (e.text) txt("    „" + e.text.trim() + "“", 9.5, false, "#566875");
+      if ((e.audio || []).length) txt("    Sprachaufnahme liegt vor (" + e.audio.map((a) => mmss(a.ms)).join(", ") + ")", 9, false, "#566875");
+      if ((e.log || []).length > 1) txt("    Verlauf: " + e.log.map((l) => l.s + " " + dShort(l.at) + " " + tFmt(l.at)).join(", dann "), 9, false, "#566875");
       y += 1.5;
     });
     if (!j.entries.length) txt("Keine Einträge.", 10, false, "#566875");
@@ -554,11 +707,16 @@
     if (photos.length) {
       rule(); txt("Fotos", 13, true);
       const cols = 3, gap = 4, pw = (CW - gap * (cols - 1)) / cols;
+      const fitH = (p) => Math.min(70, pw * (p.h / p.w));
+      const rowH = (start) => Math.max(...photos.slice(start - (start % cols), start - (start % cols) + cols).map(fitH));
       photos.forEach((p, i) => {
-        const ph = pw * (p.h / p.w); if (i % cols === 0) need(Math.min(ph, 70) + gap);
-        const x = M + (i % cols) * (pw + gap);
-        try { doc.addImage(p.data, "JPEG", x, y, pw, Math.min(ph, 70)); } catch (e) { /* Bild überspringen */ }
-        if (i % cols === cols - 1 || i === photos.length - 1) y += Math.min(ph, 70) + gap;
+        // Seitenverhältnis behalten: in ein Feld pw x 70 mm einpassen
+        const boxH = 70, ratio = p.h / p.w;
+        const w = ratio * pw > boxH ? boxH / ratio : pw, h = w * ratio;
+        if (i % cols === 0) need(rowH(i) + gap);
+        const x = M + (i % cols) * (pw + gap) + (pw - w) / 2;
+        try { doc.addImage(p.data, "JPEG", x, y, w, h); } catch (e) { /* Bild überspringen */ }
+        if (i % cols === cols - 1 || i === photos.length - 1) y += rowH(i - (i % cols)) + gap;
       });
     }
     rule(); need(48); txt("Unterschrift " + P.labels.customer, 11, true);
@@ -582,7 +740,7 @@
     settings: () => go("settings", { confirmReset: false }),
     capture: (el) => {
       const j = S.jobs.find((x) => x.id === (el.dataset.id || S.jobId));
-      const type = el.dataset.type || (j.kind === "wartung" ? "messung" : "befund");
+      const type = el.dataset.type || kindOf(j.kind).firstEntry || P.entryTypes[0].id;
       go("capture", { jobId: j.id, draft: { type, photos: [], text: "" } });
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
@@ -595,7 +753,7 @@
     backcapture: () => go("capture"),
     review: () => {
       const d = S.draft, j = job(), t = typeOf(d.type);
-      const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: d.type === "material", defaultRoute: t.route, defaultStatus: d.type === "material" || d.type === "folge" ? "offen" : "erledigt" });
+      const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt" });
       d.rev = { component: ex.component, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
       go("review");
     },
@@ -644,7 +802,8 @@
     route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
     saveentry: () => {
       const d = S.draft, r = d.rev, j = job();
-      const e = { id: uid(), at: new Date().toISOString(), by: S.settings.tech || "", type: d.type, photos: d.photos, text: d.text, component: r.component, fields: r.fields, materials: r.materials, status: r.status, route: r.route.slice() };
+      const now = new Date().toISOString();
+      const e = { id: uid(), at: now, by: S.settings.tech || "", type: d.type, photos: d.photos, audio: d.audio || [], text: d.text, component: r.component, fields: r.fields, materials: r.materials, status: r.status, route: r.route.slice(), log: [{ at: now, s: r.status, by: S.settings.tech || "" }] };
       j.entries.push(e);
       if (!j.arrivedAt) j.arrivedAt = e.at;
       r.route.forEach((to) => {
@@ -660,7 +819,54 @@
       const j = job(), i = +el.dataset.i; const [e] = j.entries.splice(i, 1); save(); render();
       undoFn = () => { j.entries.splice(i, 0, e); save(); render(); }; toast("Eintrag gelöscht", true);
     },
+    depart: () => { const j = job(); j.departedAt = new Date().toISOString(); save(); render(); },
     arrive: () => { const j = job(); j.arrivedAt = new Date().toISOString(); save(); render(); },
+    resolve: (el) => {
+      const j = S.jobs.find((x) => x.id === el.dataset.j); const e = j.entries[+el.dataset.i];
+      const at = new Date().toISOString();
+      e.log = (e.log && e.log.length ? e.log : [{ at: e.at, s: e.status, by: e.by || "" }]);
+      e.log.push({ at, s: "erledigt", by: S.settings.tech || "" });
+      e.status = "erledigt"; save(); render();
+      undoFn = () => { e.log.pop(); e.status = "offen"; save(); render(); }; toast("Als erledigt gemeldet", true);
+    },
+    delaudio: (el) => {
+      const i = +el.dataset.i; const [a] = S.draft.audio.splice(i, 1); render();
+      undoFn = () => { S.draft.audio.splice(i, 0, a); render(); }; toast("Aufnahme entfernt", true);
+    },
+    markup: (el) => { S.markup = { i: +el.dataset.i, tool: "pen", strokes: [] }; render(); },
+    mkTool: (el) => { S.markup.tool = el.dataset.t; render(); },
+    mkUndo: () => { S.markup.strokes.pop(); drawMarkup(); },
+    mkCancel: () => { S.markup = null; render(); },
+    mkReset: () => { const p = S.draft.photos[S.markup.i]; if (p.orig) { p.data = p.orig; delete p.orig; p.marked = false; } S.markup = null; render(); },
+    mkSave: () => {
+      const m = S.markup, p = S.draft.photos[m.i];
+      if (m.strokes.length) { const c = document.getElementById("mkcanvas"); p.orig = p.orig || p.data; p.data = c.toDataURL("image/jpeg", 0.8); p.marked = true; }
+      S.markup = null; render();
+    },
+    viewphoto: (el) => {
+      const j = S.jobs.find((x) => x.id === el.dataset.j); const p = j.entries[+el.dataset.e].photos[+el.dataset.p];
+      S.viewer = { src: p.data, orig: p.orig || null, showOrig: false }; render();
+    },
+    viewOrig: () => { S.viewer.showOrig = !S.viewer.showOrig; render(); },
+    viewClose: () => { S.viewer = null; render(); },
+    togglerec: () => { S.settings.recordAudio = S.settings.recordAudio === false; save(); render(); },
+    exportjson: async () => {
+      const data = JSON.stringify({ app: "feldapp", pack: P.id, packVersion: P.version, at: new Date().toISOString(), jobs: S.jobs, outbox: S.outbox, learned: S.learned, settings: S.settings });
+      await deliverFile(new Blob([data], { type: "application/json" }), "Sicherung_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", "Sicherung der Feld-App");
+    },
+    exportcsv: async () => {
+      const rows = [["Datum", P.labels.customer, "Adresse", "Artikel", "Menge", "Einheit", "Status", "Notiz"]];
+      S.jobs.forEach((j) => j.entries.forEach((e) => e.materials.forEach((m) => rows.push([dShort(e.at), j.customer.name, j.customer.address, m.label, fmtQty(m.qty), m.unit, e.status, (e.text || "").trim()]))));
+      if (rows.length === 1) { toast("Noch kein Material erfasst."); return; }
+      const csv = "\ufeff" + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(";")).join("\r\n");
+      await deliverFile(new Blob([csv], { type: "text/csv" }), "Material_" + new Date().toISOString().slice(0, 10) + ".csv", "Materialliste");
+    },
+    import1: () => { importInput.click(); },
+    import0: () => { S.importData = null; render(); },
+    import2: async () => {
+      const d = S.importData; S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; Object.assign(S.settings, d.settings || {});
+      S.importData = null; await save(); go("today"); toast("Sicherung eingespielt");
+    },
     leave: () => { const j = job(); j.leftAt = new Date().toISOString(); save(); render(); },
     checklist: () => go("checklist"),
     checkset: (el) => {
@@ -679,7 +885,7 @@
       if (!j.leftAt) j.leftAt = new Date().toISOString();
       j.closedAt = new Date().toISOString();
       const mats = aggregateMaterials(j); const k = kindOf(j.kind);
-      const body = jobHead(j) + "\n\nAngekommen " + tFmt(j.arrivedAt) + " · fertig " + tFmt(j.leftAt) + " · Arbeitszeit " + dur(j.arrivedAt, j.leftAt) +
+      const body = jobHead(j) + "\n\n" + (j.departedAt ? "Losgefahren " + tFmt(j.departedAt) + " · Fahrzeit " + dur(j.departedAt, j.arrivedAt) + "\n" : "") + "Angekommen " + tFmt(j.arrivedAt) + " · fertig " + tFmt(j.leftAt) + " · Arbeitszeit " + dur(j.arrivedAt, j.leftAt) +
         "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\nMaterial gesamt:\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (zu bestellen)" : "")).join("\n") : "") +
         "\n\nUnterschrieben von " + (j.signer || "Kunde") + " um " + tFmt(j.signedAt) + ". " + k.report + " als PDF im Anhang.";
       queue("buero", k.report + ": " + j.customer.name + " · zur Verrechnung", body, j.id, j.id);
@@ -754,6 +960,8 @@
     if (Date.now() - S.listen.t0 > 650) stopListening();
   });
   document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && S.markup) { S.markup = null; render(); return; }
+    if (ev.key === "Escape" && S.viewer) { S.viewer = null; render(); return; }
     if (ev.key === "Escape" && S.sheet) A.closesheet(null);
     const b = ev.target.closest && ev.target.closest("[data-talk]");
     if (b && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); if (S.listen) stopListening(); else startListening(b.dataset.talk); }
