@@ -1,5 +1,5 @@
 {
-  "appId": "at.adstern.feldapp",
+  "appId": "at.adstern.servicebericht",
   "appName": "Servicebericht",
   "webDir": "docs",
   "android": { "allowMixedContent": false },

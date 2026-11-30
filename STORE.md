@@ -10,7 +10,7 @@ siehe Pack `brand` und `design/store-auftritt.html` im Projekt.
 | Kennung | `applicationId` in `android/app/build.gradle` | Bundle Identifier in Xcode |
 | Rechte | Kamera, Mikrofon (AndroidManifest) | Kamera, Mikrofon, Spracherkennung, Fotos (Info.plist) |
 
-**Kennung (Bundle ID / applicationId):** steht vorläufig auf `at.adstern.feldapp`. Sie lässt sich nach dem ersten
+**Kennung (Bundle ID / applicationId):** steht vorläufig auf `at.adstern.servicebericht`. Sie lässt sich nach dem ersten
 Hochladen nie mehr ändern. Vor dem ersten Upload an drei Stellen gleich setzen: `capacitor.config.json`,
 `android/app/build.gradle`, Xcode-Projekt.
 

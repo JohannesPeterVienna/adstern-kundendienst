@@ -1,4 +1,4 @@
-package at.adstern.feldapp;
+package at.adstern.servicebericht;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

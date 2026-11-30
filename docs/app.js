@@ -742,7 +742,7 @@
       (m.state === "übergeben" ? "" : '<button class="btn ghost" data-a="markdone" data-id="' + esc(m.id) + '">' + ic("check") + esc(T("Ist erledigt")) + "</button>") + "</div></article>"; }).join("");
     return {
       top: '<div class="title"><h1>' + esc(T("Postausgang")) + '</h1><div class="sub">' + esc(S.online ? T("Online") : T("Offline · alles ist am Gerät gespeichert")) + "</div></div>",
-      main: '<div class="hint">' + ic("info") + "<span>" + esc(T("Prototyp: Es gibt noch keinen Server. Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht {to} wird beim Abschluss eingetragen.", { to: P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) })) + "</span></div>" +
+      main: '<div class="hint">' + ic("info") + "<span>" + esc(T("Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht {to} wird beim Abschluss eingetragen.", { to: P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) })) + "</span></div>" +
         (items || '<div class="empty-state">' + esc(T("Der Postausgang ist leer.")) + "</div>"),
       dock: "",
       tabs: "outbox",
@@ -775,7 +775,7 @@
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset
           ? "<p>" + esc(T("Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
           : '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Beispieldaten neu laden")) + "</button>") + "</section>" +
-        '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · " + esc(T("Prototyp")) + " · Pack v" + esc(P.version) + "</span></div>",
+        '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · Pack v" + esc(P.version) + "</span></div>",
       dock: "",
       tabs: "more",
     };

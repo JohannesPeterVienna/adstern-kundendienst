@@ -682,6 +682,7 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Mit der Unterschrift bestätigt der {who}:": "By signing, the {whol} confirms:",
       "Nach Zeit": "By time",
       "Nach {place}/Bauteil": "By {place}/component",
+      "Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht {to} wird beim Abschluss eingetragen.": "Messages go out by sharing (email, WhatsApp, Outlook) or are copied. The office and stores addresses are under “More”. The address for the report {to} is entered at sign-off.",
       "Name": "Name",
       "Name (optional)": "Name (optional)",
       "Name (steht auf dem Bericht)": "Name (shown on the report)",
@@ -729,8 +730,6 @@ details.favs .toggle svg { color: var(--warn); fill: currentColor; }
       "Pflicht-Foto fehlt in der Checkliste:": "Required photo missing in the checklist:",
       "Pflicht-Foto fehlt: {x}. Bitte in der Checkliste nachholen.": "Required photo missing: {x}. Please add it in the checklist.",
       "Postausgang": "Outbox",
-      "Prototyp": "Prototype",
-      "Prototyp: Es gibt noch keinen Server. Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht {to} wird beim Abschluss eingetragen.": "Prototype: there is no server yet. Messages go out by sharing (email, WhatsApp, Outlook) or are copied. The office and stores addresses are under “More”. The address for the report {to} is entered at sign-off.",
       "Prüfen": "Check",
       "Route": "Directions",
       "Rückgängig": "Undo",
@@ -2074,6 +2073,10 @@ window.DEMO_JOBS = function () {
             if (e.status === "started") h.state("listening");
             if (e.status === "stopped") { const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
           });
+          N.addListener("error", (e) => {
+            const h = this._handlers; if (!h) return; const c = String((e && e.code) || "").toLowerCase();
+            h.error(/permission|denied|not_?allowed/.test(c) ? "not_granted" : /no.?(speech|match)|timeout/.test(c) ? "no_speech" : /busy|audio/.test(c) ? "audio_conflict" : "upstream_error");
+          });
           return;
         }
       } catch (e) { /* weiter */ }
@@ -2959,7 +2962,7 @@ window.DEMO_JOBS = function () {
       (m.state === "übergeben" ? "" : '<button class="btn ghost" data-a="markdone" data-id="' + esc(m.id) + '">' + ic("check") + esc(T("Ist erledigt")) + "</button>") + "</div></article>"; }).join("");
     return {
       top: '<div class="title"><h1>' + esc(T("Postausgang")) + '</h1><div class="sub">' + esc(S.online ? T("Online") : T("Offline · alles ist am Gerät gespeichert")) + "</div></div>",
-      main: '<div class="hint">' + ic("info") + "<span>" + esc(T("Prototyp: Es gibt noch keinen Server. Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht {to} wird beim Abschluss eingetragen.", { to: P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) })) + "</span></div>" +
+      main: '<div class="hint">' + ic("info") + "<span>" + esc(T("Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht {to} wird beim Abschluss eingetragen.", { to: P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) })) + "</span></div>" +
         (items || '<div class="empty-state">' + esc(T("Der Postausgang ist leer.")) + "</div>"),
       dock: "",
       tabs: "outbox",
@@ -2992,7 +2995,7 @@ window.DEMO_JOBS = function () {
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset
           ? "<p>" + esc(T("Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
           : '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Beispieldaten neu laden")) + "</button>") + "</section>" +
-        '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · " + esc(T("Prototyp")) + " · Pack v" + esc(P.version) + "</span></div>",
+        '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · Pack v" + esc(P.version) + "</span></div>",
       dock: "",
       tabs: "more",
     };

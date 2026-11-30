@@ -432,6 +432,10 @@
             if (e.status === "started") h.state("listening");
             if (e.status === "stopped") { const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
           });
+          N.addListener("error", (e) => {
+            const h = this._handlers; if (!h) return; const c = String((e && e.code) || "").toLowerCase();
+            h.error(/permission|denied|not_?allowed/.test(c) ? "not_granted" : /no.?(speech|match)|timeout/.test(c) ? "no_speech" : /busy|audio/.test(c) ? "audio_conflict" : "upstream_error");
+          });
           return;
         }
       } catch (e) { /* weiter */ }
