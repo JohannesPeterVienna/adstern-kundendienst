@@ -7,6 +7,7 @@ window.PACK = {
   id: "fensterbau-kundendienst",
   version: "0.1.0",
   name: "Fensterbau · Kundendienst",
+  lang: "de",
   locale: "de-AT",
 
   brand: { parts: ["Fenster", "dienst"], sub: "Gegenprobe" },

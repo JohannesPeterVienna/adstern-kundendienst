@@ -1,9 +1,17 @@
-# Vorlauf · Kundendienst (Prototyp)
+# Servicebericht für SHK · Flowret (Prototyp)
 
 Mobile Feld-App für den SHK-Kundendienst: Foto + Sprache statt Tippen, offline am Gerät gespeichert,
 Bericht mit Kundenunterschrift als PDF, Weitergabe an Büro und Lager über den Postausgang.
 
-## Aussehen „Vorlauf“
+## Name und Sprachen
+- Deutsch: „Servicebericht für SHK“ (Homescreen „Servicebericht“), Englisch (UK): „Flowret“.
+- Der Name steht nur im Pack unter `brand` (je Sprache). `build.py` schreibt daraus Seitentitel und Manifeste;
+  die App setzt Titel und Manifest beim Sprachwechsel selbst. Bitte den Namen nirgends sonst von Hand eintragen.
+- Sprache unter „Mehr“ umschaltbar, sonst die Sprache des Handys. Kern-Texte: `docs/i18n.js` (`T("deutscher Text")`),
+  Fachbegriffe: `docs/pack-shk.js` und `docs/pack-shk.en.js` mit denselben ids. Englisch ist britisch (bar, °C, kW);
+  eine US-Fassung wäre ein eigenes Pack (psi, °F).
+
+## Aussehen
 - Rot (Vorlauf) nur für die Marke und die Haupt-Aktion (Erfassen, Passt, Bericht senden), Blau (Rücklauf) für zweite Aktionen.
 - Störungen und Mängel sind Magenta und haben immer ein Warndreieck.
 - Haupt-Aktion als breiter Knopf unten (72 px, auch mit Handschuhen), darunter die Leiste Heute · Postausgang · Mehr.
@@ -59,7 +67,9 @@ Bericht mit Kundenunterschrift als PDF, Weitergabe an Büro und Lager über den 
 - `packs/pack-fensterbau.js` – Gegenprobe, wird nicht ausgeliefert: ein Mini-Pack für Fensterbau im selben Format.
   `tests/zweites-gewerk.test.js` zeigt, dass der Kern es ohne Änderung trägt und keines seiner Wörter kennt.
 - `docs/app.js` – Bildschirme: Heute, Einsatz, Erfassen, Prüfen, Checkliste, Abschluss, Postausgang, Mehr.
-- `docs/styles.css` – Design-Tokens „Vorlauf“ (Hell, Keller, Sonne) und alle Bausteine.
+- `docs/styles.css` – Design-Tokens (Hell, Keller, Sonne) und alle Bausteine.
+- `docs/i18n.js` – Texte der Oberfläche auf Englisch (Kern); `tests/i18n.test.js` prüft, dass keiner fehlt.
+- `docs/demo.js`, `docs/demo.en.js` – Beispiel-Einsätze je Sprache.
 - `docs/sw.js`, `manifest.webmanifest` – installierbar und offline (Service Worker).
 - `build.py` – baut `dist/kundendienst.html` (eine Datei, für claude.ai).
 

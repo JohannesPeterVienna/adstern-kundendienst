@@ -4,15 +4,22 @@
  */
 (function () {
   "use strict";
-  const P = window.PACK;
+  // Pack der gewählten Sprache (window.PACKS: de, en …); usePack() wechselt es zur Laufzeit
+  const PACKS = window.PACKS || { de: window.PACK };
+  let P = PACKS[window.I18N.pick(Object.keys(PACKS))] || window.PACK;
   const { Store, extract, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum } = window.Core;
+  // Texte der Oberfläche: T(„deutscher Text“, {Platzhalter}) liefert sie in der Sprache des Packs
+  const T = window.I18N.T;
+  window.I18N.set(P.lang || "de"); window.Core.setLang(P.lang || "de");
+  const loc = () => P.locale || "de-AT";
+  const quote = (s) => T("„{s}“", { s });
   const $app = document.getElementById("app");
 
   /* ---------- Hilfen ---------- */
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const tFmt = (iso) => iso ? new Date(iso).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "–";
-  const dFmt = (iso) => new Date(iso).toLocaleDateString("de-AT", { weekday: "long", day: "numeric", month: "long" });
-  const dShort = (iso) => new Date(iso).toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const tFmt = (iso) => iso ? new Date(iso).toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit", hour12: false }) : "–";
+  const dFmt = (iso) => new Date(iso).toLocaleDateString(loc(), { weekday: "long", day: "numeric", month: "long" });
+  const dShort = (iso) => new Date(iso).toLocaleDateString(loc(), { day: "2-digit", month: "2-digit", year: "numeric" });
   const kindOf = (id) => P.jobKinds.find((k) => k.id === id) || P.jobKinds[0];
   const typeOf = (id) => P.entryTypes.find((t) => t.id === id) || P.entryTypes[0];
   // „kunde“ ist kein Empfänger aus dem Pack, sondern der Kunde des Einsatzes (Bericht direkt an ihn)
@@ -20,10 +27,10 @@
   const comp = (id) => P.components.find((c) => c.id === id);
   const fmtMin = (m) => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
   const dur = (a, b) => (!a || !b ? "–" : fmtMin(Times.minutes(a, b)));
-  const fmtQty = (q) => String(q).replace(".", ",");
+  const fmtQty = (q) => fmtNum(q);
   const fmtH = (h) => fmtNum(Math.round(h * 100) / 100);
   const roleLabel = (id) => ((P.crewRoles || []).find((r) => r.id === id) || { label: id || "" }).label;
-  const leadRole = () => roleLabel(((P.crewRoles || [])[0] || {}).id) || "Name";
+  const leadRole = () => roleLabel(((P.crewRoles || [])[0] || {}).id) || T("Name");
   const placeById = (id) => (P.places || []).find((x) => x.id === id);
   // Feld-Definition: Zeit/Personen aus dem Kern, Messwerte und Auswahlfelder aus dem Pack, Störcode
   const fieldDef = (k) => FIELD_DEFS[k] || (P.measures || []).find((m) => m.key === k) || (k === "code" && P.code ? { key: "code", label: P.code.label, unit: "" } : null) || { key: k, label: k, unit: "" };
@@ -84,7 +91,7 @@
   const ics = (n, px) => ic(n).replace("<svg", '<svg width="' + px + '" height="' + px + '"');
 
   /* ---------- Marke, Gewerk-Marker, Einsatzart ---------- */
-  const brandName = () => (P.brand && P.brand.parts ? P.brand.parts.join("") : P.name);
+  const brandName = () => (P.brand ? P.brand.name || (P.brand.parts || []).join("") : "") || P.name;
   const wordmark = () => P.brand && P.brand.parts
     ? '<span class="wordmark"><span class="a">' + esc(P.brand.parts[0]) + '</span><span class="b">' + esc(P.brand.parts.slice(1).join("")) + "</span></span>"
     : '<span class="wordmark">' + esc(P.name) + "</span>";
@@ -113,9 +120,13 @@
     await Store.set("learned", S.learned); await Store.set("settings", S.settings); await Store.set("usage", S.usage); await Store.set("ext", S.ext);
   }
   // Eigene Artikel und Räume an die Listen des Packs anhängen (das Pack selbst bleibt unverändert)
-  const BASE = { articles: P.articles.slice(), places: (P.places || []).slice() };
+  // je Pack (Sprache) die Listen, wie sie im Pack stehen, bevor Eigenes dazukommt
+  const BASES = {};
+  const baseOf = (pk) => BASES[pk.lang || "de"] || (BASES[pk.lang || "de"] = { articles: pk.articles.slice(), places: (pk.places || []).slice() });
+  baseOf(P);
   function applyExt() {
     const e = S.ext; e.fav = e.fav || {}; e.articles = e.articles || []; e.places = e.places || [];
+    const BASE = baseOf(P);
     P.articles = BASE.articles.concat(e.articles.map((a) => Object.assign({ own: true }, a)));
     P.places = BASE.places.concat(e.places.map((a) => Object.assign({ own: true }, a)));
   }
@@ -150,19 +161,19 @@
         if (st === "idle") {
           buzz(12);
           S.listen = null; S.partial = ""; ended();
-          if (reason === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
-          else if (reason === "unavailable") { Speech.kind = "none"; toast("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen."); }
+          if (reason === "not_granted") toast(T("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen."));
+          else if (reason === "unavailable") { Speech.kind = "none"; toast(T("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen.")); }
         }
         paintTalk();
       },
       error: (code) => {
         if (!S.listen) return;
         S.listen = null; S.partial = ""; paintTalk(); ended();
-        if (code === "audio_conflict" && withAudio) { S.settings.recordAudio = false; save(); toast("Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen."); }
-        else if (code === "no_speech") toast("Nichts gehört. Taste halten und deutlich reden.");
-        else if (code === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
-        else if (code === "unavailable") { Speech.kind = "none"; toast("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen."); render(); }
-        else if (code !== "stopped" && code !== "dismissed") toast("Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal.");
+        if (code === "audio_conflict" && withAudio) { S.settings.recordAudio = false; save(); toast(T("Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen.")); }
+        else if (code === "no_speech") toast(T("Nichts gehört. Taste halten und deutlich reden."));
+        else if (code === "not_granted") toast(T("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen."));
+        else if (code === "unavailable") { Speech.kind = "none"; toast(T("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen.")); render(); }
+        else if (code !== "stopped" && code !== "dismissed") toast(T("Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal."));
       },
     }, P.locale);
     if (withAudio) Recorder.start();
@@ -180,13 +191,13 @@
   function audioList(list, delAction) {
     if (!list || !list.length) return "";
     return '<div class="audios">' + list.map((a, i) => '<div class="audio"><span class="small muted num">' + ic("mic").replace("<svg", '<svg width="16" height="16"') + " " + mmss(a.ms) + '</span><audio controls preload="none" src="' + a.data + '"></audio>' +
-      (delAction ? '<button class="iconbtn" style="width:44px;height:44px" data-a="' + delAction + '" data-i="' + i + '" aria-label="Aufnahme löschen">' + ic("trash") + "</button>" : "") + "</div>").join("") + "</div>";
+      (delAction ? '<button class="iconbtn" style="width:44px;height:44px" data-a="' + delAction + '" data-i="' + i + '" aria-label="' + esc(T("Aufnahme löschen")) + '">' + ic("trash") + "</button>" : "") + "</div>").join("") + "</div>";
   }
   function paintTalk() {
     document.querySelectorAll("[data-talk]").forEach((b) => {
       const live = !!S.listen && S.listen.target === b.dataset.talk;
       b.classList.toggle("live", live);
-      const l = b.querySelector(".tl"); if (l) l.textContent = live ? (S.listen.state === "starting" ? "Mikrofon startet…" : "Ich höre zu · loslassen oder tippen zum Beenden") : b.dataset.idle;
+      const l = b.querySelector(".tl"); if (l) l.textContent = live ? (S.listen.state === "starting" ? T("Mikrofon startet…") : T("Ich höre zu · loslassen oder tippen zum Beenden")) : b.dataset.idle;
     });
     const p = document.getElementById("partial"); if (p) p.textContent = S.partial;
   }
@@ -220,20 +231,20 @@
   }
   function syncPill() {
     const waiting = S.outbox.filter((m) => m.state !== "übergeben").length;
-    let cls = "ok", txt = "", label = "Alles übergeben";
-    if (waiting) { cls = S.online ? "attn" : "wait"; txt = (S.online ? "" : "Offline · ") + waiting; label = (S.online ? "" : "Offline · ") + waiting + " im Postausgang"; }
-    else if (!S.online) { cls = "wait"; txt = "Offline"; label = "Offline · alles am Gerät gespeichert"; }
-    return '<button class="sync ' + cls + '" data-a="outbox" title="' + esc(label) + '" aria-label="' + esc(label) + ', Postausgang öffnen"><span class="dot"></span>' + ics("tray", 20) + (txt ? '<span class="num">' + esc(txt) + "</span>" : "") + "</button>";
+    let cls = "ok", txt = "", label = T("Alles übergeben");
+    if (waiting) { cls = S.online ? "attn" : "wait"; txt = (S.online ? "" : "Offline · ") + waiting; label = (S.online ? "" : "Offline · ") + T("{n} im Postausgang", { n: waiting }); }
+    else if (!S.online) { cls = "wait"; txt = "Offline"; label = T("Offline · alles am Gerät gespeichert"); }
+    return '<button class="sync ' + cls + '" data-a="outbox" title="' + esc(label) + '" aria-label="' + esc(label + T(", Postausgang öffnen")) + '"><span class="dot"></span>' + ics("tray", 20) + (txt ? '<span class="num">' + esc(txt) + "</span>" : "") + "</button>";
   }
 
   function entryText(e) {
     const lines = [];
-    lines.push(typeOf(e.type).label + (e.component ? " · " + e.component.label : "") + (e.place ? " · " + e.place.label : "") + " · " + (e.status === "offen" ? "OFFEN" : "erledigt"));
+    lines.push(typeOf(e.type).label + (e.component ? " · " + e.component.label : "") + (e.place ? " · " + e.place.label : "") + " · " + (e.status === "offen" ? T("OFFEN") : T("erledigt")));
     e.fields.forEach((f) => lines.push("  " + f.label + ": " + f.value + (f.unit ? " " + f.unit : "")));
-    e.materials.forEach((m) => lines.push("  Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label));
-    if (e.text) lines.push("  Notiz: „" + e.text.trim() + "“");
-    if (e.photos.length) lines.push("  Fotos: " + e.photos.length + (e.photos.some((p) => p.marked) ? " (markiert)" : ""));
-    if ((e.audio || []).length) lines.push("  Sprachaufnahme: " + e.audio.length);
+    e.materials.forEach((m) => lines.push("  " + T("Material") + ": " + fmtQty(m.qty) + " " + m.unit + " " + m.label));
+    if (e.text) lines.push("  " + T("Notiz") + ": " + quote(e.text.trim()));
+    if (e.photos.length) lines.push("  " + T("Fotos") + ": " + e.photos.length + (e.photos.some((p) => p.marked) ? " (" + T("markiert") + ")" : ""));
+    if ((e.audio || []).length) lines.push("  " + T("Sprachaufnahme") + ": " + e.audio.length);
     return lines.join("\n");
   }
   function jobHead(j) {
@@ -249,23 +260,23 @@
     // Tagesplan als Zeitleiste: Uhrzeit links, Strich und Symbol in der Gewerk-Farbe aus dem Pack
     const list = jobs.map((j) => {
       const k = kindOf(j.kind), tr = tradeOf(j);
-      const st = j.closedAt ? '<span class="pill ok">' + ic("check") + "fertig</span>" : j.arrivedAt ? '<span class="pill water">vor Ort seit ' + tFmt(j.arrivedAt) + "</span>" : "";
+      const st = j.closedAt ? '<span class="pill ok">' + ic("check") + esc(T("fertig")) + "</span>" : j.arrivedAt ? '<span class="pill water">' + esc(T("vor Ort seit {t}", { t: tFmt(j.arrivedAt) })) + "</span>" : "";
       const open = j.entries.filter((e) => e.status === "offen").length;
       return '<span class="h num' + (j === next ? " now" : "") + '">' + tFmt(j.scheduled) + "</span>" +
         '<button class="job' + (j.closedAt ? " done" : "") + (j === next ? " next" : "") + '"' + mkStyle(tr) + ' data-a="open" data-id="' + esc(j.id) + '">' +
         '<span class="who">' + mkIcon(tr) + esc(j.customer.name) + "</span>" +
         '<span class="where">' + esc(j.customer.address) + "</span>" +
-        '<span class="what">' + kindPill(k) + '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + open + " offen</span>" : "") + "</span>" +
+        '<span class="what">' + kindPill(k) + '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + esc(T("{n} offen", { n: open })) + "</span>" : "") + "</span>" +
         "</button>";
     }).join("");
     return {
-      top: '<div class="title"><h1>' + esc(dFmt(new Date().toISOString())) + '</h1><div class="sub">' + jobs.length + " " + esc(jobs.length === 1 ? P.labels.job : P.labels.jobs) + (done ? " · " + done + " fertig" : "") + (S.online ? "" : " · Offline, alles gespeichert") + "</div></div>",
+      top: '<div class="title"><h1>' + esc(dFmt(new Date().toISOString())) + '</h1><div class="sub">' + jobs.length + " " + esc(jobs.length === 1 ? P.labels.job : P.labels.jobs) + (done ? " · " + T("{n} fertig", { n: done }) : "") + (S.online ? "" : " · " + T("Offline, alles gespeichert")) + "</div></div>",
       main: (next ? quickCard(next) : "") +
-        (list ? '<section class="day" aria-label="Tagesplan">' + list + "</section>" : '<div class="empty-state">Keine Einsätze für heute.</div>') +
+        (list ? '<section class="day" aria-label="' + esc(T("Tagesplan")) + '">' + list + "</section>" : '<div class="empty-state">' + esc(T("Keine Einsätze für heute.")) + "</div>") +
         openList() +
-        '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(P.labels.job) + " anlegen</button>" +
-        (jobs.some((j) => j.demo) ? '<p class="small muted" style="margin:0;text-align:center">Beispiel-Einsätze zum Ausprobieren. Unter „Mehr“ lassen sie sich neu laden.</p>' : ""),
-      dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("mic") + "Erfassen · " + esc(next.customer.name) + "</button>" : "",
+        '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job })) + "</button>" +
+        (jobs.some((j) => j.demo) ? '<p class="small muted" style="margin:0;text-align:center">' + esc(T("Beispiel-Einsätze zum Ausprobieren. Unter „Mehr“ lassen sie sich neu laden.")) + "</p>" : ""),
+      dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Erfassen")) + " · " + esc(next.customer.name) + "</button>" : "",
       tabs: "today",
     };
   }
@@ -275,7 +286,7 @@
     const types = (P.quickTypes || []).map((id) => P.entryTypes.find((t) => t.id === id)).filter(Boolean);
     if (!types.length) return "";
     const tr = tradeOf(j);
-    return '<section class="quickcard"' + mkStyle(tr) + ' aria-label="Schnell erfassen"><div class="section-head"><h3>Schnell erfassen</h3>' +
+    return '<section class="quickcard"' + mkStyle(tr) + ' aria-label="' + esc(T("Schnell erfassen")) + '"><div class="section-head"><h3>' + esc(T("Schnell erfassen")) + "</h3>" +
       '<button class="linkbtn" data-a="open" data-id="' + esc(j.id) + '">' + mkIcon(tr) + "<span>" + esc(j.customer.name) + "</span>" + ic("chev") + "</button></div>" +
       '<div class="quick">' + types.map((t) => '<button class="qt' + toneCls(t) + '" data-a="capture" data-id="' + esc(j.id) + '" data-type="' + esc(t.id) + '">' + ic(t.icon) + "<b>" + esc(t.label) + "</b></button>").join("") + "</div></section>";
   }
@@ -285,7 +296,7 @@
     S.jobs.forEach((j) => j.entries.forEach((e, i) => { if (e.status === "offen") items.push({ j, e, i }); }));
     if (!items.length) return "";
     items.sort((a, b) => a.e.at.localeCompare(b.e.at));
-    return '<section class="section"><div class="section-head"><h3>Offen bei mir · ' + items.length + '</h3></div><div class="openlist">' +
+    return '<section class="section"><div class="section-head"><h3>' + esc(T("Offen bei mir")) + " · " + items.length + '</h3></div><div class="openlist">' +
       items.map(({ j, e }) => {
         const fu = e.fields.find((f) => f.key === "folge");
         const tr = tradeOf(j);
@@ -293,7 +304,7 @@
         const t = typeOf(e.type);
         return '<button class="openitem' + toneCls(t) + '" data-a="open" data-id="' + esc(j.id) + '"' + mkStyle(tr) + '><span class="who">' + mkIcon(tr) + esc(j.customer.name) + '</span><span class="what">' + typeName(t) + (e.component ? " · " + esc(e.component.label) : "") + (e.place ? " · " + esc(e.place.label) : "") + " · " + esc(what.length > 70 ? what.slice(0, 68) + "…" : what) + "</span>" +
           '<span class="meta">' + (fu ? '<span class="pill water">' + ics("calendar", 14) + esc(fu.value) + "</span>" : "") +
-          e.route.map((r) => '<span class="pill">' + esc(recip(r).label) + "</span>").join("") + '<span class="small muted num">seit ' + esc(dShortOrTime(e.at)) + "</span></span></button>";
+          e.route.map((r) => '<span class="pill">' + esc(recip(r).label) + "</span>").join("") + '<span class="small muted num">' + esc(T("seit {t}", { t: dShortOrTime(e.at) })) + "</span></span></button>";
       }).join("") + "</div></section>";
   }
   function dShortOrTime(iso) { return new Date(iso).toDateString() === new Date().toDateString() ? tFmt(iso) : dShort(iso); }
@@ -304,19 +315,19 @@
     const where = [e.component && e.component.label, e.place && e.place.label].filter(Boolean).join(" · ");
     const open = e.status === "offen";
     const card = '<article class="entry' + toneCls(t) + '"><div class="head"><b>' + typeName(t) + (where ? " · " + esc(where) : "") + '</b><span class="small muted num">' + tFmt(e.at) + (e.by ? " · " + esc(e.by) : "") + "</span></div>" +
-      (e.photos.length ? '<div class="thumbs">' + e.photos.map((p, pi) => '<button class="thumbbtn" data-a="viewphoto" data-j="' + esc(j.id) + '" data-e="' + ri + '" data-p="' + pi + '" aria-label="Foto ansehen"><img alt="Foto" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + "</button>").join("") + "</div>" : "") +
+      (e.photos.length ? '<div class="thumbs">' + e.photos.map((p, pi) => '<button class="thumbbtn" data-a="viewphoto" data-j="' + esc(j.id) + '" data-e="' + ri + '" data-p="' + pi + '" aria-label="' + esc(T("Foto ansehen")) + '"><img alt="' + esc(T("Foto")) + '" src="' + p.data + '">' + (p.marked ? '<span class="badge">' + esc(T("markiert")) + "</span>" : "") + "</button>").join("") + "</div>" : "") +
       '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
       e.materials.map((m) => '<span class="chip-ro">' + ics("box", 14) + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
-      (e.text ? '<div class="text">„' + esc(e.text.trim()) + "“</div>" : "") +
+      (e.text ? '<div class="text">' + esc(quote(e.text.trim())) + "</div>" : "") +
       audioList(e.audio) +
-      '<div class="head"><span class="pills">' + (open ? '<span class="pill warn">' + ic("clock") + "offen</span>" : '<span class="pill ok">' + ic("check") + "erledigt</span>") +
+      '<div class="head"><span class="pills">' + (open ? '<span class="pill warn">' + ic("clock") + esc(T("offen")) + "</span>" : '<span class="pill ok">' + ic("check") + esc(T("erledigt")) + "</span>") +
       e.route.map((r) => '<span class="pill water">' + ic("send") + esc(recip(r).label) + "</span>").join("") + "</span>" +
-      '<span class="acts">' + (open ? "" : '<button class="btn ghost sm" data-a="reopen" data-j="' + esc(j.id) + '" data-i="' + ri + '">' + ic("undo") + "Wieder öffnen</button>") +
-      (opts.locked ? "" : '<button class="btn ghost sm" data-a="delentry" data-i="' + ri + '" aria-label="Eintrag löschen">' + ic("trash") + "</button>") + "</span></div>" +
-      (log.length > 1 ? '<div class="small muted">Verlauf: ' + log.map((l) => esc(l.s) + " " + esc(dShortOrTime(l.at)) + (l.by ? " (" + esc(l.by) + ")" : "")).join(" → ") + "</div>" : "") +
-      (open ? '<button class="btn" data-a="resolve" data-j="' + esc(j.id) + '" data-i="' + ri + '">' + ic("check") + "Als erledigt melden</button>" : "") +
+      '<span class="acts">' + (open ? "" : '<button class="btn ghost sm" data-a="reopen" data-j="' + esc(j.id) + '" data-i="' + ri + '">' + ic("undo") + esc(T("Wieder öffnen")) + "</button>") +
+      (opts.locked ? "" : '<button class="btn ghost sm" data-a="delentry" data-i="' + ri + '" aria-label="' + esc(T("Eintrag löschen")) + '">' + ic("trash") + "</button>") + "</span></div>" +
+      (log.length > 1 ? '<div class="small muted">' + esc(T("Verlauf")) + ": " + log.map((l) => esc(T(l.s)) + " " + esc(dShortOrTime(l.at)) + (l.by ? " (" + esc(l.by) + ")" : "")).join(" → ") + "</div>" : "") +
+      (open ? '<button class="btn" data-a="resolve" data-j="' + esc(j.id) + '" data-i="' + ri + '">' + ic("check") + esc(T("Als erledigt melden")) + "</button>" : "") +
       "</article>";
-    const lbl = open ? ic("check") + "erledigt" : ic("undo") + "wieder offen";
+    const lbl = open ? ic("check") + esc(T("erledigt")) : ic("undo") + esc(T("wieder offen"));
     return '<div class="swipe" data-j="' + esc(j.id) + '" data-i="' + ri + '"><div class="swipe-bg ' + (open ? "to-ok" : "to-open") + '" aria-hidden="true"><span>' + lbl + "</span><span>" + lbl + "</span></div>" + card + "</div>";
   }
   // Einträge eines Einsatzes: Filter (Alle, Offen, je Art) und Ansicht nach Zeit oder nach Raum/Bauteil
@@ -332,21 +343,21 @@
     if (grp === "place") {
       const groups = [];
       shown.forEach((x) => {
-        const key = [x.e.place && x.e.place.label, x.e.component && x.e.component.label].filter(Boolean).join(" · ") || "Ohne Zuordnung";
+        const key = [x.e.place && x.e.place.label, x.e.component && x.e.component.label].filter(Boolean).join(" · ") || T("Ohne Zuordnung");
         let g = groups.find((y) => y.key === key); if (!g) groups.push((g = { key, items: [] }));
         g.items.push(x);
       });
       list = groups.map((g) => '<div class="grp"><h3>' + esc(g.key) + '</h3><span class="small muted num">' + g.items.length + "</span></div>" + g.items.slice().reverse().map(card).join("")).join("");
     } else list = shown.slice().reverse().map(card).join("");
-    const chipsF = [["all", "Alle", n], ["offen", "Offen", openN]].concat(P.entryTypes.filter((t) => counts[t.id]).map((t) => [t.id, t.label, counts[t.id]]));
+    const chipsF = [["all", T("Alle"), n], ["offen", T("Offen"), openN]].concat(P.entryTypes.filter((t) => counts[t.id]).map((t) => [t.id, t.label, counts[t.id]]));
     const tools = n > 1
-      ? '<div class="seg mini" role="group" aria-label="Ansicht">' + [["time", "Nach Zeit"], ["place", "Nach " + P.labels.place + "/Bauteil"]].map(([id, l]) => '<button class="toggle" data-a="egroup" data-g="' + id + '" aria-pressed="' + (grp === id) + '">' + esc(l) + "</button>").join("") + "</div>" +
-        '<div class="filters" role="group" aria-label="Filter">' + chipsF.filter((c, idx) => idx === 0 || c[2] || c[0] === flt).map(([id, l, c]) => '<button class="toggle sm" data-a="eflt" data-f="' + esc(id) + '" aria-pressed="' + (flt === id) + '">' + esc(l) + ' <span class="num">' + c + "</span></button>").join("") + "</div>"
+      ? '<div class="seg mini" role="group" aria-label="' + esc(T("Ansicht")) + '">' + [["time", T("Nach Zeit")], ["place", T("Nach {place}/Bauteil", { place: P.labels.place })]].map(([id, l]) => '<button class="toggle" data-a="egroup" data-g="' + id + '" aria-pressed="' + (grp === id) + '">' + esc(l) + "</button>").join("") + "</div>" +
+        '<div class="filters" role="group" aria-label="' + esc(T("Filter")) + '">' + chipsF.filter((c, idx) => idx === 0 || c[2] || c[0] === flt).map(([id, l, c]) => '<button class="toggle sm" data-a="eflt" data-f="' + esc(id) + '" aria-pressed="' + (flt === id) + '">' + esc(l) + ' <span class="num">' + c + "</span></button>").join("") + "</div>"
       : "";
-    return '<section class="section"><div class="section-head"><h3>Einträge · ' + n + "</h3></div>" + tools +
+    return '<section class="section"><div class="section-head"><h3>' + esc(T("Einträge")) + " · " + n + "</h3></div>" + tools +
       '<div class="timeline">' + (n
-        ? (list || '<div class="empty-state">Nichts in diesem Filter. <button class="btn ghost sm" data-a="eflt" data-f="all">Alle zeigen</button></div>') + '<p class="small muted swipehint">Tipp: Eintrag zur Seite wischen ändert den Status.</p>'
-        : '<div class="empty-state">Noch nichts erfasst. Foto machen, draufreden, fertig.</div>') + "</div></section>";
+        ? (list || '<div class="empty-state">' + esc(T("Nichts in diesem Filter.")) + ' <button class="btn ghost sm" data-a="eflt" data-f="all">' + esc(T("Alle zeigen")) + "</button></div>") + '<p class="small muted swipehint">' + esc(T("Tipp: Eintrag zur Seite wischen ändert den Status.")) + "</p>"
+        : '<div class="empty-state">' + esc(T("Noch nichts erfasst. Foto machen, draufreden, fertig.")) + "</div>") + "</div></section>";
   }
   function historyCard(j) {
     const past = (j.asset.history || []).map((h) => ({ date: h.date, kind: h.kind, text: h.text }));
@@ -369,40 +380,40 @@
     const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(j.customer.address);
     const tr = tradeOf(j);
     return {
-      top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
+      top: '<button class="iconbtn" data-a="home" aria-label="' + esc(T("Zurück")) + '">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
       main:
         (j.closedAt ? docsCard(j) : "") +
-        '<section class="card"><div class="pills">' + kindPill(k) + (j.closedAt ? '<span class="pill ok">' + ic("check") + "fertig</span>" : "") + '</div><dl class="kv"><dt>Adresse</dt><dd>' + esc(j.customer.address) + "</dd><dt>Telefon</dt><dd class=\"num\">" + esc(j.customer.phone || "–") + "</dd>" + (j.customer.email ? "<dt>E-Mail</dt><dd>" + esc(j.customer.email) + "</dd>" : "") + "<dt>Anliegen</dt><dd>" + esc(j.issue || "–") + "</dd></dl>" +
-        '<div class="links"><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + ic("pin") + "Route</a>" + (j.customer.phone ? '<a href="tel:' + esc(j.customer.phone.replace(/\s/g, "")) + '">' + ic("phone") + "Anrufen</a>" : "") + "</div></section>" +
+        '<section class="card"><div class="pills">' + kindPill(k) + (j.closedAt ? '<span class="pill ok">' + ic("check") + esc(T("fertig")) + "</span>" : "") + '</div><dl class="kv"><dt>' + esc(T("Adresse")) + "</dt><dd>" + esc(j.customer.address) + "</dd><dt>" + esc(T("Telefon")) + "</dt><dd class=\"num\">" + esc(j.customer.phone || "–") + "</dd>" + (j.customer.email ? "<dt>" + esc(T("E-Mail")) + "</dt><dd>" + esc(j.customer.email) + "</dd>" : "") + "<dt>" + esc(T("Anliegen")) + "</dt><dd>" + esc(j.issue || "–") + "</dd></dl>" +
+        '<div class="links"><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + ic("pin") + esc(T("Route")) + "</a>" + (j.customer.phone ? '<a href="tel:' + esc(j.customer.phone.replace(/\s/g, "")) + '">' + ic("phone") + esc(T("Anrufen")) + "</a>" : "") + "</div></section>" +
         '<section class="card"><div class="section-head"><h3>' + esc(P.labels.asset) + "</h3>" + (tr ? '<span class="trade"' + mkStyle(tr) + ">" + ic(tr.icon) + esc(tr.label) + "</span>" : "") + "</div>" +
         assetKv(j.asset) +
         (j.asset.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + j.asset.photo.data + '"></div>' : "") +
-        (j.closedAt ? "" : '<div class="row">' + (P.plate ? '<button class="btn" data-a="plate">' + ic("mic") + esc(P.labels.assetPhoto) + " vorlesen</button>" : "") +
-          '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? "Neues Foto" : esc(P.labels.assetPhotoHint)) + "</button></div>") + "</section>" +
+        (j.closedAt ? "" : '<div class="row">' + (P.plate ? '<button class="btn" data-a="plate">' + ic("mic") + esc(T("{x} vorlesen", { x: P.labels.assetPhoto, xl: P.labels.assetPhoto.toLowerCase() })) + "</button>" : "") +
+          '<button class="btn" data-a="assetphoto">' + ic("camera") + esc(j.asset.photo ? T("Neues Foto") : P.labels.assetPhotoHint) + "</button></div>") + "</section>" +
         historyCard(j) +
         '<section class="clock">' +
-        '<button class="btn ' + (j.departedAt ? "set" : "") + '" data-a="depart"' + (j.closedAt || j.arrivedAt ? " disabled" : "") + '><span>Losgefahren</span><b class="num">' + (j.departedAt ? tFmt(j.departedAt) : "jetzt") + "</b></button>" +
-        '<button class="btn ' + (j.arrivedAt ? "set" : "") + '" data-a="arrive"' + (j.closedAt ? " disabled" : "") + '><span>Angekommen</span><b class="num">' + (j.arrivedAt ? tFmt(j.arrivedAt) : "jetzt") + "</b></button>" +
-        '<button class="btn ' + (j.leftAt ? "set" : "") + '" data-a="leave"' + (j.closedAt || !j.arrivedAt ? " disabled" : "") + '><span>Arbeit fertig</span><b class="num">' + (j.leftAt ? tFmt(j.leftAt) : "jetzt") + "</b></button></section>" +
+        '<button class="btn ' + (j.departedAt ? "set" : "") + '" data-a="depart"' + (j.closedAt || j.arrivedAt ? " disabled" : "") + "><span>" + esc(T("Losgefahren")) + '</span><b class="num">' + (j.departedAt ? tFmt(j.departedAt) : esc(T("jetzt"))) + "</b></button>" +
+        '<button class="btn ' + (j.arrivedAt ? "set" : "") + '" data-a="arrive"' + (j.closedAt ? " disabled" : "") + "><span>" + esc(T("Angekommen")) + '</span><b class="num">' + (j.arrivedAt ? tFmt(j.arrivedAt) : esc(T("jetzt"))) + "</b></button>" +
+        '<button class="btn ' + (j.leftAt ? "set" : "") + '" data-a="leave"' + (j.closedAt || !j.arrivedAt ? " disabled" : "") + "><span>" + esc(T("Arbeit fertig")) + '</span><b class="num">' + (j.leftAt ? tFmt(j.leftAt) : esc(T("jetzt"))) + "</b></button></section>" +
         (j.closedAt ? "" :
-          '<section class="section"><h3>Neuer Eintrag</h3><div class="tiles">' +
+          '<section class="section"><h3>' + esc(T("Neuer Eintrag")) + '</h3><div class="tiles">' +
           P.entryTypes.map((t) => '<button class="tile' + toneCls(t) + '" data-a="capture" data-id="' + esc(j.id) + '" data-type="' + esc(t.id) + '">' + ic(t.icon) + "<b>" + esc(t.label) + "</b><span>" + esc(t.sub) + "</span></button>").join("") +
-          (cl ? '<button class="tile" data-a="checklist">' + ic("list") + "<b>" + esc(cl.label) + "</b><span>" + clDone + " von " + cl.items.length + " erledigt</span></button>" : "") +
+          (cl ? '<button class="tile" data-a="checklist">' + ic("list") + "<b>" + esc(cl.label) + "</b><span>" + esc(T("{n} von {m} erledigt", { n: clDone, m: cl.items.length })) + "</span></button>" : "") +
           "</div></section>") +
         entriesSection(j),
       dock: j.closedAt
-        ? '<button class="btn water xl" data-a="pdf">' + ic("file") + "Bericht als PDF</button>"
-        : '<button class="btn primary xl" data-a="capture" data-id="' + esc(j.id) + '">' + ic("mic") + "Erfassen</button>" +
-          '<button class="btn water xl" style="flex:.7" data-a="finish">' + ic("pen") + "Abschluss</button>",
+        ? '<button class="btn water xl" data-a="pdf">' + ic("file") + esc(T("Bericht als PDF")) + "</button>"
+        : '<button class="btn primary xl" data-a="capture" data-id="' + esc(j.id) + '">' + ic("mic") + esc(T("Erfassen")) + "</button>" +
+          '<button class="btn water xl" style="flex:.7" data-a="finish">' + ic("pen") + esc(T("Abschluss")) + "</button>",
     };
   }
   // Gerät als Liste: Bezeichnung, dann die Angaben vom Schild (solange nichts vorgelesen wurde: Typ und Baujahr)
   function assetKv(a) {
-    const rows = [["Bezeichnung", a.label]];
+    const rows = [[T("Bezeichnung"), a.label]];
     if (a.plate && a.plate.fields.length) a.plate.fields.forEach((f) => rows.push([f.label, f.value + (f.unit ? " " + f.unit : "")]));
     else rows.push([plateLabel("maker") + " / " + plateLabel("type"), a.maker || "–"], [plateLabel("year"), a.year || "–"]);
     return '<dl class="kv">' + rows.map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>" +
-      (a.plate ? '<p class="small muted" style="margin:0">Vorgelesen ' + esc(dShort(a.plate.at)) + " " + esc(tFmt(a.plate.at)) + (a.plate.by ? " von " + esc(a.plate.by) : "") + "</p>" : "");
+      (a.plate ? '<p class="small muted" style="margin:0">' + esc(a.plate.by ? T("Vorgelesen {d} von {who}", { d: dShort(a.plate.at) + " " + tFmt(a.plate.at), who: a.plate.by }) : T("Vorgelesen {d}", { d: dShort(a.plate.at) + " " + tFmt(a.plate.at) })) + "</p>" : "");
   }
   // Sprechtaste: rundes Mikrofon, die ganze Fläche drumherum reagiert (Handschuhe)
   function talkBtn(target, idle, compact) {
@@ -412,22 +423,22 @@
   /* ---------- Bildschirm: Erfassen ---------- */
   function vCapture() {
     const d = S.draft, j = job(); const t = typeOf(d.type);
-    const talkIdle = Speech.available() ? "Halten und sprechen · oder einmal tippen" : "Tippen, dann das Mikrofon der Tastatur nutzen";
+    const talkIdle = Speech.available() ? T("Halten und sprechen · oder einmal tippen") : T("Tippen, dann das Mikrofon der Tastatur nutzen");
     return {
-      top: '<button class="iconbtn" data-a="backjob" aria-label="Abbrechen">' + ic("x") + '</button><div class="title"><h1>Erfassen</h1><div class="sub">' + esc(j.customer.name) + " · " + esc(t.label) + "</div></div>" + syncPill(),
+      top: '<button class="iconbtn" data-a="backjob" aria-label="' + esc(T("Abbrechen")) + '">' + ic("x") + '</button><div class="title"><h1>' + esc(T("Erfassen")) + '</h1><div class="sub">' + esc(j.customer.name) + " · " + esc(t.label) + "</div></div>" + syncPill(),
       main:
-        '<section class="typebar" aria-label="Art des Eintrags">' + P.entryTypes.map((x) => '<button class="toggle' + toneCls(x) + '" data-a="settype" data-type="' + esc(x.id) + '" aria-pressed="' + (x.id === d.type) + '">' + ic(x.icon) + esc(x.label) + "</button>").join("") + "</section>" +
+        '<section class="typebar" aria-label="' + esc(T("Art des Eintrags")) + '">' + P.entryTypes.map((x) => '<button class="toggle' + toneCls(x) + '" data-a="settype" data-type="' + esc(x.id) + '" aria-pressed="' + (x.id === d.type) + '">' + ic(x.icon) + esc(x.label) + "</button>").join("") + "</section>" +
         talkBtn("draft", talkIdle) +
         '<div class="partial" id="partial" aria-live="polite"></div>' +
         audioList(d.audio, "delaudio") +
-        '<label class="lbl" for="say">Erkannt · kann korrigiert werden</label>' +
-        '<textarea class="say" id="say" data-bind="draft.text" placeholder="' + esc(t.example ? "z. B. „" + t.example + "“" : P.examples.capture) + '">' + esc(d.text) + "</textarea>" +
-        '<section class="section"><h3>Fotos · ' + d.photos.length + "</h3>" +
+        '<label class="lbl" for="say">' + esc(T("Erkannt · kann korrigiert werden")) + "</label>" +
+        '<textarea class="say" id="say" data-bind="draft.text" placeholder="' + esc(t.example ? T("z. B. {ex}", { ex: quote(t.example) }) : P.examples.capture) + '">' + esc(d.text) + "</textarea>" +
+        '<section class="section"><h3>' + esc(T("Fotos")) + " · " + d.photos.length + "</h3>" +
         (t.photoHint ? '<div class="hint">' + ic("info") + "<span>" + esc(t.photoHint) + "</span></div>" : "") +
-        (d.photos.length ? '<div class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' markieren"><img alt="" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") + "</div>" +
-          '<p class="small muted" style="margin:0">Foto antippen, um etwas einzukreisen oder einen Pfeil zu setzen.</p>' : "") + "</section>",
-      dock: '<button class="btn water xl" style="flex:.75" data-a="photo">' + ic("camera") + "Foto</button>" +
-        '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length || (d.audio || []).length ? "" : " disabled") + ">Weiter" + ic("chev") + "</button>",
+        (d.photos.length ? '<div class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="' + esc(T("Foto {n} markieren", { n: i + 1 })) + '"><img alt="" src="' + p.data + '">' + (p.marked ? '<span class="badge">' + esc(T("markiert")) + "</span>" : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="' + esc(T("Foto entfernen")) + '">' + ic("x") + "</button></div>").join("") + "</div>" +
+          '<p class="small muted" style="margin:0">' + esc(T("Foto antippen, um etwas einzukreisen oder einen Pfeil zu setzen.")) + "</p>" : "") + "</section>",
+      dock: '<button class="btn water xl" style="flex:.75" data-a="photo">' + ic("camera") + esc(T("Foto")) + "</button>" +
+        '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length || (d.audio || []).length ? "" : " disabled") + ">" + esc(T("Weiter")) + ic("chev") + "</button>",
     };
   }
 
@@ -459,42 +470,42 @@
     // grün = passt, gelb = bitte nachsehen; antippen ändert das Feld
     const chip = (a, attrs, lab, val, sure, empty, optional) =>
       '<button class="chip' + (sure ? "" : " unsure") + (empty ? " empty" : "") + (optional ? " opt" : "") + '" data-a="' + a + '" ' + attrs + '><span class="tx"><span class="lab">' + esc(lab) + '</span><span class="val">' + val + "</span></span>" +
-      '<span class="ck" aria-label="' + (empty ? "fehlt" : sure ? "passt" : "bitte prüfen") + '">' + ic(empty ? "plus" : sure ? "check" : "q") + "</span></button>";
+      '<span class="ck" aria-label="' + esc(T(empty ? "fehlt" : sure ? "passt" : "bitte prüfen")) + '">' + ic(empty ? "plus" : sure ? "check" : "q") + "</span></button>";
     const miss = missingReq(d);
     const chips = [];
-    chips.push(chip("sheet", 'data-kind="type"', "Art", typeName(t), true));
-    chips.push(chip("sheet", 'data-kind="component"', "Bauteil", r.component ? esc(r.component.label) : "antippen zum Wählen", !r.component || r.component.sure, !r.component));
+    chips.push(chip("sheet", 'data-kind="type"', T("Art"), typeName(t), true));
+    chips.push(chip("sheet", 'data-kind="component"', T("Bauteil"), r.component ? esc(r.component.label) : esc(T("antippen zum Wählen")), !r.component || r.component.sure, !r.component));
     if (r.place) chips.push(chip("sheet", 'data-kind="place"', P.labels.place, esc(r.place.label), r.place.sure));
     const fchips = r.fields.map((f, i) => {
       const empty = !String(f.value).trim();
-      return { k: f.key, html: chip("sheet", 'data-kind="field" data-i="' + i + '"', f.label, empty ? "antippen und eintragen" : esc(f.value) + (f.unit ? " <small>" + esc(f.unit) + "</small>" : ""), f.sure && !empty, empty) };
+      return { k: f.key, html: chip("sheet", 'data-kind="field" data-i="' + i + '"', f.label, empty ? esc(T("antippen und eintragen")) : esc(f.value) + (f.unit ? " <small>" + esc(f.unit) + "</small>" : ""), f.sure && !empty, empty) };
     });
     // Felder der Eintragsart ohne Wert (z. B. Zeit nicht gesagt): leerer Chip. Pflichtfelder sperren das Speichern
     Array.from(new Set((t.fields || []).concat(miss))).filter((k) => k !== "material" && !r.fields.some((f) => f.key === k)).forEach((k) => {
       // Pflichtfeld gelb, optionales Feld ruhig
       const opt = !miss.includes(k);
-      fchips.push({ k, html: chip("addfield", 'data-k="' + esc(k) + '"', fieldDef(k).label, "antippen und eintragen", opt, true, opt) });
+      fchips.push({ k, html: chip("addfield", 'data-k="' + esc(k) + '"', fieldDef(k).label, esc(T("antippen und eintragen")), opt, true, opt) });
     });
     fieldOrder(t, fchips).forEach((x) => chips.push(x.html));
-    r.materials.forEach((m, i) => chips.push(chip("sheet", 'data-kind="material" data-i="' + i + '"', "Material", '<span class="num">' + esc(fmtQty(m.qty)) + "</span> <small>" + esc(m.unit) + "</small> " + esc(m.label), m.sure)));
-    if (miss.includes("material")) chips.push(chip("sheet", 'data-kind="addmaterial"', "Material", "Artikel wählen", false, true));
+    r.materials.forEach((m, i) => chips.push(chip("sheet", 'data-kind="material" data-i="' + i + '"', T("Material"), '<span class="num">' + esc(fmtQty(m.qty)) + "</span> <small>" + esc(m.unit) + "</small> " + esc(m.label), m.sure)));
+    if (miss.includes("material")) chips.push(chip("sheet", 'data-kind="addmaterial"', T("Material"), esc(T("Artikel wählen")), false, true));
     const unsure = (r.component && !r.component.sure ? 1 : 0) + (r.place && !r.place.sure ? 1 : 0) + r.fields.filter((f) => !f.sure).length + r.materials.filter((m) => !m.sure).length;
     return {
-      top: '<button class="iconbtn" data-a="backcapture" aria-label="Zurück zum Erfassen">' + ic("back") + '</button><div class="title"><h1>Prüfen</h1><div class="sub">' + esc(j.customer.name) + "</div></div>" + syncPill(),
+      top: '<button class="iconbtn" data-a="backcapture" aria-label="' + esc(T("Zurück zum Erfassen")) + '">' + ic("back") + '</button><div class="title"><h1>' + esc(T("Prüfen")) + '</h1><div class="sub">' + esc(j.customer.name) + "</div></div>" + syncPill(),
       main:
-        (miss.length ? '<div class="banner">' + (miss.length === 1 ? "Eine Angabe fehlt noch" : miss.length + " Angaben fehlen noch") + ". Antippen und eintragen, dann speichern.</div>"
-          : unsure ? '<div class="banner">' + unsure + (unsure === 1 ? " Feld ist" : " Felder sind") + " gelb markiert. Kurz prüfen, antippen zum Ändern.</div>" : "") +
-        (d.photos.length ? '<div class="thumbs">' + d.photos.map((p) => '<img alt="Foto" src="' + p.data + '">').join("") + "</div>" : "") +
+        (miss.length ? '<div class="banner">' + esc(miss.length === 1 ? T("Eine Angabe fehlt noch. Antippen und eintragen, dann speichern.") : T("{n} Angaben fehlen noch. Antippen und eintragen, dann speichern.", { n: miss.length })) + "</div>"
+          : unsure ? '<div class="banner">' + esc(unsure === 1 ? T("1 Feld ist gelb markiert. Kurz prüfen, antippen zum Ändern.") : T("{n} Felder sind gelb markiert. Kurz prüfen, antippen zum Ändern.", { n: unsure })) + "</div>" : "") +
+        (d.photos.length ? '<div class="thumbs">' + d.photos.map((p) => '<img alt="' + esc(T("Foto")) + '" src="' + p.data + '">').join("") + "</div>" : "") +
         '<section class="chips">' + chips.join("") + "</section>" +
-        '<div class="row"><button class="btn" data-a="sheet" data-kind="addfield">' + ic("gauge") + "Messwert</button><button class=\"btn\" data-a=\"sheet\" data-kind=\"addmaterial\">" + ic("box") + "Material</button>" +
+        '<div class="row"><button class="btn" data-a="sheet" data-kind="addfield">' + ic("gauge") + esc(T("Messwert")) + '</button><button class="btn" data-a="sheet" data-kind="addmaterial">' + ic("box") + esc(T("Material")) + "</button>" +
         (!r.place && (P.places || []).length ? '<button class="btn" data-a="sheet" data-kind="place">' + ic("door") + esc(P.labels.place) + "</button>" : "") + "</div>" +
-        '<section class="section"><h3>Status</h3><div class="toggles">' +
-        ["erledigt", "offen"].map((s) => '<button class="toggle st-' + s + '" data-a="setstatus" data-s="' + s + '" aria-pressed="' + (r.status === s) + '">' + (s === "erledigt" ? ic("check") + "Erledigt" : ic("clock") + "Offen") + "</button>").join("") + "</div></section>" +
-        '<section class="section"><h3>Weiterleiten an</h3><div class="toggles">' +
+        '<section class="section"><h3>' + esc(T("Status")) + '</h3><div class="toggles">' +
+        ["erledigt", "offen"].map((s) => '<button class="toggle st-' + s + '" data-a="setstatus" data-s="' + s + '" aria-pressed="' + (r.status === s) + '">' + (s === "erledigt" ? ic("check") + esc(T("Erledigt")) : ic("clock") + esc(T("Offen"))) + "</button>").join("") + "</div></section>" +
+        '<section class="section"><h3>' + esc(T("Weiterleiten an")) + '</h3><div class="toggles">' +
         P.recipients.map((x) => '<button class="toggle" data-a="route" data-r="' + esc(x.id) + '" aria-pressed="' + r.route.includes(x.id) + '">' + ic("send") + esc(x.label) + "</button>").join("") + "</div></section>" +
-        (d.text || (d.audio || []).length ? '<section class="card"><h3>Original-Sprachnotiz</h3>' + (d.text ? '<div class="text muted" style="font-style:italic">„' + esc(d.text.trim()) + "“</div>" : "") + audioList(d.audio) + "</section>" : ""),
-      dock: '<button class="btn xl" style="flex:.6" data-a="backcapture">' + ic("pen") + "Ändern</button>" +
-        '<button class="btn primary xl" data-a="saveentry">' + ic(r.route.length ? "send" : "check") + (r.route.length ? "Passt · senden" : "Passt") + "</button>",
+        (d.text || (d.audio || []).length ? '<section class="card"><h3>' + esc(T("Original-Sprachnotiz")) + "</h3>" + (d.text ? '<div class="text muted" style="font-style:italic">' + esc(quote(d.text.trim())) + "</div>" : "") + audioList(d.audio) + "</section>" : ""),
+      dock: '<button class="btn xl" style="flex:.6" data-a="backcapture">' + ic("pen") + esc(T("Ändern")) + "</button>" +
+        '<button class="btn primary xl" data-a="saveentry">' + ic(r.route.length ? "send" : "check") + esc(r.route.length ? T("Passt · senden") : T("Passt")) + "</button>",
     };
   }
 
@@ -503,19 +514,19 @@
     const d = S.draft, r = d && d.rev;
     let title = "", body = "";
     const opt = (a, attrs, label, cur) => '<button class="opt' + (cur ? " cur" : "") + '" data-a="' + a + '" ' + attrs + ">" + esc(label) + "</button>";
-    const talk = Speech.available() ? talkBtn("field", "Nur dieses Feld neu einsprechen", true) + '<div class="partial" id="partial"></div>' : "";
+    const talk = Speech.available() ? talkBtn("field", T("Nur dieses Feld neu einsprechen"), true) + '<div class="partial" id="partial"></div>' : "";
     if (sh.kind === "type") {
-      title = "Art des Eintrags";
+      title = T("Art des Eintrags");
       body = '<div class="opts">' + P.entryTypes.map((t) => opt("pick", 'data-v="' + esc(t.id) + '"', t.label, t.id === d.type)).join("") + "</div>";
     } else if (sh.kind === "component") {
-      title = "Bauteil";
+      title = T("Bauteil");
       // zuerst das Gerät des Einsatzes, dann zuletzt benutzt, dann der Rest
       const list = byUse("component", P.components, job().asset.component);
       body = talk + '<div class="opts">' + list.map((c) => opt("pick", 'data-v="' + esc(c.id) + '"', c.label, r.component && r.component.id === c.id)).join("") + "</div>";
     } else if (sh.kind === "place") {
       title = P.labels.place;
       body = talk + '<div class="opts">' + byUse("place", P.places || []).map((c) => opt("pick", 'data-v="' + esc(c.id) + '"', c.label, r.place && r.place.id === c.id)).join("") +
-        (r.place ? opt("pick", 'data-v=""', "Kein " + P.labels.place) : "") + "</div>";
+        (r.place ? opt("pick", 'data-v=""', T("Kein {place}", { place: P.labels.place, placel: P.labels.place.toLowerCase() })) : "") + "</div>";
     } else if (sh.kind === "field") {
       const f = r.fields[sh.i]; title = f.label;
       const def = fieldDef(f.key);
@@ -525,34 +536,34 @@
       // Einheit umschalten, wenn das Pack mehrere kennt
       const units = def.altUnits ? '<div class="toggles">' + [def.unit].concat(def.altUnits.map((u) => u.unit)).map((u) => '<button class="toggle" data-a="funit" data-u="' + esc(u) + '" aria-pressed="' + (f.unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" : "";
       const numeric = !def.options && !!(f.unit || FIELD_DEFS[f.key]);
-      body = talk + presets + units + '<div class="valrow"><input class="field' + (numeric ? " num" : "") + '" id="fv" inputmode="' + (numeric ? "decimal" : "text") + '" value="' + esc(f.value) + '" aria-label="' + esc(f.label) + '"' + (def.options ? ' placeholder="oder selbst eintragen"' : "") + '><span class="unit">' + esc(f.unit) + "</span></div>" +
-        '<div class="row"><button class="btn" data-a="delfield">' + ic("trash") + 'Entfernen</button><button class="btn primary" data-a="savefield">' + ic("check") + "Übernehmen</button></div>";
+      body = talk + presets + units + '<div class="valrow"><input class="field' + (numeric ? " num" : "") + '" id="fv" inputmode="' + (numeric ? "decimal" : "text") + '" value="' + esc(f.value) + '" aria-label="' + esc(f.label) + '"' + (def.options ? ' placeholder="' + esc(T("oder selbst eintragen")) + '"' : "") + '><span class="unit">' + esc(f.unit) + "</span></div>" +
+        '<div class="row"><button class="btn" data-a="delfield">' + ic("trash") + esc(T("Entfernen")) + '</button><button class="btn primary" data-a="savefield">' + ic("check") + esc(T("Übernehmen")) + "</button></div>";
     } else if (sh.kind === "addfield") {
-      title = "Messwert hinzufügen";
+      title = T("Messwert hinzufügen");
       const used = r.fields.map((f) => f.key);
       body = '<div class="opts">' + P.measures.filter((m) => !used.includes(m.key) && (!m.types || m.types.includes(d.type))).map((m) => opt("addfield", 'data-k="' + esc(m.key) + '"', m.label + (m.unit ? " (" + m.unit + ")" : ""))).join("") +
         (used.includes("code") ? "" : opt("addfield", 'data-k="code"', P.code.label)) + "</div>";
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
-      title = sh.kind === "material" ? "Material" : "Material hinzufügen";
+      title = sh.kind === "material" ? T("Material") : T("Material hinzufügen");
       body = talk +
-        '<div class="qty"><button class="btn" data-a="qty" data-d="-1" aria-label="weniger">−</button><output class="num" id="qtyout">' + esc(fmtQty(m.qty)) + '</output><button class="btn" data-a="qty" data-d="1" aria-label="mehr">+</button></div>' +
+        '<div class="qty"><button class="btn" data-a="qty" data-d="-1" aria-label="' + esc(T("weniger")) + '">−</button><output class="num" id="qtyout">' + esc(fmtQty(m.qty)) + '</output><button class="btn" data-a="qty" data-d="1" aria-label="' + esc(T("mehr")) + '">+</button></div>' +
         '<div class="toggles">' + P.quantityPresets.map((q) => '<button class="toggle" data-a="qtyset" data-q="' + q + '" aria-pressed="' + (m.qty === q) + '">' + q + "</button>").join("") +
         '<span style="flex:1"></span>' + P.units.map((u) => '<button class="toggle" data-a="unit" data-u="' + esc(u) + '" aria-pressed="' + (m.unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" +
         artPicker(m) +
-        '<div class="row">' + (sh.kind === "material" ? '<button class="btn" data-a="delmaterial">' + ic("trash") + "Entfernen</button>" : "") + '<button class="btn primary" data-a="closesheet"' + (m.id ? "" : " disabled") + ">" + ic("check") + "Fertig</button></div>";
+        '<div class="row">' + (sh.kind === "material" ? '<button class="btn" data-a="delmaterial">' + ic("trash") + esc(T("Entfernen")) + "</button>" : "") + '<button class="btn primary" data-a="closesheet"' + (m.id ? "" : " disabled") + ">" + ic("check") + esc(T("Fertig")) + "</button></div>";
     } else if (sh.kind === "plate") {
       const pl = S.plate, a = job().asset;
       title = P.labels.assetPhoto;
       body = '<div class="hint">' + ic("info") + "<span>" + esc(P.plate.hint) + "</span></div>" +
         (a.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + a.photo.data + '"></div>' : "") +
-        (Speech.available() ? talkBtn("plate", "Vorlesen · halten und sprechen", true) + '<div class="partial" id="partial"></div>' : "") +
-        '<textarea class="say short" id="plate-say" data-bind="plate.text" placeholder="z. B. „' + esc(P.plate.example) + '“">' + esc(pl.text) + "</textarea>" +
+        (Speech.available() ? talkBtn("plate", T("Vorlesen · halten und sprechen"), true) + '<div class="partial" id="partial"></div>' : "") +
+        '<textarea class="say short" id="plate-say" data-bind="plate.text" placeholder="' + esc(T("z. B. {ex}", { ex: quote(P.plate.example) })) + '">' + esc(pl.text) + "</textarea>" +
         '<div class="platef">' + plateFields().map((f) => '<label class="pf' + (pl.hit[f.key] ? " hit" : "") + '"><span class="lbl">' + esc(f.label) + (f.unit ? " · " + esc(f.unit) : "") + "</span>" +
           '<input class="field' + (f.unit ? " num" : "") + '" data-bind="plate.f" data-k="' + esc(f.key) + '" value="' + esc(pl.vals[f.key] || "") + '"' + (f.unit ? ' inputmode="decimal"' : "") + "></label>").join("") + "</div>" +
-        '<div class="row"><button class="btn" data-a="assetphoto">' + ic("camera") + (a.photo ? "Neues Foto" : "Foto") + '</button><button class="btn primary" data-a="platesave">' + ic("check") + "Übernehmen</button></div>";
+        '<div class="row"><button class="btn" data-a="assetphoto">' + ic("camera") + esc(a.photo ? T("Neues Foto") : T("Foto")) + '</button><button class="btn primary" data-a="platesave">' + ic("check") + esc(T("Übernehmen")) + "</button></div>";
     }
-    return '<div class="sheet-back" data-a="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" data-stop="1"><div class="grab"></div><div class="section-head"><h2>' + esc(title) + '</h2><button class="iconbtn" data-a="closesheet" aria-label="Schließen">' + ic("x") + "</button></div>" + body + "</div></div>";
+    return '<div class="sheet-back" data-a="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" data-stop="1"><div class="grab"></div><div class="section-head"><h2>' + esc(title) + '</h2><button class="iconbtn" data-a="closesheet" aria-label="' + esc(T("Schließen")) + '">' + ic("x") + "</button></div>" + body + "</div></div>";
   }
 
   // Artikel wählen: Vorschläge (Favoriten des Betriebs, zuletzt benutzt) als große Kacheln, dann alle, dann selbst anlegen
@@ -560,11 +571,11 @@
     const all = byUse("article", P.articles);
     const sugg = all.filter((a) => isFav("article", a.id) || used("article", a.id) > 0).slice(0, 6);
     const art = (a) => '<button class="opt' + (m.id === a.id ? " cur" : "") + '" data-a="pickart" data-v="' + esc(a.id) + '">' +
-      (isFav("article", a.id) ? '<span class="fav" role="img" aria-label="Favorit">' + ic("star") + "</span>" : "") + esc(a.label) + (a.own ? ' <small class="muted">eigener</small>' : "") + "</button>";
-    return (sugg.length ? '<h3>Vorschläge</h3><div class="opts big">' + sugg.map(art).join("") + "</div>" : "") +
-      "<h3>" + (sugg.length ? "Alle Artikel" : "Artikel") + '</h3><div class="opts">' + all.filter((a) => !sugg.includes(a)).map(art).join("") + "</div>" +
-      '<div class="newart"><input class="field" data-bind="extNew.article" value="' + esc(S.extNew.article) + '" placeholder="Fehlt ein Artikel? Hier eintragen" aria-label="Neuer Artikel">' +
-      '<button class="btn" data-a="newart">' + ic("plus") + "Anlegen</button></div>";
+      (isFav("article", a.id) ? '<span class="fav" role="img" aria-label="' + esc(T("Favorit")) + '">' + ic("star") + "</span>" : "") + esc(a.label) + (a.own ? ' <small class="muted">' + esc(T("eigener")) + "</small>" : "") + "</button>";
+    return (sugg.length ? "<h3>" + esc(T("Vorschläge")) + '</h3><div class="opts big">' + sugg.map(art).join("") + "</div>" : "") +
+      "<h3>" + esc(sugg.length ? T("Alle Artikel") : T("Artikel")) + '</h3><div class="opts">' + all.filter((a) => !sugg.includes(a)).map(art).join("") + "</div>" +
+      '<div class="newart"><input class="field" data-bind="extNew.article" value="' + esc(S.extNew.article) + '" placeholder="' + esc(T("Fehlt ein Artikel? Hier eintragen")) + '" aria-label="' + esc(T("Neuer Artikel")) + '">' +
+      '<button class="btn" data-a="newart">' + ic("plus") + esc(T("Anlegen")) + "</button></div>";
   }
 
   function applyFieldSpeech(text) {
@@ -576,13 +587,13 @@
       const f = r.fields[sh.i];
       const same = ex.fields.find((x) => x.key === f.key);
       const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
-      f.value = same ? same.value : (n ? n[0].replace(".", ",") : text); f.sure = true;
+      f.value = same ? same.value : (n ? fmtNum(toNum(n[0])) : text); f.sure = true;
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
       const hit = ex.materials[0];
       if (hit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hit.sure ? hit.qty : m.qty });
-      else { const n = text.match(/\d+(?:,\d+)?/); if (n) m.qty = parseFloat(n[0].replace(",", ".")); }
+      else { const n = text.match(/\d+(?:[.,]\d+)?/); if (n) m.qty = toNum(n[0]); }
     }
     void j;
     render();
@@ -597,23 +608,23 @@
     const done = cl.items.filter((x) => it[x.id] && it[x.id].s).length;
     const lack = Checklists.missingPhotos(j, P).length;
     return {
-      top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(cl.label) + '</h1><div class="sub">' + esc(j.customer.name) + " · " + done + " von " + cl.items.length + "</div></div>" + syncPill(),
+      top: '<button class="iconbtn" data-a="backjob" aria-label="' + esc(T("Zurück")) + '">' + ic("back") + '</button><div class="title"><h1>' + esc(cl.label) + '</h1><div class="sub">' + esc(j.customer.name) + " · " + esc(T("{n} von {m}", { n: done, m: cl.items.length })) + "</div></div>" + syncPill(),
       main:
         '<div class="progress" aria-hidden="true"><i style="width:' + Math.round(done / cl.items.length * 100) + '%"></i></div>' +
-        (lack ? '<div class="banner">' + (lack === 1 ? "Bei einem Punkt fehlt das Pflicht-Foto." : "Bei " + lack + " Punkten fehlt das Pflicht-Foto.") + " Kamera beim Punkt antippen.</div>" : "") +
+        (lack ? '<div class="banner">' + esc(lack === 1 ? T("Bei einem Punkt fehlt das Pflicht-Foto.") : T("Bei {n} Punkten fehlt das Pflicht-Foto.", { n: lack })) + " " + esc(T("Kamera beim Punkt antippen.")) + "</div>" : "") +
         (Speech.available() ? talkBtn("check", P.examples.checklist, true) + '<div class="partial" id="partial"></div>' : "") +
         cl.items.map((x) => {
           const v = it[x.id] || {}, phs = v.photos || [];
           const lacks = x.photo && (v.s === "ok" || v.s === "bad") && !phs.length;
           return '<div class="check' + (lacks ? " lacks" : "") + '"><div class="q"><span>' + esc(x.label) + "</span>" +
-            (x.photo ? '<span class="pill' + (lacks ? " warn" : phs.length ? " ok" : "") + '">' + ic("camera") + (lacks ? "Foto fehlt" : phs.length ? "Foto da" : "Foto Pflicht") + "</span>" : "") + "</div>" +
-            (x.unit ? '<div class="valrow"><input class="field num" inputmode="decimal" data-bind="check" data-item="' + esc(x.id) + '" value="' + esc(v.v || "") + '" aria-label="' + esc(x.label) + '" placeholder="Wert"><span class="unit">' + esc(x.unit) + "</span></div>" : "") +
-            (phs.length ? '<div class="photos">' + phs.map((p, pi) => '<div class="ph"><button class="phbtn" data-a="viewcheck" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="Foto ansehen"><img alt="" src="' + p.data + '"></button>' +
-              '<button class="del" data-a="delcheckphoto" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") + "</div>" : "") +
-            '<div class="tri cam">' + [["ok", "In Ordnung"], ["bad", "Mangel"], ["na", "entfällt"]].map(([s, l]) => '<button class="' + s + '" data-a="checkset" data-item="' + esc(x.id) + '" data-s="' + s + '" aria-pressed="' + (v.s === s) + '">' + (s === "bad" ? ic("alert") : "") + l + "</button>").join("") +
-            '<button class="camb" data-a="checkphoto" data-item="' + esc(x.id) + '" aria-label="Foto zu: ' + esc(x.label) + '">' + ic("camera") + "</button></div></div>";
+            (x.photo ? '<span class="pill' + (lacks ? " warn" : phs.length ? " ok" : "") + '">' + ic("camera") + esc(lacks ? T("Foto fehlt") : phs.length ? T("Foto da") : T("Foto Pflicht")) + "</span>" : "") + "</div>" +
+            (x.unit ? '<div class="valrow"><input class="field num" inputmode="decimal" data-bind="check" data-item="' + esc(x.id) + '" value="' + esc(v.v || "") + '" aria-label="' + esc(x.label) + '" placeholder="' + esc(T("Wert")) + '"><span class="unit">' + esc(x.unit) + "</span></div>" : "") +
+            (phs.length ? '<div class="photos">' + phs.map((p, pi) => '<div class="ph"><button class="phbtn" data-a="viewcheck" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="' + esc(T("Foto ansehen")) + '"><img alt="" src="' + p.data + '"></button>' +
+              '<button class="del" data-a="delcheckphoto" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="' + esc(T("Foto entfernen")) + '">' + ic("x") + "</button></div>").join("") + "</div>" : "") +
+            '<div class="tri cam">' + [["ok", T("In Ordnung")], ["bad", T("Mangel")], ["na", T("entfällt")]].map(([s, l]) => '<button class="' + s + '" data-a="checkset" data-item="' + esc(x.id) + '" data-s="' + s + '" aria-pressed="' + (v.s === s) + '">' + (s === "bad" ? ic("alert") : "") + l + "</button>").join("") +
+            '<button class="camb" data-a="checkphoto" data-item="' + esc(x.id) + '" aria-label="' + esc(T("Foto zu: {x}", { x: x.label })) + '">' + ic("camera") + "</button></div></div>";
         }).join(""),
-      dock: '<button class="btn primary xl" data-a="backjob">' + ic("check") + "Fertig</button>",
+      dock: '<button class="btn primary xl" data-a="backjob">' + ic("check") + esc(T("Fertig")) + "</button>",
     };
   }
   function applyChecklistSpeech(text) {
@@ -625,7 +636,7 @@
       if (f) { j.checklist.items[x.id] = Object.assign({}, j.checklist.items[x.id], { v: f.value, s: (j.checklist.items[x.id] || {}).s || "ok" }); n++; }
     });
     save(); render();
-    toast(n ? n + (n === 1 ? " Wert" : " Werte") + " eingetragen" : "Keinen Messwert erkannt. Bitte mit Einheit sagen, z. B. „1,6 bar“.");
+    toast(n ? (n === 1 ? T("1 Wert eingetragen") : T("{n} Werte eingetragen", { n })) : T("Keinen Messwert erkannt. Bitte mit Einheit sagen, z. B. „1,6 bar“."));
   }
 
   /* ---------- Bildschirm: Abschluss ---------- */
@@ -638,38 +649,38 @@
     const lack = Checklists.missingPhotos(j, P);
     const docs = Reports.forJob(j, P);
     return {
-      top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Abschluss</h1><div class="sub">' + esc(k.report) + " · " + esc(j.customer.name) + "</div></div>" + syncPill(),
+      top: '<button class="iconbtn" data-a="backjob" aria-label="' + esc(T("Zurück")) + '">' + ic("back") + '</button><div class="title"><h1>' + esc(T("Abschluss")) + '</h1><div class="sub">' + esc(k.report) + " · " + esc(j.customer.name) + "</div></div>" + syncPill(),
       main:
-        (lack.length ? '<div class="banner">Pflicht-Foto fehlt in der Checkliste: ' + lack.map((x) => "„" + esc(x.label) + "“").join(", ") + '. <button class="linkbtn" data-a="checklist">Zur Checkliste</button></div>' : "") +
+        (lack.length ? '<div class="banner">' + esc(T("Pflicht-Foto fehlt in der Checkliste:")) + " " + lack.map((x) => esc(quote(x.label))).join(", ") + '. <button class="linkbtn" data-a="checklist">' + esc(T("Zur Checkliste")) + "</button></div>" : "") +
         '<section class="card"><dl class="kv">' +
-        (j.departedAt ? "<dt>Losgefahren</dt><dd class=\"num\">" + tFmt(j.departedAt) + "</dd><dt>Fahrzeit</dt><dd class=\"num\"><b>" + dur(j.departedAt, j.arrivedAt) + "</b></dd>" : "") +
-        "<dt>Angekommen</dt><dd class=\"num\">" + tFmt(j.arrivedAt) + "</dd><dt>Arbeit fertig</dt><dd class=\"num\">" + tFmt(j.leftAt || (j.arrivedAt ? new Date().toISOString() : null)) + "</dd>" +
-        "<dt>Arbeitszeit</dt><dd class=\"num\"><b>" + dur(j.arrivedAt, j.leftAt || new Date().toISOString()) + "</b></dd>" +
-        "<dt>Einträge</dt><dd>" + j.entries.length + " · Fotos " + j.entries.reduce((s, e) => s + e.photos.length, 0) + "</dd>" +
-        (cl ? "<dt>Checkliste</dt><dd>" + Object.values(j.checklist.items).filter((x) => x.s).length + " von " + cl.items.length + (bad.length ? ' · <span class="pill bad">' + ic("alert") + bad.length + " Mangel</span>" : "") + (lack.length ? ' · <span class="pill warn">' + ic("camera") + lack.length + " Foto fehlt</span>" : "") + "</dd>" : "") +
-        "</dl>" + (j.arrivedAt ? "" : '<div class="banner">Ankunftszeit fehlt. Oben im Einsatz „Angekommen“ antippen.</div>') + "</section>" +
+        (j.departedAt ? "<dt>" + esc(T("Losgefahren")) + "</dt><dd class=\"num\">" + tFmt(j.departedAt) + "</dd><dt>" + esc(T("Fahrzeit")) + "</dt><dd class=\"num\"><b>" + dur(j.departedAt, j.arrivedAt) + "</b></dd>" : "") +
+        "<dt>" + esc(T("Angekommen")) + "</dt><dd class=\"num\">" + tFmt(j.arrivedAt) + "</dd><dt>" + esc(T("Arbeit fertig")) + "</dt><dd class=\"num\">" + tFmt(j.leftAt || (j.arrivedAt ? new Date().toISOString() : null)) + "</dd>" +
+        "<dt>" + esc(T("Arbeitszeit")) + "</dt><dd class=\"num\"><b>" + dur(j.arrivedAt, j.leftAt || new Date().toISOString()) + "</b></dd>" +
+        "<dt>" + esc(T("Einträge")) + "</dt><dd>" + j.entries.length + " · " + esc(T("Fotos")) + " " + j.entries.reduce((s, e) => s + e.photos.length, 0) + "</dd>" +
+        (cl ? "<dt>" + esc(T("Checkliste")) + "</dt><dd>" + esc(T("{n} von {m}", { n: Object.values(j.checklist.items).filter((x) => x.s).length, m: cl.items.length })) + (bad.length ? ' · <span class="pill bad">' + ic("alert") + bad.length + " " + esc(T("Mangel")) + "</span>" : "") + (lack.length ? ' · <span class="pill warn">' + ic("camera") + lack.length + " " + esc(T("Foto fehlt")) + "</span>" : "") + "</dd>" : "") +
+        "</dl>" + (j.arrivedAt ? "" : '<div class="banner">' + esc(T("Ankunftszeit fehlt. Oben im Einsatz „Angekommen“ antippen.")) + "</div>") + "</section>" +
         crewCard(j) +
-        (mats.length ? '<section class="card"><h3>Material</h3><dl class="kv">' + mats.map((m) => '<dt class="num">' + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</dt><dd>" + esc(m.label) + (m.open ? ' <span class="pill warn">zu bestellen</span>' : "") + "</dd>").join("") + "</dl></section>" : "") +
-        (open.length ? '<section class="card"><h3>Noch offen</h3>' + open.map((e) => "<div>• " + typeName(typeOf(e.type)) + (e.component ? " · " + esc(e.component.label) : "") + (e.fields.find((f) => f.key === "folge") ? " · Folgetermin " + esc(e.fields.find((f) => f.key === "folge").value) : "") + "</div>").join("") + "</section>" : "") +
+        (mats.length ? '<section class="card"><h3>' + esc(T("Material")) + '</h3><dl class="kv">' + mats.map((m) => '<dt class="num">' + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</dt><dd>" + esc(m.label) + (m.open ? ' <span class="pill warn">' + esc(T("zu bestellen")) + "</span>" : "") + "</dd>").join("") + "</dl></section>" : "") +
+        (open.length ? '<section class="card"><h3>' + esc(T("Noch offen")) + "</h3>" + open.map((e) => "<div>• " + typeName(typeOf(e.type)) + (e.component ? " · " + esc(e.component.label) : "") + (e.fields.find((f) => f.key === "folge") ? " · " + esc(T("Folgetermin")) + " " + esc(e.fields.find((f) => f.key === "folge").value) : "") + "</div>").join("") + "</section>" : "") +
         docsCard(j) +
         custCard(j) +
-        '<section class="section"><h3>Unterschrift ' + esc(P.labels.customer) + "</h3>" +
-        '<div class="confirm small"><span>Mit der Unterschrift bestätigt der ' + esc(P.labels.customer) + ":</span><ul>" + docs.map((t) => "<li>" + esc(t.confirm || Reports.title(j, P, t)) + "</li>").join("") + "</ul></div>" +
-        '<input class="field" id="signer" data-bind="signer" placeholder="Name in Blockschrift" value="' + esc(j.signer || "") + '">' +
-        '<div class="sig" id="sigbox">' + (j.signature ? '<img alt="Unterschrift" src="' + j.signature + '">' : '<canvas id="sigpad"></canvas><div class="lbl">Hier mit dem Finger unterschreiben</div>') + "</div>" +
-        '<div class="row"><button class="btn" data-a="sigclear">' + ic("x") + "Unterschrift löschen</button></div></section>",
-      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + "Bericht senden</button>",
+        '<section class="section"><h3>' + esc(T("Unterschrift {who}", { who: P.labels.customer })) + "</h3>" +
+        '<div class="confirm small"><span>' + esc(T("Mit der Unterschrift bestätigt der {who}:", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() })) + "</span><ul>" + docs.map((t) => "<li>" + esc(t.confirm || Reports.title(j, P, t)) + "</li>").join("") + "</ul></div>" +
+        '<input class="field" id="signer" data-bind="signer" placeholder="' + esc(T("Name in Blockschrift")) + '" value="' + esc(j.signer || "") + '">' +
+        '<div class="sig" id="sigbox">' + (j.signature ? '<img alt="' + esc(T("Unterschrift")) + '" src="' + j.signature + '">' : '<canvas id="sigpad"></canvas><div class="lbl">' + esc(T("Hier mit dem Finger unterschreiben")) + "</div>") + "</div>" +
+        '<div class="row"><button class="btn" data-a="sigclear">' + ic("x") + esc(T("Unterschrift löschen")) + "</button></div></section>",
+      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + esc(T("Bericht senden")) + "</button>",
     };
   }
   // Bericht direkt an den Kunden: Adresse eintragen, Schalter an, dann geht er mit „Bericht senden“ in den Postausgang
   const toCust = (j) => (j.toCustomer != null ? j.toCustomer : validEmail(j.customer.email));
   function custCard(j) {
-    const to = P.labels.toCustomer || "an " + P.labels.customer;
+    const to = P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() });
     const bad = toCust(j) && !validEmail(j.customer.email);
-    return '<section class="card"><div class="section-head"><h3>Bericht ' + esc(to) + "</h3>" + ics("mail", 22) + "</div>" +
-      '<input class="field" type="email" inputmode="email" autocomplete="off" data-bind="custmail" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse ' + esc(P.labels.customer) + '" value="' + esc(j.customer.email || "") + '">' +
-      '<button class="toggle" data-a="tocust" aria-pressed="' + toCust(j) + '">' + ic("send") + "Bericht auch " + esc(to) + " schicken</button>" +
-      '<p class="small muted" id="custhint" style="margin:0">' + (bad ? "Bitte eine gültige E-Mail-Adresse eintragen." : "Mit allen PDFs, gleichzeitig mit dem Bericht ans Büro.") + "</p></section>";
+    return '<section class="card"><div class="section-head"><h3>' + esc(T("Bericht {to}", { to })) + "</h3>" + ics("mail", 22) + "</div>" +
+      '<input class="field" type="email" inputmode="email" autocomplete="off" data-bind="custmail" placeholder="' + esc(T("E-Mail-Adresse")) + '" aria-label="' + esc(T("E-Mail-Adresse")) + " " + esc(P.labels.customer) + '" value="' + esc(j.customer.email || "") + '">' +
+      '<button class="toggle" data-a="tocust" aria-pressed="' + toCust(j) + '">' + ic("send") + esc(T("Bericht auch {to} schicken", { to })) + "</button>" +
+      '<p class="small muted" id="custhint" style="margin:0">' + esc(bad ? T("Bitte eine gültige E-Mail-Adresse eintragen.") : T("Mit allen PDFs, gleichzeitig mit dem Bericht ans Büro.")) + "</p></section>";
   }
   // Wer war vor Ort, wie lange: Zeit des Einsatzes, mit −15/+15 anpassbar (Handschuhe: keine Tastatur nötig)
   function crewCard(j) {
@@ -680,30 +691,30 @@
       const me = p.id === "me";
       const name = me ? S.settings.tech : p.name;
       return '<div class="crew"><div class="who">' + (me
-        ? "<b>" + esc(name || "Ich") + "</b>" + (name ? "" : '<span class="small muted">Name unter „Mehr“</span>')
-        : '<input class="field" data-bind="crewname" data-i="' + i + '" value="' + esc(name || "") + '" placeholder="Name (optional)" aria-label="Name ' + esc(roleLabel(p.role)) + '">') +
+        ? "<b>" + esc(name || T("Ich")) + "</b>" + (name ? "" : '<span class="small muted">' + esc(T("Name unter „Mehr“")) + "</span>")
+        : '<input class="field" data-bind="crewname" data-i="' + i + '" value="' + esc(name || "") + '" placeholder="' + esc(T("Name (optional)")) + '" aria-label="' + esc(T("Name")) + " " + esc(roleLabel(p.role)) + '">') +
         '<span class="pill">' + esc(roleLabel(p.role)) + "</span></div>" +
-        '<div class="tm"><button class="btn" data-a="crewmin" data-i="' + i + '" data-d="-15" aria-label="15 Minuten weniger">−15</button><output class="num" aria-live="polite">' + fmtMin(Times.person(p, j, now)) + "</output>" +
-        '<button class="btn" data-a="crewmin" data-i="' + i + '" data-d="15" aria-label="15 Minuten mehr">+15</button>' +
-        (me ? '<span aria-hidden="true"></span>' : '<button class="iconbtn" data-a="crewdel" data-i="' + i + '" aria-label="' + esc(roleLabel(p.role)) + ' entfernen">' + ic("trash") + "</button>") + "</div></div>";
+        '<div class="tm"><button class="btn" data-a="crewmin" data-i="' + i + '" data-d="-15" aria-label="' + esc(T("15 Minuten weniger")) + '">−15</button><output class="num" aria-live="polite">' + fmtMin(Times.person(p, j, now)) + "</output>" +
+        '<button class="btn" data-a="crewmin" data-i="' + i + '" data-d="15" aria-label="' + esc(T("15 Minuten mehr")) + '">+15</button>' +
+        (me ? '<span aria-hidden="true"></span>' : '<button class="iconbtn" data-a="crewdel" data-i="' + i + '" aria-label="' + esc(T("{x} entfernen", { x: roleLabel(p.role) })) + '">' + ic("trash") + "</button>") + "</div></div>";
     }).join("");
-    return '<section class="card"><div class="section-head"><h3>Personal und Arbeitszeit</h3>' + (crew.length > 1 ? '<span class="small num">gesamt <b>' + fmtMin(total) + "</b></span>" : "") + "</div>" + rows +
-      '<div class="crewadd">' + (P.crewRoles || []).map((r) => '<button class="btn ghost sm" data-a="crewadd" data-r="' + esc(r.id) + '" aria-label="' + esc(r.label) + ' dazu">' + ic("plus") + esc(r.label) + "</button>").join("") + "</div></section>";
+    return '<section class="card"><div class="section-head"><h3>' + esc(T("Personal und Arbeitszeit")) + "</h3>" + (crew.length > 1 ? '<span class="small num">' + esc(T("gesamt")) + " <b>" + fmtMin(total) + "</b></span>" : "") + "</div>" + rows +
+      '<div class="crewadd">' + (P.crewRoles || []).map((r) => '<button class="btn ghost sm" data-a="crewadd" data-r="' + esc(r.id) + '" aria-label="' + esc(T("{x} dazu", { x: r.label })) + '">' + ic("plus") + esc(r.label) + "</button>").join("") + "</div></section>";
   }
   // Welche Berichte entstehen (Hauptbericht + z. B. eigener Bericht für Arbeit nach Aufwand oder Mängel)
   function docSummary(j, tpl) {
     const es = Reports.entries(j, tpl);
-    const parts = [es.length + (es.length === 1 ? " Eintrag" : " Einträge")];
+    const parts = [es.length === 1 ? T("1 Eintrag") : T("{n} Einträge", { n: es.length })];
     const h = es.reduce((a, e) => a + Reports.hours(e), 0);
-    if (h > 0 && Reports.sections(j, P, tpl).includes("hours")) parts.push(fmtH(h) + " Std.");
-    if (tpl.when && tpl.when.checklistBad) { const n = Reports.defects(j, P, tpl).length - es.length; if (n > 0) parts.push(n + " aus der Checkliste"); }
+    if (h > 0 && Reports.sections(j, P, tpl).includes("hours")) parts.push(fmtH(h) + " " + T("Std."));
+    if (tpl.when && tpl.when.checklistBad) { const n = Reports.defects(j, P, tpl).length - es.length; if (n > 0) parts.push(T("{n} aus der Checkliste", { n })); }
     return parts.join(" · ");
   }
   function docsCard(j) {
     const docs = Reports.forJob(j, P);
-    return '<section class="card"><h3>Berichte</h3>' + docs.map((tpl) => '<div class="doc">' + ic("file") + '<div class="tx"><b>' + esc(Reports.title(j, P, tpl)) + '</b><span class="small muted">' + esc(docSummary(j, tpl)) + "</span></div>" +
+    return '<section class="card"><h3>' + esc(T("Berichte")) + "</h3>" + docs.map((tpl) => '<div class="doc">' + ic("file") + '<div class="tx"><b>' + esc(Reports.title(j, P, tpl)) + '</b><span class="small muted">' + esc(docSummary(j, tpl)) + "</span></div>" +
       '<button class="btn" data-a="pdf" data-job="' + esc(j.id) + '" data-doc="' + esc(tpl.id) + '">' + ic("file") + "PDF</button></div>").join("") +
-      (docs.length > 1 && !j.closedAt ? '<p class="small muted" style="margin:0">Gehen mit „Bericht senden“ gemeinsam hinaus.</p>' : "") + "</section>";
+      (docs.length > 1 && !j.closedAt ? '<p class="small muted" style="margin:0">' + esc(T("Gehen mit „Bericht senden“ gemeinsam hinaus.")) + "</p>" : "") + "</section>";
   }
   function aggregateMaterials(entries) {
     const map = {};
@@ -722,17 +733,17 @@
     return docs.map((t) => '<button class="btn" data-a="pdf" data-job="' + esc(j.id) + '" data-doc="' + esc(t.id) + '">' + ic("file") + (docs.length > 1 ? esc(Reports.title(j, P, t)) : "PDF") + "</button>").join("");
   }
   function vOutbox() {
-    const items = S.outbox.map((m) => { const addr = msgAddr(m); return '<article class="msg"><div class="section-head"><b>An: ' + esc(recip(m.to).label) + (m.email ? " · " + esc(m.email) : "") + "</b>" +
-      (m.state === "übergeben" ? '<span class="pill ok">' + ic("check") + "übergeben</span>" : '<span class="pill">wartet</span>') + "</div>" +
+    const items = S.outbox.map((m) => { const addr = msgAddr(m); return '<article class="msg"><div class="section-head"><b>' + esc(T("An:")) + " " + esc(recip(m.to).label) + (m.email ? " · " + esc(m.email) : "") + "</b>" +
+      (m.state === "übergeben" ? '<span class="pill ok">' + ic("check") + esc(T("übergeben")) + "</span>" : '<span class="pill">' + esc(T("wartet")) + "</span>") + "</div>" +
       '<div class="small muted num">' + tFmt(m.at) + " · " + esc(m.subject) + "</div><pre>" + esc(m.body) + "</pre>" +
-      (addr && canShare() && m.state !== "übergeben" ? '<p class="small muted" style="margin:0">Beim Teilen wird ' + esc(addr) + " kopiert. Im Mail-Programm bei „An“ einfügen.</p>" : "") +
-      '<div class="row"><button class="btn" data-a="sendmsg" data-id="' + esc(m.id) + '">' + ic("send") + (canShare() ? "Teilen / Mail" : "Text kopieren") + "</button>" +
+      (addr && canShare() && m.state !== "übergeben" ? '<p class="small muted" style="margin:0">' + esc(T("Beim Teilen wird {addr} kopiert. Im Mail-Programm bei „An“ einfügen.", { addr })) + "</p>" : "") +
+      '<div class="row"><button class="btn" data-a="sendmsg" data-id="' + esc(m.id) + '">' + ic("send") + esc(canShare() ? T("Teilen / Mail") : T("Text kopieren")) + "</button>" +
       outboxPdfs(m) +
-      (m.state === "übergeben" ? "" : '<button class="btn ghost" data-a="markdone" data-id="' + esc(m.id) + '">' + ic("check") + "Ist erledigt</button>") + "</div></article>"; }).join("");
+      (m.state === "übergeben" ? "" : '<button class="btn ghost" data-a="markdone" data-id="' + esc(m.id) + '">' + ic("check") + esc(T("Ist erledigt")) + "</button>") + "</div></article>"; }).join("");
     return {
-      top: '<div class="title"><h1>Postausgang</h1><div class="sub">' + (S.online ? "Online" : "Offline · alles ist am Gerät gespeichert") + "</div></div>",
-      main: '<div class="hint">' + ic("info") + "<span>Prototyp: Es gibt noch keinen Server. Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht " + esc(P.labels.toCustomer || "an " + P.labels.customer) + " wird beim Abschluss eingetragen.</span></div>" +
-        (items || '<div class="empty-state">Der Postausgang ist leer.</div>'),
+      top: '<div class="title"><h1>' + esc(T("Postausgang")) + '</h1><div class="sub">' + esc(S.online ? T("Online") : T("Offline · alles ist am Gerät gespeichert")) + "</div></div>",
+      main: '<div class="hint">' + ic("info") + "<span>" + esc(T("Prototyp: Es gibt noch keinen Server. Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht {to} wird beim Abschluss eingetragen.", { to: P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) })) + "</span></div>" +
+        (items || '<div class="empty-state">' + esc(T("Der Postausgang ist leer.")) + "</div>"),
       dock: "",
       tabs: "outbox",
     };
@@ -741,52 +752,59 @@
   /* ---------- Bildschirm: Einstellungen ---------- */
   function vSettings() {
     const s = S.settings;
-    const inp = (k, l, t, ph) => '<label class="section"><span class="lbl">' + esc(l) + '</span><input class="field" type="' + (t || "text") + '" data-bind="settings.' + k + '" value="' + esc(s[k] || "") + '" placeholder="' + esc(ph || "") + '"></label>';
-    const themes = [["auto", "Wie am Handy"], ["light", "Hell"], ["dark", "Keller (dunkel)"], ["sun", "Sonne"]];
+    const inp = (k, l, t, ph) => '<label class="section"><span class="lbl">' + esc(T(l)) + '</span><input class="field" type="' + (t || "text") + '" data-bind="settings.' + k + '" value="' + esc(s[k] || "") + '" placeholder="' + esc(ph ? T(ph) : "") + '"></label>';
+    const themes = [["auto", T("Wie am Handy")], ["light", T("Hell")], ["dark", T("Keller (dunkel)")], ["sun", T("Sonne")]];
     return {
-      top: '<div class="title"><h1>Mehr</h1><div class="sub">Einstellungen, Sicherung, Anzeige</div></div>',
-      main: '<section class="card"><h3>Anzeige</h3><div class="seg">' + themes.map(([id, l]) => '<button class="toggle" data-a="theme" data-t="' + id + '" aria-pressed="' + ((s.theme || "auto") === id) + '">' + esc(l) + "</button>").join("") + "</div>" +
-        '<p class="small muted" style="margin:0">Keller schont in dunklen Räumen Augen und Akku. Sonne ist für draußen, mit schwarzen Rahmen und kräftiger Schrift.</p></section>' +
-        '<section class="card"><h3>Ihr Betrieb</h3>' + inp("company", "Name (steht auf dem Bericht)") + inp("tech", leadRole(), "text", "Vor- und Nachname") +
+      top: '<div class="title"><h1>' + esc(T("Mehr")) + '</h1><div class="sub">' + esc(T("Einstellungen, Sicherung, Anzeige")) + "</div></div>",
+      main: langCard() + '<section class="card"><h3>' + esc(T("Anzeige")) + '</h3><div class="seg">' + themes.map(([id, l]) => '<button class="toggle" data-a="theme" data-t="' + id + '" aria-pressed="' + ((s.theme || "auto") === id) + '">' + esc(l) + "</button>").join("") + "</div>" +
+        '<p class="small muted" style="margin:0">' + esc(T("Keller schont in dunklen Räumen Augen und Akku. Sonne ist für draußen, mit schwarzen Rahmen und kräftiger Schrift.")) + "</p></section>" +
+        '<section class="card"><h3>' + esc(T("Ihr Betrieb")) + "</h3>" + inp("company", "Name (steht auf dem Bericht)") + inp("tech", leadRole(), "text", "Vor- und Nachname") +
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
         extCard() +
         fieldTestCard() +
-        '<section class="card"><h3>Gerät</h3><dl class="kv"><dt>Speicher</dt><dd>' + esc(Store.kind) + "</dd><dt>Sprache</dt><dd>" +
-        esc({ dictation: "claude.ai-Diktat", webspeech: "Spracherkennung des Browsers", none: "Mikrofon der Tastatur" }[Speech.kind]) +
-        "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>Gelernt</dt><dd>" + Object.keys(S.learned).length + " Korrekturen</dd></dl>" +
-        (Recorder.supported ? '<button class="toggle" data-a="togglerec" aria-pressed="' + (s.recordAudio !== false) + '">' + ic("mic") + "Original-Aufnahme mitspeichern</button>" +
-          '<p class="small muted" style="margin:0">Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.</p>' : "") + "</section>" +
-        '<section class="card"><h3>Sichern und an das Büro geben</h3>' +
-        '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + 'Sicherung speichern</button><button class="btn" data-a="exportcsv">' + ic("box") + "Materialliste (CSV)</button></div>" +
-        (S.importData ? '<p>Sicherung vom ' + esc(dShort(S.importData.at)) + " mit " + S.importData.jobs.length + " Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.</p>" +
-          '<div class="row"><button class="btn" data-a="import0">Abbrechen</button><button class="btn primary" data-a="import2">Ja, einspielen</button></div>'
-          : '<button class="btn ghost" data-a="import1">' + ic("tray") + "Sicherung einspielen</button>") + "</section>" +
-        '<section class="card"><h3>Daten</h3>' + (S.confirmReset
-          ? '<p>Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?</p><div class="row"><button class="btn" data-a="reset0">Abbrechen</button><button class="btn primary" data-a="reset2">Ja, alles löschen</button></div>'
-          : '<button class="btn" data-a="reset1">' + ic("trash") + "Beispieldaten neu laden</button>") + "</section>" +
-        '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · Prototyp · Pack v" + esc(P.version) + "</span></div>",
+        '<section class="card"><h3>' + esc(T("Gerät")) + "</h3><dl class=\"kv\"><dt>" + esc(T("Speicher")) + "</dt><dd>" + esc({ idb: T("IndexedDB (groß, dauerhaft)"), ls: T("Browser-Speicher (klein)"), ram: T("Nur im Arbeitsspeicher") }[Store.kind] || Store.kind) + "</dd><dt>" + esc(T("Spracherkennung")) + "</dt><dd>" +
+        esc({ dictation: T("claude.ai-Diktat"), webspeech: T("Spracherkennung des Browsers"), none: T("Mikrofon der Tastatur") }[Speech.kind]) +
+        "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>" + esc(T("Gelernt")) + "</dt><dd>" + esc(T("{n} Korrekturen", { n: Object.keys(S.learned).length })) + "</dd></dl>" +
+        (Recorder.supported ? '<button class="toggle" data-a="togglerec" aria-pressed="' + (s.recordAudio !== false) + '">' + ic("mic") + esc(T("Original-Aufnahme mitspeichern")) + "</button>" +
+          '<p class="small muted" style="margin:0">' + esc(T("Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.")) + "</p>" : "") + "</section>" +
+        '<section class="card"><h3>' + esc(T("Sichern und an das Büro geben")) + "</h3>" +
+        '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + esc(T("Sicherung speichern")) + '</button><button class="btn" data-a="exportcsv">' + ic("box") + esc(T("Materialliste (CSV)")) + "</button></div>" +
+        (S.importData ? "<p>" + esc(T("Sicherung vom {d} mit {n} Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.", { d: dShort(S.importData.at), n: S.importData.jobs.length })) + "</p>" +
+          '<div class="row"><button class="btn" data-a="import0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="import2">' + esc(T("Ja, einspielen")) + "</button></div>"
+          : '<button class="btn ghost" data-a="import1">' + ic("tray") + esc(T("Sicherung einspielen")) + "</button>") + "</section>" +
+        '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset
+          ? "<p>" + esc(T("Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
+          : '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Beispieldaten neu laden")) + "</button>") + "</section>" +
+        '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · " + esc(T("Prototyp")) + " · Pack v" + esc(P.version) + "</span></div>",
       dock: "",
       tabs: "more",
     };
+  }
+
+  // Sprache: nur zeigen, wenn es mehr als ein Pack gibt. Namen jeweils in der eigenen Sprache
+  function langCard() {
+    const ls = Object.keys(PACKS); if (ls.length < 2) return "";
+    return '<section class="card"><h3>' + esc(T("Sprache · Language")) + "</h3><div class=\"seg\">" + ls.map((l) => '<button class="toggle" data-a="lang" data-l="' + esc(l) + '" lang="' + esc((window.I18N.LANGS[l] || {}).html || l) + '" aria-pressed="' + (P.lang === l) + '">' + esc((window.I18N.LANGS[l] || { label: l }).label) + "</button>").join("") + "</div>" +
+      '<p class="small muted" style="margin:0">' + esc(T("Gilt für Oberfläche, Spracherkennung, Fachbegriffe und Berichte. Schon gespeicherte Einträge bleiben, wie sie sind.")) + "</p></section>";
   }
 
   // Erweiterung des Betriebs: eigene Artikel und Räume, Favoriten (Stern). Lässt sich als Datei an die anderen Handys geben
   function extCard() {
     const e = S.ext, unit = S.extNew.articleUnit || P.units[0];
     const own = (kind, list) => (list.length ? '<div class="ownlist">' + list.map((a) => '<div class="own"><span>' + esc(a.label) + (a.unit ? ' <small class="muted">' + esc(a.unit) + "</small>" : "") + "</span>" +
-      '<button class="iconbtn" data-a="extdel" data-k="' + kind + '" data-id="' + esc(a.id) + '" aria-label="' + esc(a.label) + ' löschen">' + ic("trash") + "</button></div>").join("") + "</div>" : "");
-    const favs = (kind, list) => '<details class="favs"><summary>Favoriten wählen · ' + ((e.fav || {})[kind] || []).filter((id) => list.some((a) => a.id === id)).length + '</summary><div class="toggles">' +
+      '<button class="iconbtn" data-a="extdel" data-k="' + kind + '" data-id="' + esc(a.id) + '" aria-label="' + esc(T("{x} löschen", { x: a.label })) + '">' + ic("trash") + "</button></div>").join("") + "</div>" : "");
+    const favs = (kind, list) => '<details class="favs"><summary>' + esc(T("Favoriten wählen")) + " · " + ((e.fav || {})[kind] || []).filter((id) => list.some((a) => a.id === id)).length + '</summary><div class="toggles">' +
       list.map((a) => '<button class="toggle sm" data-a="extfav" data-k="' + kind + '" data-id="' + esc(a.id) + '" aria-pressed="' + isFav(kind, a.id) + '">' + (isFav(kind, a.id) ? ic("star") : "") + esc(a.label) + "</button>").join("") + "</div></details>";
-    return '<section class="card"><div class="section-head"><h3>Eigene Artikel und ' + esc(P.labels.places || P.labels.place) + "</h3>" + ics("star", 22) + "</div>" +
-      '<p class="small muted" style="margin:0">Ergänzen die Listen auf diesem Gerät und werden auch beim Sprechen erkannt. Favoriten mit Stern stehen bei der Auswahl ganz oben.</p>' +
-      "<h3>Artikel</h3>" + own("article", e.articles) +
-      '<div class="newart"><input class="field" data-bind="extNew.article" value="' + esc(S.extNew.article) + '" placeholder="Bezeichnung wie im Betrieb" aria-label="Neuer Artikel"><button class="btn" data-a="extadd" data-k="article">' + ic("plus") + "Anlegen</button></div>" +
-      '<div class="toggles" role="group" aria-label="Einheit">' + P.units.map((u) => '<button class="toggle sm" data-a="extunit" data-u="' + esc(u) + '" aria-pressed="' + (unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" +
+    return '<section class="card"><div class="section-head"><h3>' + esc(T("Eigene Artikel und {x}", { x: P.labels.places || P.labels.place, xl: (P.labels.places || P.labels.place).toLowerCase() })) + "</h3>" + ics("star", 22) + "</div>" +
+      '<p class="small muted" style="margin:0">' + esc(T("Ergänzen die Listen auf diesem Gerät und werden auch beim Sprechen erkannt. Favoriten mit Stern stehen bei der Auswahl ganz oben.")) + "</p>" +
+      "<h3>" + esc(T("Artikel")) + "</h3>" + own("article", e.articles) +
+      '<div class="newart"><input class="field" data-bind="extNew.article" value="' + esc(S.extNew.article) + '" placeholder="' + esc(T("Bezeichnung wie im Betrieb")) + '" aria-label="' + esc(T("Neuer Artikel")) + '"><button class="btn" data-a="extadd" data-k="article">' + ic("plus") + esc(T("Anlegen")) + "</button></div>" +
+      '<div class="toggles" role="group" aria-label="' + esc(T("Einheit")) + '">' + P.units.map((u) => '<button class="toggle sm" data-a="extunit" data-u="' + esc(u) + '" aria-pressed="' + (unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" +
       favs("article", P.articles) +
       "<h3>" + esc(P.labels.places || P.labels.place) + "</h3>" + own("place", e.places) +
-      '<div class="newart"><input class="field" data-bind="extNew.place" value="' + esc(S.extNew.place) + '" placeholder="Neuer ' + esc(P.labels.place) + '" aria-label="Neuer ' + esc(P.labels.place) + '"><button class="btn" data-a="extadd" data-k="place">' + ic("plus") + "Anlegen</button></div>" +
+      '<div class="newart"><input class="field" data-bind="extNew.place" value="' + esc(S.extNew.place) + '" placeholder="' + esc(T("Neuer {x}", { x: P.labels.place, xl: P.labels.place.toLowerCase() })) + '" aria-label="' + esc(T("Neuer {x}", { x: P.labels.place, xl: P.labels.place.toLowerCase() })) + '"><button class="btn" data-a="extadd" data-k="place">' + ic("plus") + esc(T("Anlegen")) + "</button></div>" +
       favs("place", P.places || []) +
-      '<div class="row"><button class="btn" data-a="extexport">' + ic("file") + 'Liste weitergeben</button><button class="btn ghost" data-a="extimport">' + ic("tray") + "Liste einspielen</button></div></section>";
+      '<div class="row"><button class="btn" data-a="extexport">' + ic("file") + esc(T("Liste weitergeben")) + '</button><button class="btn ghost" data-a="extimport">' + ic("tray") + esc(T("Liste einspielen")) + "</button></div></section>";
   }
 
   // Feldtest aus dem Startplan: Sekunden und Tipps pro Eintrag, je Bedingung (Handschuhe, Keller, Sonne)
@@ -796,31 +814,31 @@
     const cur = S.settings.testCond || "normal";
     const avg = (list, f) => list.reduce((a, x) => a + f(x), 0) / list.length;
     const table = conds.map((c) => { const l = rows.filter((m) => (m.cond || "normal") === c); return l.length ? "<tr><td>" + esc(condLabel(c)) + '</td><td class="num">' + l.length + '</td><td class="num">' + Math.round(avg(l, (m) => m.ms) / 1000) + ' s</td><td class="num">' + esc(fmtNum(Math.round(avg(l, (m) => m.taps) * 10) / 10)) + "</td></tr>" : ""; }).join("");
-    return '<section class="card"><div class="section-head"><h3>Feldtest</h3>' + ics("timer", 22) + "</div>" +
-      '<p class="small muted" style="margin:0">Misst bei jedem Eintrag die Sekunden und Tipps vom Start bis „Passt“. Vor dem Test einstellen, unter welcher Bedingung gearbeitet wird.</p>' +
+    return '<section class="card"><div class="section-head"><h3>' + esc(T("Feldtest")) + "</h3>" + ics("timer", 22) + "</div>" +
+      '<p class="small muted" style="margin:0">' + esc(T("Misst bei jedem Eintrag die Sekunden und Tipps vom Start bis „Passt“. Vor dem Test einstellen, unter welcher Bedingung gearbeitet wird.")) + "</p>" +
       '<div class="seg">' + conds.map((c) => '<button class="toggle" data-a="cond" data-c="' + c + '" aria-pressed="' + (cur === c) + '">' + esc(condLabel(c)) + "</button>").join("") + "</div>" +
       (rows.length
-        ? '<table class="mt"><thead><tr><th>Bedingung</th><th class="num">Einträge</th><th class="num">Ø Zeit</th><th class="num">Ø Tipps</th></tr></thead><tbody>' + table + "</tbody></table>" +
-          '<button class="btn" data-a="exportmetrics">' + ic("file") + "Messwerte als CSV</button>"
-        : '<p class="small muted" style="margin:0">Noch keine Messung. Einfach einen Eintrag erfassen.</p>') + "</section>";
+        ? '<table class="mt"><thead><tr><th>' + esc(T("Bedingung")) + '</th><th class="num">' + esc(T("Einträge")) + '</th><th class="num">' + esc(T("Ø Zeit")) + '</th><th class="num">' + esc(T("Ø Tipps")) + "</th></tr></thead><tbody>" + table + "</tbody></table>" +
+          '<button class="btn" data-a="exportmetrics">' + ic("file") + esc(T("Messwerte als CSV")) + "</button>"
+        : '<p class="small muted" style="margin:0">' + esc(T("Noch keine Messung. Einfach einen Eintrag erfassen.")) + "</p>") + "</section>";
   }
 
   /* ---------- Bildschirm: Einsatz anlegen ---------- */
   function vNewJob() {
     const n = S.newJob;
     return {
-      top: '<button class="iconbtn" data-a="home" aria-label="Abbrechen">' + ic("x") + '</button><div class="title"><h1>' + esc(P.labels.job) + " anlegen</h1></div>",
-      main: '<section class="section"><h3>Art</h3><div class="toggles">' + P.jobKinds.map((k) => '<button class="toggle" data-a="njkind" data-k="' + esc(k.id) + '" aria-pressed="' + (n.kind === k.id) + '">' + esc(k.label) + "</button>").join("") + "</div></section>" +
-        '<label class="section"><span class="lbl">' + esc(P.labels.customer) + '</span><input class="field" data-bind="nj.name" value="' + esc(n.name) + '" placeholder="Name"></label>' +
-        '<label class="section"><span class="lbl">Adresse</span><input class="field" data-bind="nj.address" value="' + esc(n.address) + '" placeholder="Straße Nr/Tür, PLZ Ort"></label>' +
-        '<label class="section"><span class="lbl">Telefon</span><input class="field" type="tel" data-bind="nj.phone" value="' + esc(n.phone) + '"></label>' +
-        '<label class="section"><span class="lbl">E-Mail (für den Bericht)</span><input class="field" type="email" inputmode="email" autocomplete="off" data-bind="nj.email" value="' + esc(n.email || "") + '"></label>' +
-        ((P.trades || []).length ? '<section class="section"><h3>Gewerk</h3><div class="toggles">' + P.trades.map((t) => '<button class="toggle" data-a="njtrade" data-t="' + esc(t.id) + '" aria-pressed="' + (n.trade === t.id) + '"' + mkStyle(t) + ">" + mkIcon(t) + esc(t.label) + "</button>").join("") + "</div></section>" : "") +
+      top: '<button class="iconbtn" data-a="home" aria-label="' + esc(T("Abbrechen")) + '">' + ic("x") + '</button><div class="title"><h1>' + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</h1></div>",
+      main: '<section class="section"><h3>' + esc(T("Art")) + '</h3><div class="toggles">' + P.jobKinds.map((k) => '<button class="toggle" data-a="njkind" data-k="' + esc(k.id) + '" aria-pressed="' + (n.kind === k.id) + '">' + esc(k.label) + "</button>").join("") + "</div></section>" +
+        '<label class="section"><span class="lbl">' + esc(P.labels.customer) + '</span><input class="field" data-bind="nj.name" value="' + esc(n.name) + '" placeholder="' + esc(T("Name")) + '"></label>' +
+        '<label class="section"><span class="lbl">' + esc(T("Adresse")) + '</span><input class="field" data-bind="nj.address" value="' + esc(n.address) + '" placeholder="' + esc(T("Straße Nr/Tür, PLZ Ort")) + '"></label>' +
+        '<label class="section"><span class="lbl">' + esc(T("Telefon")) + '</span><input class="field" type="tel" data-bind="nj.phone" value="' + esc(n.phone) + '"></label>' +
+        '<label class="section"><span class="lbl">' + esc(T("E-Mail (für den Bericht)")) + '</span><input class="field" type="email" inputmode="email" autocomplete="off" data-bind="nj.email" value="' + esc(n.email || "") + '"></label>' +
+        ((P.trades || []).length ? '<section class="section"><h3>' + esc(T("Gewerk")) + '</h3><div class="toggles">' + P.trades.map((t) => '<button class="toggle" data-a="njtrade" data-t="' + esc(t.id) + '" aria-pressed="' + (n.trade === t.id) + '"' + mkStyle(t) + ">" + mkIcon(t) + esc(t.label) + "</button>").join("") + "</div></section>" : "") +
         '<section class="section"><h3>' + esc(P.labels.asset) + '</h3><div class="opts">' + P.components.filter((c) => !n.trade || !c.trade || c.trade === n.trade).map((c) => '<button class="opt' + (n.component === c.id ? " cur" : "") + '" data-a="njcomp" data-v="' + esc(c.id) + '">' + esc(c.label) + "</button>").join("") + "</div>" +
-        '<input class="field" data-bind="nj.maker" value="' + esc(n.maker) + '" placeholder="' + esc(plateLabel("maker") + " / " + plateLabel("type")) + ' (optional)"></section>' +
-        '<section class="section"><h3>Anliegen</h3>' + (Speech.available() ? talkBtn("issue", "Anliegen einsprechen", true) + '<div class="partial" id="partial"></div>' : "") +
-        '<textarea class="say" id="nj-issue" data-bind="nj.issue" placeholder="Was hat der Kunde gemeldet?">' + esc(n.issue) + "</textarea></section>",
-      dock: '<button class="btn primary xl" data-a="njsave">' + ic("check") + esc(P.labels.job) + " speichern</button>",
+        '<input class="field" data-bind="nj.maker" value="' + esc(n.maker) + '" placeholder="' + esc(plateLabel("maker") + " / " + plateLabel("type") + " " + T("(optional)")) + '"></section>' +
+        '<section class="section"><h3>' + esc(T("Anliegen")) + "</h3>" + (Speech.available() ? talkBtn("issue", T("Anliegen einsprechen"), true) + '<div class="partial" id="partial"></div>' : "") +
+        '<textarea class="say" id="nj-issue" data-bind="nj.issue" placeholder="' + esc(T("Was hat der {who} gemeldet?", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() })) + '">' + esc(n.issue) + "</textarea></section>",
+      dock: '<button class="btn primary xl" data-a="njsave">' + ic("check") + esc(T("{job} speichern", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>",
     };
   }
 
@@ -844,8 +862,8 @@
   function tabBar(cur) {
     const waiting = S.outbox.filter((m) => m.state !== "übergeben").length;
     const tab = (id, action, icon, label, count) => '<button data-a="' + action + '"' + (cur === id ? ' aria-current="page"' : "") + ">" + ic(icon) + "<span>" + label + "</span>" +
-      (count ? '<i class="count num" aria-label="' + count + ' warten">' + count + "</i>" : "") + "</button>";
-    return '<nav class="tabs" aria-label="Bereiche">' + tab("today", "home", "calendar", "Heute") + tab("outbox", "outbox", "tray", "Postausgang", waiting) + tab("more", "settings", "more", "Mehr") + "</nav>";
+      (count ? '<i class="count num" aria-label="' + esc(T("{n} warten", { n: count })) + '">' + count + "</i>" : "") + "</button>";
+    return '<nav class="tabs" aria-label="' + esc(T("Bereiche")) + '">' + tab("today", "home", "calendar", esc(T("Heute"))) + tab("outbox", "outbox", "tray", esc(T("Postausgang")), waiting) + tab("more", "settings", "more", esc(T("Mehr"))) + "</nav>";
   }
   // Kopfzeile bekommt erst beim Scrollen eine Linie
   function markScrolled() { const t = $app.querySelector(".top"); if (t) t.classList.toggle("scrolled", window.scrollY > 4); }
@@ -863,7 +881,7 @@
   }
   function renderToast() {
     const b = document.getElementById("toastbox"); if (!b) return;
-    b.innerHTML = S.toast ? '<div class="toast" role="status"><span>' + esc(S.toast.text) + "</span>" + (S.toast.undo ? '<button data-a="undo">Rückgängig</button>' : "") + "</div>" : "";
+    b.innerHTML = S.toast ? '<div class="toast" role="status"><span>' + esc(S.toast.text) + "</span>" + (S.toast.undo ? '<button data-a="undo">' + esc(T("Rückgängig")) + "</button>" : "") + "</div>" : "";
   }
   function updateDock() {
     const b = document.getElementById("to-review");
@@ -874,13 +892,13 @@
   function vMarkup() {
     const m = S.markup; if (!m || !S.draft) return "";
     const p = S.draft.photos[m.i];
-    const tool = (t, label, icon) => '<button class="toggle" data-a="mkTool" data-t="' + t + '" aria-pressed="' + (m.tool === t) + '">' + ic(icon) + label + "</button>";
-    return '<div class="overlay" role="dialog" aria-modal="true" aria-label="Foto markieren">' +
-      '<div class="ov-top"><button class="iconbtn" data-a="mkCancel" aria-label="Abbrechen">' + ic("x") + '</button><h2>Markieren</h2><span style="flex:1"></span><button class="iconbtn" data-a="mkUndo" aria-label="Letzten Strich zurück">' + ic("undo") + "</button></div>" +
+    const tool = (t, label, icon) => '<button class="toggle" data-a="mkTool" data-t="' + t + '" aria-pressed="' + (m.tool === t) + '">' + ic(icon) + esc(T(label)) + "</button>";
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-label="' + esc(T("Foto markieren")) + '">' +
+      '<div class="ov-top"><button class="iconbtn" data-a="mkCancel" aria-label="' + esc(T("Abbrechen")) + '">' + ic("x") + "</button><h2>" + esc(T("Markieren")) + '</h2><span style="flex:1"></span><button class="iconbtn" data-a="mkUndo" aria-label="' + esc(T("Letzten Strich zurück")) + '">' + ic("undo") + "</button></div>" +
       '<div class="ov-stage"><canvas id="mkcanvas"></canvas></div>' +
       '<div class="ov-bar"><div class="toggles">' + tool("pen", "Einkreisen", "pen") + tool("arrow", "Pfeil", "arrow") +
-      (p.orig ? '<button class="toggle" data-a="mkReset">' + ic("undo") + "Original</button>" : "") + "</div>" +
-      '<button class="btn primary xl" data-a="mkSave">' + ic("check") + "Übernehmen</button></div></div>";
+      (p.orig ? '<button class="toggle" data-a="mkReset">' + ic("undo") + esc(T("Original")) + "</button>" : "") + "</div>" +
+      '<button class="btn primary xl" data-a="mkSave">' + ic("check") + esc(T("Übernehmen")) + "</button></div></div>";
   }
   let mk = null;
   function initMarkup() {
@@ -936,8 +954,8 @@
   }
   function vViewer() {
     const v = S.viewer; if (!v) return "";
-    return '<div class="overlay" role="dialog" aria-modal="true" aria-label="Foto"><div class="ov-top"><button class="iconbtn" data-a="viewClose" aria-label="Schließen">' + ic("x") + '</button><h2>' + (v.showOrig ? "Original" : "Foto") + '</h2><span style="flex:1"></span>' +
-      (v.orig ? '<button class="toggle" data-a="viewOrig" aria-pressed="' + v.showOrig + '">Original zeigen</button>' : "") + '</div><div class="ov-stage"><img alt="Foto" src="' + (v.showOrig ? v.orig : v.src) + '"></div></div>';
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-label="' + esc(T("Foto")) + '"><div class="ov-top"><button class="iconbtn" data-a="viewClose" aria-label="' + esc(T("Schließen")) + '">' + ic("x") + "</button><h2>" + esc(v.showOrig ? T("Original") : T("Foto")) + '</h2><span style="flex:1"></span>' +
+      (v.orig ? '<button class="toggle" data-a="viewOrig" aria-pressed="' + v.showOrig + '">' + esc(T("Original zeigen")) + "</button>" : "") + '</div><div class="ov-stage"><img alt="' + esc(T("Foto")) + '" src="' + (v.showOrig ? v.orig : v.src) + '"></div></div>';
   }
 
   /* ---------- Unterschrift ---------- */
@@ -973,7 +991,7 @@
           const j = job(), id = photoTarget.slice(6);
           const v = (j.checklist.items[id] = Object.assign({}, j.checklist.items[id])); v.photos = (v.photos || []).concat([p]); save();
         }
-      } catch (e) { toast("Foto konnte nicht gelesen werden."); }
+      } catch (e) { toast(T("Foto konnte nicht gelesen werden.")); }
     }
     render();
   });
@@ -985,13 +1003,13 @@
     try {
       const d = JSON.parse(await f.text());
       if (d.app === "feldapp-ext" && d.ext) {
-        if (d.pack !== P.id) { toast("Diese Liste gehört zu einem anderen Pack (" + d.pack + ")."); return; }
-        const n = mergeExt(d.ext); applyExt(); await save(); render(); toast("Liste eingespielt: " + n + " neu"); return;
+        if (d.pack !== P.id) { toast(T("Diese Liste gehört zu einem anderen Pack ({x}).", { x: d.pack })); return; }
+        const n = mergeExt(d.ext); applyExt(); await save(); render(); toast(T("Liste eingespielt: {n} neu", { n })); return;
       }
       if (d.app !== "feldapp" || !Array.isArray(d.jobs)) throw new Error("falsches Format");
-      if (d.pack !== P.id) { toast("Diese Sicherung gehört zu einem anderen Pack (" + d.pack + ")."); return; }
+      if (d.pack !== P.id) { toast(T("Diese Sicherung gehört zu einem anderen Pack ({x}).", { x: d.pack })); return; }
       S.importData = d; render();
-    } catch (e) { toast("Diese Datei ist keine Sicherung der Feld-App."); }
+    } catch (e) { toast(T("Diese Datei ist keine Sicherung der Feld-App.")); }
   });
   // Liste eines anderen Handys dazunehmen: Neues anhängen (gleiche Bezeichnung = gleicher Eintrag), Favoriten vereinen
   function mergeExt(x) {
@@ -1012,14 +1030,14 @@
   /* ---------- Teilen, Kopieren, PDF ---------- */
   function canShare() { return !window.claude && !!navigator.share; }
   async function copy(text) {
-    try { await navigator.clipboard.writeText(text); toast("Text kopiert. In Mail oder WhatsApp einfügen."); return true; }
-    catch (e) { toast("Kopieren nicht möglich. Text bitte markieren."); return false; }
+    try { await navigator.clipboard.writeText(text); toast(T("Text kopiert. In Mail oder WhatsApp einfügen.")); return true; }
+    catch (e) { toast(T("Kopieren nicht möglich. Text bitte markieren.")); return false; }
   }
   async function deliverFile(blob, filename, text) {
     try {
       if (window.claude && window.claude.use) {
         const dl = await window.claude.use("downloads");
-        if (dl) { await dl.save({ filename, data: blob }); toast("PDF gespeichert"); return true; }
+        if (dl) { await dl.save({ filename, data: blob }); toast(T("PDF gespeichert")); return true; }
       }
       const file = new File([blob], filename, { type: blob.type });
       if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename, text: text || "" }); return true; }
@@ -1027,7 +1045,7 @@
       return true;
     } catch (e) {
       if (e && (e.name === "AbortError" || e.code === "declined")) return false;
-      toast("PDF konnte nicht gespeichert werden."); return false;
+      toast(T("PDF konnte nicht gespeichert werden.")); return false;
     }
   }
 
@@ -1035,7 +1053,7 @@
   function makePdf(j, tpl) {
     tpl = tpl || Reports.forJob(j, P)[0];
     const J = window.jspdf && window.jspdf.jsPDF;
-    if (!J) { toast("PDF-Baustein noch nicht geladen. Bitte einmal mit Netz öffnen."); return null; }
+    if (!J) { toast(T("PDF-Baustein noch nicht geladen. Bitte einmal mit Netz öffnen.")); return null; }
     const doc = new J({ unit: "mm", format: "a4" });
     const W = 210, M = 16, CW = W - 2 * M; let y = M;
     const title = Reports.title(j, P, tpl), heads = tpl.heads || {};
@@ -1045,6 +1063,8 @@
     const realName = (p) => (p.id === "me" ? S.settings.tech : p.name) || "";
     const crewName = (p) => realName(p) || roleLabel(p.role);
     const crewLine = (p) => realName(p) ? realName(p) + " (" + roleLabel(p.role) + ")" : roleLabel(p.role);
+    const stLabel = (e) => (e.status === "offen" ? T("offen") : T("erledigt"));
+    const H = T("Std.");
     const need = (h) => { if (y + h > 297 - M) { doc.addPage(); y = M; } };
     const INK = "#14181f", MUTED = "#535b68";
     const css = getComputedStyle(document.documentElement);
@@ -1088,14 +1108,14 @@
     };
     const entryBlock = (e) => {
       const t = typeOf(e.type);
-      need(12); txt(tFmt(e.at) + "  " + t.label + (e.component ? " · " + e.component.label : "") + (e.place ? " · " + e.place.label : "") + "  [" + (e.status === "offen" ? "offen" : "erledigt") + "]", 10.5, true);
+      need(12); txt(tFmt(e.at) + "  " + t.label + (e.component ? " · " + e.component.label : "") + (e.place ? " · " + e.place.label : "") + "  [" + stLabel(e) + "]", 10.5, true);
       e.fields.forEach((f) => txt("    " + f.label + ": " + f.value + (f.unit ? " " + f.unit : ""), 10));
       const h = Reports.hours(e); const pers = e.fields.find((f) => f.key === "personen");
-      if (h > 0 && pers && toNum(pers.value) > 1) txt("    = " + fmtH(h) + " Std.", 10, true);
-      e.materials.forEach((m) => txt("    Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label, 10));
-      if (e.text) txt("    „" + e.text.trim() + "“", 9.5, false, MUTED);
-      if ((e.audio || []).length) txt("    Sprachaufnahme liegt vor (" + e.audio.map((a) => mmss(a.ms)).join(", ") + ")", 9, false, MUTED);
-      if ((e.log || []).length > 1) txt("    Verlauf: " + e.log.map((l) => l.s + " " + dShort(l.at) + " " + tFmt(l.at)).join(", dann "), 9, false, MUTED);
+      if (h > 0 && pers && toNum(pers.value) > 1) txt("    = " + fmtH(h) + " " + H, 10, true);
+      e.materials.forEach((m) => txt("    " + T("Material") + ": " + fmtQty(m.qty) + " " + m.unit + " " + m.label, 10));
+      if (e.text) txt("    " + quote(e.text.trim()), 9.5, false, MUTED);
+      if ((e.audio || []).length) txt("    " + T("Sprachaufnahme liegt vor ({x})", { x: e.audio.map((a) => mmss(a.ms)).join(", ") }), 9, false, MUTED);
+      if ((e.log || []).length > 1) txt("    " + T("Verlauf") + ": " + e.log.map((l) => T(l.s) + " " + dShort(l.at) + " " + tFmt(l.at)).join(T(", dann ")), 9, false, MUTED);
       y += 1.5;
     };
     const sec = {
@@ -1104,30 +1124,30 @@
         doc.setFillColor(brandA); doc.rect(0, 0, W * 0.62, 4, "F"); doc.setFillColor(brandB); doc.rect(W * 0.62, 0, W * 0.38, 4, "F");
         y = 12; txt(S.settings.company || P.labels.company, 10, true, MUTED);
         txt(title, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · " + leadRole() + ": " + S.settings.tech : ""), 10, false, MUTED); rule();
-        kv([[P.labels.customer, j.customer.name], ["Adresse", j.customer.address], ["Telefon", j.customer.phone || "–"], [P.labels.asset, assetLine(j.asset)]]
-          .concat(assetExtras(j.asset).map((f) => [f.label, f.value + (f.unit ? " " + f.unit : "")])).concat([["Anliegen", j.issue || "–"]]));
+        kv([[P.labels.customer, j.customer.name], [T("Adresse"), j.customer.address], [T("Telefon"), j.customer.phone || "–"], [P.labels.asset, assetLine(j.asset)]]
+          .concat(assetExtras(j.asset).map((f) => [f.label, f.value + (f.unit ? " " + f.unit : "")])).concat([[T("Anliegen"), j.issue || "–"]]));
       },
       times() {
-        kv([...(j.departedAt ? [["Losgefahren", tFmt(j.departedAt)], ["Fahrzeit", dur(j.departedAt, j.arrivedAt)]] : []),
-          ["Angekommen", tFmt(j.arrivedAt)], ["Arbeit fertig", tFmt(j.leftAt)], ["Arbeitszeit", dur(j.arrivedAt, j.leftAt)]]);
+        kv([...(j.departedAt ? [[T("Losgefahren"), tFmt(j.departedAt)], [T("Fahrzeit"), dur(j.departedAt, j.arrivedAt)]] : []),
+          [T("Angekommen"), tFmt(j.arrivedAt)], [T("Arbeit fertig"), tFmt(j.leftAt)], [T("Arbeitszeit"), dur(j.arrivedAt, j.leftAt)]]);
         // mehrere Personen oder angepasste Zeiten: Zeit pro Person und Summe
         if (crew.length > 1 || crew.some((p) => p.min != null)) {
           kv(crew.map((p) => [crewName(p), fmtMin(Times.person(p, j, j.leftAt || now)) + (realName(p) ? "  (" + roleLabel(p.role) + ")" : "")]));
-          if (crew.length > 1) kv([["Personal gesamt", fmtMin(crew.reduce((a, p) => a + Times.person(p, j, j.leftAt || now), 0))]]);
+          if (crew.length > 1) kv([[T("Personal gesamt"), fmtMin(crew.reduce((a, p) => a + Times.person(p, j, j.leftAt || now), 0))]]);
         }
       },
-      crew() { h2(heads.crew || "Personal"); txt(crew.map(crewLine).join(", "), 10); },
-      entries() { h2(heads.entries || "Einträge"); entries.forEach(entryBlock); if (!entries.length) txt("Keine Einträge.", 10, false, MUTED); },
-      hours() { const tot = entries.reduce((a, e) => a + Reports.hours(e), 0); rule(); txt((heads.hours || "Stunden gesamt") + ": " + fmtH(tot) + " Std.", 12, true); },
-      materials() { const mats = aggregateMaterials(entries); if (!mats.length) return; h2("Material"); mats.forEach((m) => txt(fmtQty(m.qty) + " " + m.unit + "   " + m.label + (m.open ? "  (zu bestellen)" : ""), 10)); },
+      crew() { h2(heads.crew || T("Personal")); txt(crew.map(crewLine).join(", "), 10); },
+      entries() { h2(heads.entries || T("Einträge")); entries.forEach(entryBlock); if (!entries.length) txt(T("Keine Einträge."), 10, false, MUTED); },
+      hours() { const tot = entries.reduce((a, e) => a + Reports.hours(e), 0); rule(); txt((heads.hours || T("Stunden gesamt")) + ": " + fmtH(tot) + " " + H, 12, true); },
+      materials() { const mats = aggregateMaterials(entries); if (!mats.length) return; h2(T("Material")); mats.forEach((m) => txt(fmtQty(m.qty) + " " + m.unit + "   " + m.label + (m.open ? "  (" + T("zu bestellen") + ")" : ""), 10)); },
       checklist() {
         if (!j.checklist) return;
         const cl = P.checklists.find((c) => c.id === j.checklist.id); if (!cl) return;
         h2(cl.label);
         cl.items.forEach((x) => {
           const v = j.checklist.items[x.id] || {};
-          txt((v.s === "ok" ? "[ok]   " : v.s === "bad" ? "[MANGEL] " : v.s === "na" ? "[entf.] " : "[ – ]   ") + x.label + (v.v ? ": " + v.v + " " + (x.unit || "") : "") +
-            (x.photo && (v.s === "ok" || v.s === "bad") && !(v.photos || []).length ? "  (Foto fehlt)" : ""), 10);
+          txt((v.s === "ok" ? "[" + T("ok") + "]   " : v.s === "bad" ? "[" + T("MANGEL") + "] " : v.s === "na" ? "[" + T("entf.") + "] " : "[ – ]   ") + x.label + (v.v ? ": " + v.v + " " + (x.unit || "") : "") +
+            (x.photo && (v.s === "ok" || v.s === "bad") && !(v.photos || []).length ? "  (" + T("Foto fehlt") + ")" : ""), 10);
           imgRow(v.photos);
         });
       },
@@ -1137,19 +1157,19 @@
         list.forEach((d, i) => {
           if (d.e) {
             const e = d.e, where = [e.component && e.component.label, e.place && e.place.label].filter(Boolean).join(" · ");
-            need(12); txt((i + 1) + ". " + (where || typeOf(e.type).label) + "  [" + (e.status === "offen" ? "offen" : "erledigt") + "]", 10.5, true);
-            if (e.text) txt("    „" + e.text.trim() + "“", 10);
+            need(12); txt((i + 1) + ". " + (where || typeOf(e.type).label) + "  [" + stLabel(e) + "]", 10.5, true);
+            if (e.text) txt("    " + quote(e.text.trim()), 10);
             e.fields.forEach((f) => txt("    " + f.label + ": " + f.value + (f.unit ? " " + f.unit : ""), 10));
-            txt("    festgestellt " + dShort(e.at) + " " + tFmt(e.at) + (e.photos.length ? " · Fotos: " + e.photos.length : ""), 9, false, MUTED);
+            txt("    " + T("festgestellt") + " " + dShort(e.at) + " " + tFmt(e.at) + (e.photos.length ? " · " + T("Fotos") + ": " + e.photos.length : ""), 9, false, MUTED);
           } else {
             const cl = P.checklists.find((c) => c.id === j.checklist.id);
             need(10); txt((i + 1) + ". " + d.check.label + (d.v.v ? ": " + d.v.v + " " + (d.check.unit || "") : ""), 10.5, true);
-            txt("    laut " + cl.label, 9, false, MUTED);
+            txt("    " + T("laut {x}", { x: cl.label }), 9, false, MUTED);
             imgRow(d.v.photos);
           }
           y += 1.5;
         });
-        if (!list.length) txt("Keine.", 10, false, MUTED);
+        if (!list.length) txt(T("Keine."), 10, false, MUTED);
       },
       photos() {
         const photos = []; entries.forEach((e) => e.photos.forEach((p) => photos.push(p))); if (j.asset.photo && !tpl.types) photos.unshift(j.asset.photo);
@@ -1157,7 +1177,7 @@
         const cols = 3, gap = 4, pw = (CW - gap * (cols - 1)) / cols;
         const fitH = (p) => Math.min(70, pw * (p.h / p.w));
         const rowH = (start) => Math.max(...photos.slice(start - (start % cols), start - (start % cols) + cols).map(fitH));
-        need(4 + 8 + rowH(0) + gap); rule(); txt("Fotos", 13, true);
+        need(4 + 8 + rowH(0) + gap); rule(); txt(T("Fotos"), 13, true);
         photos.forEach((p, i) => {
           // Seitenverhältnis behalten: in ein Feld pw x 70 mm einpassen
           const boxH = 70, ratio = p.h / p.w;
@@ -1170,7 +1190,7 @@
       },
       // Eine Zeile je Eintrag, Spalten aus der Vorlage (nr, component, place, time oder Felder der Eintragsart)
       table() {
-        const cols = (tpl.columns || []).map((c) => Object.assign({}, c, { label: c.label || (c.key === "nr" ? "Nr." : c.key === "component" ? "Bauteil" : c.key === "place" ? P.labels.place : c.key === "time" ? "Uhrzeit" : fieldDef(c.key).label) }));
+        const cols = (tpl.columns || []).map((c) => Object.assign({}, c, { label: c.label || (c.key === "nr" ? T("Nr.") : c.key === "component" ? T("Bauteil") : c.key === "place" ? P.labels.place : c.key === "time" ? T("Uhrzeit") : fieldDef(c.key).label) }));
         const cell = (e, i, c) => {
           if (c.key === "nr") return String(i + 1);
           if (c.key === "component") return [e.component && e.component.label, e.place && e.place.label].filter(Boolean).join(" · ") || "–";
@@ -1180,20 +1200,20 @@
           return f && String(f.value).trim() ? f.value + (f.unit ? " " + f.unit : "") : "–";
         };
         h2(heads.table || title);
-        if (!entries.length) { txt("Keine.", 10, false, MUTED); return; }
+        if (!entries.length) { txt(T("Keine."), 10, false, MUTED); return; }
         table(cols, entries.map((e, i) => cols.map((c) => cell(e, i, c))));
       },
       // Gesprochene Notizen zu den Tabellenzeilen
       notes() {
         const list = entries.map((e, i) => ({ e, i })).filter((x) => (x.e.text || "").trim());
         if (!list.length) return;
-        h2(heads.notes || "Notizen");
-        list.forEach(({ e, i }) => { txt((i + 1) + ".  " + tFmt(e.at) + (e.by ? " · " + e.by : "") + "  [" + (e.status === "offen" ? "offen" : "erledigt") + "]", 10, true); txt("    „" + e.text.trim() + "“", 10); y += 1; });
+        h2(heads.notes || T("Notizen"));
+        list.forEach(({ e, i }) => { txt((i + 1) + ".  " + tFmt(e.at) + (e.by ? " · " + e.by : "") + "  [" + stLabel(e) + "]", 10, true); txt("    " + quote(e.text.trim()), 10); y += 1; });
       },
       signature() {
         rule(); need(56);
         if (tpl.confirm) txt(tpl.confirm, 9.5, false, MUTED);
-        txt("Unterschrift " + P.labels.customer, 11, true);
+        txt(T("Unterschrift {who}", { who: P.labels.customer }), 11, true);
         if (j.signature) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) {} y += 31; }
         else y += 20;
         doc.setDrawColor(INK); doc.line(M, y, M + 80, y); y += 4;
@@ -1202,9 +1222,11 @@
     };
     Reports.sections(j, P, tpl).forEach((id) => { if (sec[id]) sec[id](); });
     const n = doc.getNumberOfPages();
-    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(MUTED); doc.text(title + " · " + j.customer.name + " · Erstellt mit " + brandName() + " · Seite " + i + "/" + n, M, 297 - 8); }
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(MUTED); doc.text(title + " · " + j.customer.name + " · " + T("Erstellt mit {x}", { x: brandName() }) + " · " + T("Seite {i}/{n}", { i, n }), M, 297 - 8); }
     return doc.output("blob");
   }
+  // Excel in Österreich/Deutschland erwartet „;“, im englischen Raum „,“
+  const csvSep = () => (fmtNum(1.5).indexOf(",") >= 0 ? ";" : ",");
   const tplById = (id) => (P.reports || []).find((r) => r.id === id) || null;
   const ascii = (s) => String(s).replace(/[äöüÄÖÜß]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue", Ä: "Ae", Ö: "Oe", Ü: "Ue", ß: "ss" }[c])).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   function pdfName(j, tpl) { return ascii(Reports.title(j, P, tpl || Reports.forJob(j, P)[0]) + "_" + j.customer.name + "_" + dShort(j.arrivedAt || j.scheduled)).replace(/[^\w.-]+/g, "_").replace(/_+/g, "_") + ".pdf"; }
@@ -1244,11 +1266,11 @@
       if (g("maker") || g("type")) a.maker = [g("maker"), g("type")].filter(Boolean).join(" ");
       if (g("year")) a.year = g("year");
       stopListening(); S.plate = null; S.sheet = null; save(); render();
-      toast(P.labels.assetPhoto + " übernommen");
+      toast(T("{x} übernommen", { x: P.labels.assetPhoto }));
     },
     delphoto: (el) => {
       const i = +el.dataset.i; const [p] = S.draft.photos.splice(i, 1); render();
-      undoFn = () => { S.draft.photos.splice(i, 0, p); render(); }; toast("Foto entfernt", true);
+      undoFn = () => { S.draft.photos.splice(i, 0, p); render(); }; toast(T("Foto entfernt"), true);
     },
     backcapture: () => go("capture"),
     review: () => {
@@ -1259,7 +1281,7 @@
     sheet: (el) => {
       const kind = el.dataset.kind;
       S.sheet = { kind, i: el.dataset.i != null ? +el.dataset.i : null };
-      if (kind === "addmaterial") S.sheet.tmp = { id: null, label: "", qty: 1, unit: "Stk.", sure: true, raw: "" };
+      if (kind === "addmaterial") S.sheet.tmp = { id: null, label: "", qty: 1, unit: P.units[0], sure: true, raw: "" };
       render();
     },
     closesheet: (el, ev) => {
@@ -1320,10 +1342,10 @@
       Object.assign(m, { id: a.id, label: a.label, unit: m.id ? m.unit : a.unit, sure: true }); render();
     },
     newart: () => {
-      const label = (S.extNew.article || "").trim(); if (!label) { toast("Bitte zuerst den Artikel eintragen."); return; }
+      const label = (S.extNew.article || "").trim(); if (!label) { toast(T("Bitte zuerst den Artikel eintragen.")); return; }
       const m = curMat();
       let a = P.articles.find((x) => x.label.toLowerCase() === label.toLowerCase());
-      if (!a) { a = { id: "own-" + uid(), label, unit: m.unit || P.units[0], syn: [label.toLowerCase()] }; S.ext.articles.push(a); applyExt(); toast("„" + label + "“ ist jetzt in der Artikelliste"); }
+      if (!a) { a = { id: "own-" + uid(), label, unit: m.unit || P.units[0], syn: [label.toLowerCase()] }; S.ext.articles.push(a); applyExt(); toast(T("{x} ist jetzt in der Artikelliste", { x: quote(label) })); }
       if (m.raw && m.id && m.id !== a.id) learn(m.raw, "article", a.id, a.label);
       Object.assign(m, { id: a.id, label: a.label, unit: m.unit || a.unit, sure: true });
       S.extNew.article = ""; save(); render();
@@ -1335,8 +1357,8 @@
       const d = S.draft, r = d.rev, j = job();
       const miss = missingReq(d);
       if (miss.length) {
-        const lab = (k) => (k === "material" ? "Material" : fieldDef(k).label);
-        toast("Bitte noch eintragen: " + miss.map(lab).join(", ")); render(); return;
+        const lab = (k) => (k === "material" ? T("Material") : fieldDef(k).label);
+        toast(T("Bitte noch eintragen: {x}", { x: miss.map(lab).join(", ") })); render(); return;
       }
       const now = new Date().toISOString();
       const metrics = d.m ? { ms: Date.now() - d.m.t0, taps: d.m.taps, cond: S.settings.testCond || "normal", theme: S.settings.theme || "auto" } : null;
@@ -1346,17 +1368,17 @@
       r.materials.forEach((m) => countUse("article", m.id));
       if (!j.arrivedAt) j.arrivedAt = e.at;
       r.route.forEach((to) => {
-        const subj = (to === "lager" ? "Materialbedarf" : typeOf(e.type).label) + ": " + j.customer.name;
+        const subj = (to === "lager" ? T("Materialbedarf") : typeOf(e.type).label) + ": " + j.customer.name;
         let body = jobHead(j) + "\n\n" + entryText(e);
-        if (to === "lager" && e.materials.length) body = "Bitte bestellen / herrichten für " + j.customer.name + ":\n" + e.materials.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label).join("\n") + "\n\n" + jobHead(j) + (e.text ? "\n\nNotiz " + leadRole() + ": „" + e.text.trim() + "“" : "");
+        if (to === "lager" && e.materials.length) body = T("Bitte bestellen / herrichten für {x}:", { x: j.customer.name }) + "\n" + e.materials.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label).join("\n") + "\n\n" + jobHead(j) + (e.text ? "\n\n" + T("Notiz {x}", { x: leadRole() }) + ": " + quote(e.text.trim()) : "");
         queue(to, subj, body, j.id);
       });
       S.draft = null; save(); go("job");
-      toast(r.route.length ? "Gespeichert · " + r.route.length + " im Postausgang" : "Gespeichert");
+      toast(r.route.length ? T("Gespeichert") + " · " + T("{n} im Postausgang", { n: r.route.length }) : T("Gespeichert"));
     },
     delentry: (el) => {
       const j = job(), i = +el.dataset.i; const [e] = j.entries.splice(i, 1); save(); render();
-      undoFn = () => { j.entries.splice(i, 0, e); save(); render(); }; toast("Eintrag gelöscht", true);
+      undoFn = () => { j.entries.splice(i, 0, e); save(); render(); }; toast(T("Eintrag gelöscht"), true);
     },
     depart: () => { const j = job(); j.departedAt = new Date().toISOString(); save(); render(); },
     arrive: () => { const j = job(); j.arrivedAt = new Date().toISOString(); save(); render(); },
@@ -1378,15 +1400,15 @@
     },
     cond: (el) => { S.settings.testCond = el.dataset.c; save(); render(); },
     exportmetrics: async () => {
-      const rows = [["Datum", "Uhrzeit", P.labels.customer, "Art", "Sekunden", "Tipps", "Bedingung", "Anzeige", "Fotos", "Zeichen Text"]];
+      const rows = [[T("Datum"), T("Uhrzeit"), P.labels.customer, T("Art"), T("Sekunden"), T("Tipps"), T("Bedingung"), T("Anzeige"), T("Fotos"), T("Zeichen Text")]];
       S.jobs.forEach((j) => j.entries.forEach((e) => { if (e.metrics) rows.push([dShort(e.at), tFmt(e.at), j.customer.name, typeOf(e.type).label, Math.round(e.metrics.ms / 1000), e.metrics.taps, condLabel(e.metrics.cond), e.metrics.theme, e.photos.length, (e.text || "").trim().length]); }));
-      if (rows.length === 1) { toast("Noch keine Messung."); return; }
-      const csv = "\ufeff" + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(";")).join("\r\n");
-      await deliverFile(new Blob([csv], { type: "text/csv" }), "Feldtest_" + new Date().toISOString().slice(0, 10) + ".csv", "Feldtest");
+      if (rows.length === 1) { toast(T("Noch keine Messung.")); return; }
+      const csv = "\ufeff" + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(csvSep())).join("\r\n");
+      await deliverFile(new Blob([csv], { type: "text/csv" }), T("Feldtest").replace(/\s+/g, "_") + "_" + new Date().toISOString().slice(0, 10) + ".csv", T("Feldtest"));
     },
     delaudio: (el) => {
       const i = +el.dataset.i; const [a] = S.draft.audio.splice(i, 1); render();
-      undoFn = () => { S.draft.audio.splice(i, 0, a); render(); }; toast("Aufnahme entfernt", true);
+      undoFn = () => { S.draft.audio.splice(i, 0, a); render(); }; toast(T("Aufnahme entfernt"), true);
     },
     markup: (el) => { S.markup = { i: +el.dataset.i, tool: "pen", strokes: [] }; render(); },
     mkTool: (el) => { S.markup.tool = el.dataset.t; render(); },
@@ -1407,21 +1429,21 @@
     togglerec: () => { S.settings.recordAudio = S.settings.recordAudio === false; save(); render(); },
     exportjson: async () => {
       const data = JSON.stringify({ app: "feldapp", pack: P.id, packVersion: P.version, at: new Date().toISOString(), jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, settings: S.settings, ext: S.ext });
-      await deliverFile(new Blob([data], { type: "application/json" }), "Sicherung_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", "Sicherung der Feld-App");
+      await deliverFile(new Blob([data], { type: "application/json" }), T("Sicherung") + "_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", T("Sicherung") + " " + brandName());
     },
     exportcsv: async () => {
-      const rows = [["Datum", P.labels.customer, "Adresse", "Artikel", "Menge", "Einheit", "Status", "Notiz"]];
-      S.jobs.forEach((j) => j.entries.forEach((e) => e.materials.forEach((m) => rows.push([dShort(e.at), j.customer.name, j.customer.address, m.label, fmtQty(m.qty), m.unit, e.status, (e.text || "").trim()]))));
-      if (rows.length === 1) { toast("Noch kein Material erfasst."); return; }
-      const csv = "\ufeff" + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(";")).join("\r\n");
-      await deliverFile(new Blob([csv], { type: "text/csv" }), "Material_" + new Date().toISOString().slice(0, 10) + ".csv", "Materialliste");
+      const rows = [[T("Datum"), P.labels.customer, T("Adresse"), T("Artikel"), T("Menge"), T("Einheit"), T("Status"), T("Notiz")]];
+      S.jobs.forEach((j) => j.entries.forEach((e) => e.materials.forEach((m) => rows.push([dShort(e.at), j.customer.name, j.customer.address, m.label, fmtQty(m.qty), m.unit, e.status === "offen" ? T("offen") : T("erledigt"), (e.text || "").trim()]))));
+      if (rows.length === 1) { toast(T("Noch kein Material erfasst.")); return; }
+      const csv = "\ufeff" + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(csvSep())).join("\r\n");
+      await deliverFile(new Blob([csv], { type: "text/csv" }), T("Material") + "_" + new Date().toISOString().slice(0, 10) + ".csv", T("Materialliste (CSV)"));
     },
     import1: () => { importInput.click(); },
     import0: () => { S.importData = null; render(); },
     import2: async () => {
       const d = S.importData; S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; S.usage = d.usage || {}; Object.assign(S.settings, d.settings || {});
       if (d.ext) { S.ext = d.ext; applyExt(); }
-      S.importData = null; await save(); go("today"); toast("Sicherung eingespielt");
+      S.importData = null; await save(); go("today"); toast(T("Sicherung eingespielt"));
     },
     leave: () => { const j = job(); j.leftAt = new Date().toISOString(); save(); render(); },
     checklist: () => go("checklist"),
@@ -1437,7 +1459,7 @@
     viewcheck: (el) => { const p = ((job().checklist.items[el.dataset.item] || {}).photos || [])[+el.dataset.p]; if (p) { S.viewer = { src: p.data, orig: null, showOrig: false }; render(); } },
     delcheckphoto: (el) => {
       const v = job().checklist.items[el.dataset.item], i = +el.dataset.p; const [p] = v.photos.splice(i, 1); save(); render();
-      undoFn = () => { v.photos.splice(i, 0, p); save(); render(); }; toast("Foto entfernt", true);
+      undoFn = () => { v.photos.splice(i, 0, p); save(); render(); }; toast(T("Foto entfernt"), true);
     },
     finish: () => go("finish"),
     sigclear: () => { const j = job(); j.signature = null; j.signedAt = null; save(); render(); },
@@ -1449,30 +1471,30 @@
     close: () => {
       const j = job();
       const lack = Checklists.missingPhotos(j, P);
-      if (lack.length) { toast("Pflicht-Foto fehlt: „" + lack[0].label + "“. Bitte in der Checkliste nachholen."); return; }
-      if (toCust(j) && !validEmail(j.customer.email)) { toast("E-Mail-Adresse für den Bericht " + (P.labels.toCustomer || "an " + P.labels.customer) + " fehlt oder stimmt nicht."); return; }
-      if (!j.signature) { toast("Bitte zuerst unterschreiben lassen."); return; }
+      if (lack.length) { toast(T("Pflicht-Foto fehlt: {x}. Bitte in der Checkliste nachholen.", { x: quote(lack[0].label) })); return; }
+      if (toCust(j) && !validEmail(j.customer.email)) { toast(T("E-Mail-Adresse für den Bericht {to} fehlt oder stimmt nicht.", { to: P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) })); return; }
+      if (!j.signature) { toast(T("Bitte zuerst unterschreiben lassen.")); return; }
       if (!j.leftAt) j.leftAt = new Date().toISOString();
       j.closedAt = new Date().toISOString();
       const mats = aggregateMaterials(j.entries); const k = kindOf(j.kind);
       const docs = Reports.forJob(j, P);
       const crew = Times.crew(j, P.crewRoles);
-      const crewTxt = crew.length > 1 || crew.some((p) => p.min != null) ? "\nPersonal: " + crew.map((p) => ((p.id === "me" ? S.settings.tech : p.name) || roleLabel(p.role)) + " (" + roleLabel(p.role) + ") " + fmtMin(Times.person(p, j, j.leftAt))).join(", ") : "";
+      const crewTxt = crew.length > 1 || crew.some((p) => p.min != null) ? "\n" + T("Personal") + ": " + crew.map((p) => ((p.id === "me" ? S.settings.tech : p.name) || roleLabel(p.role)) + " (" + roleLabel(p.role) + ") " + fmtMin(Times.person(p, j, j.leftAt))).join(", ") : "";
       const extra = docs.filter((t) => t.types).map((t) => Reports.title(j, P, t) + ": " + docSummary(j, t));
-      const body = jobHead(j) + "\n\n" + (j.departedAt ? "Losgefahren " + tFmt(j.departedAt) + " · Fahrzeit " + dur(j.departedAt, j.arrivedAt) + "\n" : "") + "Angekommen " + tFmt(j.arrivedAt) + " · fertig " + tFmt(j.leftAt) + " · Arbeitszeit " + dur(j.arrivedAt, j.leftAt) + crewTxt +
+      const body = jobHead(j) + "\n\n" + (j.departedAt ? T("Losgefahren") + " " + tFmt(j.departedAt) + " · " + T("Fahrzeit") + " " + dur(j.departedAt, j.arrivedAt) + "\n" : "") + T("Angekommen") + " " + tFmt(j.arrivedAt) + " · " + T("fertig") + " " + tFmt(j.leftAt) + " · " + T("Arbeitszeit") + " " + dur(j.arrivedAt, j.leftAt) + crewTxt +
         (extra.length ? "\n\n" + extra.join("\n") : "") +
-        "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\nMaterial gesamt:\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (zu bestellen)" : "")).join("\n") : "") +
-        "\n\nUnterschrieben von " + (j.signer || "Kunde") + " um " + tFmt(j.signedAt) + ". Im Anhang als PDF: " + docs.map((t) => Reports.title(j, P, t)).join(", ") + ".";
-      queue("buero", k.report + ": " + j.customer.name + " · zur Verrechnung", body, j.id, j.id, docs.map((t) => t.id));
+        "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\n" + T("Material gesamt") + ":\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (" + T("zu bestellen") + ")" : "")).join("\n") : "") +
+        "\n\n" + T("Unterschrieben von {who} um {t}. Im Anhang als PDF: {docs}.", { who: j.signer || P.labels.customer, t: tFmt(j.signedAt), docs: docs.map((t) => Reports.title(j, P, t)).join(", ") });
+      queue("buero", k.report + ": " + j.customer.name + " · " + T("zur Verrechnung"), body, j.id, j.id, docs.map((t) => t.id));
       const cust = toCust(j);
       if (cust) queueCustomer(j, k, docs);
-      save(); go("job"); toast(k.report + " liegt im Postausgang" + (cust ? " · für Büro und " + P.labels.customer : ""));
+      save(); go("job"); toast(T("{x} liegt im Postausgang", { x: k.report }) + (cust ? " · " + T("für Büro und {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) : ""));
     },
     tocust: () => { const j = job(); j.toCustomer = !toCust(j); save(); render(); },
     sendmsg: async (el) => {
       const m = S.outbox.find((x) => x.id === el.dataset.id);
       const addr = msgAddr(m);
-      const full = (addr ? "An: " + addr + "\n" : "") + "Betreff: " + m.subject + "\n\n" + m.body;
+      const full = (addr ? T("An:") + " " + addr + "\n" : "") + T("Betreff:") + " " + m.subject + "\n\n" + m.body;
       if (canShare()) {
         // Teilen kann keinen Empfänger setzen: Adresse vorher kopieren (synchron, sonst verfällt der Tipp)
         if (addr) copySync(addr);
@@ -1483,7 +1505,7 @@
             const files = j ? msgDocs(m, j).map((t) => { const blob = makePdf(j, t); return blob && new File([blob], pdfName(j, t), { type: "application/pdf" }); }).filter(Boolean) : [];
             if (files.length && navigator.canShare && navigator.canShare({ files })) share.files = files;
           }
-          await navigator.share(share); m.state = "übergeben"; save(); render(); toast("Übergeben");
+          await navigator.share(share); m.state = "übergeben"; save(); render(); toast(T("Übergeben"));
         } catch (e) { if (e.name !== "AbortError") copy(full); }
       } else if (await copy(full)) { /* bleibt „wartet“, bis „Ist erledigt“ getippt wird */ }
     },
@@ -1492,20 +1514,20 @@
     // Erweiterung des Betriebs (Mehr): anlegen, löschen, Favorit, Einheit, weitergeben, einspielen
     extadd: (el) => {
       const kind = el.dataset.k; const label = (S.extNew[kind] || "").trim();
-      if (!label) { toast("Bitte zuerst die Bezeichnung eintragen."); return; }
+      if (!label) { toast(T("Bitte zuerst die Bezeichnung eintragen.")); return; }
       const list = kind === "article" ? P.articles : (P.places || []);
-      if (list.some((x) => x.label.toLowerCase() === label.toLowerCase())) { toast("„" + label + "“ gibt es schon."); return; }
+      if (list.some((x) => x.label.toLowerCase() === label.toLowerCase())) { toast(T("{x} gibt es schon.", { x: quote(label) })); return; }
       const item = { id: "own-" + uid(), label, syn: [label.toLowerCase()] };
       if (kind === "article") item.unit = S.extNew.articleUnit || P.units[0];
       (kind === "article" ? S.ext.articles : S.ext.places).push(item);
-      S.extNew[kind] = ""; applyExt(); save(); render(); toast("„" + label + "“ angelegt");
+      S.extNew[kind] = ""; applyExt(); save(); render(); toast(T("{x} angelegt", { x: quote(label) }));
     },
     extdel: (el) => {
       const kind = el.dataset.k, id = el.dataset.id, list = kind === "article" ? S.ext.articles : S.ext.places;
       const i = list.findIndex((x) => x.id === id); if (i < 0) return;
       const [item] = list.splice(i, 1); const fav = (S.ext.fav[kind] || []).slice();
       S.ext.fav[kind] = fav.filter((x) => x !== id); applyExt(); save(); render();
-      undoFn = () => { list.splice(i, 0, item); S.ext.fav[kind] = fav; applyExt(); save(); render(); }; toast("„" + item.label + "“ gelöscht", true);
+      undoFn = () => { list.splice(i, 0, item); S.ext.fav[kind] = fav; applyExt(); save(); render(); }; toast(T("{x} gelöscht", { x: quote(item.label) }), true);
     },
     extfav: (el) => {
       const kind = el.dataset.k, id = el.dataset.id, f = (S.ext.fav[kind] = S.ext.fav[kind] || []);
@@ -1514,12 +1536,12 @@
     extunit: (el) => { S.extNew.articleUnit = el.dataset.u; render(); },
     extexport: async () => {
       const data = JSON.stringify({ app: "feldapp-ext", pack: P.id, at: new Date().toISOString(), ext: S.ext });
-      await deliverFile(new Blob([data], { type: "application/json" }), "Betriebsliste_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", "Eigene Artikel und Favoriten");
+      await deliverFile(new Blob([data], { type: "application/json" }), T("Betriebsliste") + "_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", T("Eigene Artikel und Favoriten"));
     },
     extimport: () => { importInput.click(); },
     reset1: () => { S.confirmReset = true; render(); },
     reset0: () => { S.confirmReset = false; render(); },
-    reset2: async () => { S.jobs = seed(); S.outbox = []; S.learned = {}; S.usage = {}; S.confirmReset = false; await save(); go("today"); toast("Beispieldaten geladen"); },
+    reset2: async () => { S.jobs = seed(); S.outbox = []; S.learned = {}; S.usage = {}; S.confirmReset = false; await save(); go("today"); toast(T("Beispieldaten geladen")); },
     newjob: () => {
       const tr = (P.trades || [])[0] || null;
       const c = P.components.find((x) => !tr || x.trade === tr.id) || P.components[0];
@@ -1532,9 +1554,10 @@
       render();
     },
     theme: (el) => { S.settings.theme = el.dataset.t; save(); applyTheme(); render(); },
+    lang: (el) => { if (el.dataset.l === P.lang) return; usePack(el.dataset.l); save(); render(); toast(T("Sprache: {x}", { x: window.I18N.LANGS[P.lang].label })); },
     njcomp: (el) => { S.newJob.component = el.dataset.v; render(); },
     njsave: () => {
-      const n = S.newJob; if (!n.name.trim()) { toast("Bitte den Namen des Kunden eintragen."); return; }
+      const n = S.newJob; if (!n.name.trim()) { toast(T("Bitte den Namen des Kunden eintragen.")); return; }
       const c = comp(n.component);
       const j = { id: uid(), kind: n.kind, trade: n.trade || c.trade || null, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim(), email: (n.email || "").trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
       S.jobs.push(j); save(); go("job", { jobId: j.id, newJob: null });
@@ -1550,7 +1573,7 @@
     e.log.push({ at: new Date().toISOString(), s, by: S.settings.tech || "" });
     e.status = s; save(); render(); buzz(15);
     undoFn = () => { e.log.pop(); e.status = prev; save(); render(); };
-    toast(s === "erledigt" ? "Als erledigt gemeldet" : "Wieder offen", true);
+    toast(s === "erledigt" ? T("Als erledigt gemeldet") : T("Wieder offen"), true);
   }
   const msgDocs = (m, j) => (m.docs && m.docs.length ? m.docs.map(tplById).filter(Boolean) : [Reports.forJob(j, P)[0]]);
   // Adresse einer Nachricht: eigene (Kunde) oder die aus „Mehr“
@@ -1570,17 +1593,17 @@
     const open = [];
     j.entries.filter((e) => e.status === "offen").forEach((e) => {
       const fu = e.fields.find((f) => f.key === "folge");
-      const t = fu ? fu.label + " " + fu.value : e.materials.length ? "Material: " + e.materials.map((m) => m.label).join(", ") : typeOf(e.type).label + (e.component ? " " + e.component.label : "");
+      const t = fu ? fu.label + " " + fu.value : e.materials.length ? T("Material") + ": " + e.materials.map((m) => m.label).join(", ") : typeOf(e.type).label + (e.component ? " " + e.component.label : "");
       if (!open.includes(t)) open.push(t);
     });
     const map = { report: k.report, date: dShort(j.arrivedAt || j.scheduled), docs: docs.map((t) => Reports.title(j, P, t)).join(", "), tech: S.settings.tech || "", company: S.settings.company || P.labels.company };
     map.open = open.length ? fill(cm.open, { list: open.join("; ") }) : "";
-    queue("kunde", fill(cm.subject || "{report} vom {date}", map), fill(cm.body || "{docs}", map).replace(/\n{3,}/g, "\n\n"), j.id, j.id, docs.map((t) => t.id), { email: j.customer.email.trim() });
+    queue("kunde", fill(cm.subject || T("{report} vom {date}"), map), fill(cm.body || "{docs}", map).replace(/\n{3,}/g, "\n\n"), j.id, j.id, docs.map((t) => t.id), { email: j.customer.email.trim() });
   }
-  const condLabel = (id) => ({ normal: "Normal", handschuhe: "Handschuhe", keller: "Keller", sonne: "Sonne" }[id] || id || "Normal");
+  const condLabel = (id) => T({ normal: "Normal", handschuhe: "Handschuhe", keller: "Keller", sonne: "Sonne" }[id] || id || "Normal");
   function learn(raw, kind, id, label) {
     if (!raw) return; S.learned[raw] = { kind, id }; save();
-    setTimeout(() => toast("Gemerkt: „" + raw + "“ heißt " + label), 60);
+    setTimeout(() => toast(T("Gemerkt: {raw} heißt {x}", { raw: quote(raw), x: label })), 60);
   }
 
   /* ---------- Ereignisse ---------- */
@@ -1611,7 +1634,7 @@
     else if (b === "custmail") {
       const j = job(); j.customer.email = el.value.trim(); save();
       const t = document.querySelector('[data-a="tocust"]'); if (t) t.setAttribute("aria-pressed", String(toCust(j)));
-      const h = document.getElementById("custhint"); if (h) h.textContent = toCust(j) && !validEmail(j.customer.email) ? "Bitte eine gültige E-Mail-Adresse eintragen." : "Mit allen PDFs, gleichzeitig mit dem Bericht ans Büro.";
+      const h = document.getElementById("custhint"); if (h) h.textContent = toCust(j) && !validEmail(j.customer.email) ? T("Bitte eine gültige E-Mail-Adresse eintragen.") : T("Mit allen PDFs, gleichzeitig mit dem Bericht ans Büro.");
     }
     else if (b.startsWith("extNew.")) { S.extNew[b.slice(7)] = el.value; }
   });
@@ -1656,7 +1679,7 @@
     if (S.listen) { stopListening(); b.dataset.skipup = "1"; return; }
     if (!startListening(b.dataset.talk)) {
       const ta = document.getElementById("say") || document.getElementById("nj-issue");
-      if (ta) { ta.focus(); toast("Mikrofon-Taste der Tastatur antippen und reden."); }
+      if (ta) { ta.focus(); toast(T("Mikrofon-Taste der Tastatur antippen und reden.")); }
       return;
     }
     b.dataset.skipup = "";
@@ -1678,7 +1701,30 @@
   window.addEventListener("offline", () => { S.online = false; render(); });
 
   /* ---------- Start ---------- */
-  function seed() { return window.DEMO_JOBS().map((j) => Object.assign({ entries: [] }, j)); }
+  const demoJobs = () => ((window.DEMOS || {})[P.lang] || window.DEMO_JOBS)();
+  function seed() { return demoJobs().map((j) => Object.assign({ entries: [] }, j)); }
+  // Name der App, Seitentitel und Sprache des Dokuments kommen aus dem Pack (brand) der gewählten Sprache
+  function applyMeta() {
+    document.title = brandName();
+    const m = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (m) m.content = (P.brand && P.brand.short) || brandName();
+    const mf = document.getElementById("manifest"); if (mf) mf.href = P.lang && P.lang !== "de" ? "manifest." + P.lang + ".webmanifest" : "manifest.webmanifest";
+  }
+  // Sprache wechseln: Pack, Kern-Regeln und Oberfläche, ohne neu zu laden. Eigene Artikel und Einsätze bleiben
+  function usePack(l) {
+    const np = PACKS[l]; if (!np) return;
+    const oldCompany = P.labels.company;
+    P = np; baseOf(P);
+    window.I18N.set(l); window.Core.setLang(l); window.I18N.remember(l);
+    S.settings.lang = l;
+    if (!S.settings.company || S.settings.company === oldCompany) S.settings.company = P.labels.company;
+    applyExt(); applyMeta();
+    // Beispiel-Einsätze, an denen noch nichts gemacht wurde, in der neuen Sprache
+    const fresh = demoJobs();
+    S.jobs = S.jobs.map((j) => {
+      const f = j.demo && !j.entries.length && !j.arrivedAt && !j.closedAt && fresh.find((x) => x.id === j.id);
+      return f ? Object.assign({ entries: [] }, f, { scheduled: j.scheduled }) : j;
+    });
+  }
   (async function boot() {
     render();
     await Store.init();
@@ -1691,7 +1737,9 @@
     applyExt();
     applyTheme();
     // Beispiel-Einsätze aus einer älteren Version um neue Beispielfelder und -einsätze ergänzen
-    const fresh = window.DEMO_JOBS();
+    if (S.settings.lang && S.settings.lang !== P.lang && PACKS[S.settings.lang]) usePack(S.settings.lang);
+    applyMeta();
+    const fresh = demoJobs();
     S.jobs.forEach((j) => {
       const f = j.demo && fresh.find((x) => x.id === j.id); if (!f) return;
       if (!j.asset.history && f.asset.history) j.asset.history = f.asset.history;

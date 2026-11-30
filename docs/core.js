@@ -23,8 +23,8 @@
     kind: "ram",
     async init() {
       idb = await openIdb();
-      if (idb) { this.kind = "Gerät (IndexedDB)"; return; }
-      try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); this.kind = "Gerät (localStorage)"; } catch (e) { this.kind = "nur Arbeitsspeicher"; }
+      if (idb) { this.kind = "idb"; return; }
+      try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); this.kind = "ls"; } catch (e) { this.kind = "ram"; }
     },
     async get(key, fallback) {
       try {
@@ -35,7 +35,7 @@
           });
           return v === undefined ? fallback : v;
         }
-        if (this.kind.includes("localStorage")) {
+        if (this.kind === "ls") {
           const s = localStorage.getItem("feldapp:" + key);
           return s == null ? fallback : JSON.parse(s);
         }
@@ -53,7 +53,7 @@
           });
           return true;
         }
-        if (this.kind.includes("localStorage")) { localStorage.setItem("feldapp:" + key, JSON.stringify(value)); return true; }
+        if (this.kind === "ls") { localStorage.setItem("feldapp:" + key, JSON.stringify(value)); return true; }
       } catch (e) { return false; }
       return false;
     },
@@ -62,19 +62,44 @@
   /* ---------- Erkennung: gesprochener Text -> Felder ---------- */
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 
+  // Sprache der Erkennung (gewerkneutral): Dezimalzeichen, gesprochenes Komma, Zeit, Personen, gesprochene Zeichen.
+  // Welche gilt, sagt das Pack (lang). Fachwörter stehen weiter nur im Pack.
+  const LANG = {
+    de: {
+      dec: ",", decWords: ["komma", "beistrich", "punkt"],
+      fillers: "neue[nrs]?|alte[nrs]?|stück",
+      spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
+      labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
+      capAll: true,
+    },
+    en: {
+      dec: ".", decWords: ["point"],
+      fillers: "new|old|pieces?|pcs|no\\.?|of",
+      spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
+      labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
+      capAll: false,
+    },
+  };
+  let curLang = "de";
+  const Lg = (pack) => LANG[(pack && pack.lang) || curLang] || LANG.de;
+
   function normalize(text, pack) {
     let t = " " + String(text || "").toLowerCase().replace(/[“”„"]/g, " ") + " ";
     const nw = pack.numberWords || {};
     Object.keys(nw).sort((a, b) => b.length - a.length).forEach((w) => {
       t = t.replace(new RegExp("(^|[\\s,.;])" + escRe(w) + "(?=[\\s,.;])", "g"), "$1" + nw[w]);
     });
-    t = t.replace(/(\d+)\s*(?:komma|beistrich|punkt)\s*(\d+)/g, "$1,$2");
+    const L = Lg(pack);
+    // intern gilt das Komma: im Englischen sind Kommas zwischen Ziffern Tausender (1,200), der Punkt ist das Dezimalzeichen
+    if (L.dec === ".") t = t.replace(/(\d),(\d{3})(?!\d)/g, "$1$2");
+    t = t.replace(new RegExp("(\\d+)\\s*(?:" + L.decWords.join("|") + ")\\s*(\\d+)", "g"), "$1,$2");
     t = t.replace(/(\d)\.(\d)/g, "$1,$2");
     return t.replace(/\s+/g, " ");
   }
 
   function toNum(s) { return parseFloat(String(s).replace(",", ".")); }
-  function fmtNum(n) { return String(n).replace(".", ","); }
+  // Zahl für die Anzeige: Dezimalzeichen der Sprache (Pack oder setLang)
+  function fmtNum(n, lang) { return String(n).replace(".", (LANG[lang || curLang] || LANG.de).dec); }
 
   function findTerms(t, list, learned, kind) {
     // liefert Treffer {item, start, end, raw}, längste Synonyme zuerst, ohne Überlappung
@@ -91,7 +116,7 @@
     const taken = [];
     const hits = [];
     cands.forEach(({ item, s }) => {
-      const re = new RegExp("(^|[^a-zäöüß])(" + escRe(s) + ")(?:n|en|e|s)?(?=[^a-zäöüß]|$)", "g");
+      const re = new RegExp("(^|[^a-zäöüß])(" + escRe(s) + ")(?:n|en|e|es|s)?(?=[^a-zäöüß]|$)", "g");
       let m;
       while ((m = re.exec(t))) {
         const start = m.index + m[1].length, end = start + m[2].length;
@@ -115,15 +140,22 @@
     return h ? { opt: h.item.o, raw: h.raw, start: h.start, end: h.end } : null;
   }
 
-  /* Felder, die der Kern selbst kennt: Zeit (Stunden) und Personen */
+  /* Felder, die der Kern selbst kennt: Zeit (Stunden) und Personen. Bezeichnung je Sprache (setLang) */
   const FIELD_DEFS = {
     zeit: { key: "zeit", label: "Zeit", unit: "Std.", presets: [0.5, 1, 1.5, 2, 3, 4] },
     personen: { key: "personen", label: "Personen", unit: "", presets: [1, 2, 3, 4] },
   };
+  const kernField = (key, pack) => { const l = Lg(pack).labels[key]; return Object.assign({}, FIELD_DEFS[key], { label: l[0], unit: l[1] }); };
+  function setLang(lang) {
+    if (!LANG[lang]) return;
+    curLang = lang;
+    Object.keys(FIELD_DEFS).forEach((k) => Object.assign(FIELD_DEFS[k], { label: LANG[lang].labels[k][0], unit: LANG[lang].labels[k][1] }));
+  }
   const NB = "(?![a-zäöüß])"; // Wortende
   const HALF = { ein: 1, zwei: 2, drei: 3, vier: 4, "fünf": 5, sechs: 6, sieben: 7, acht: 8 };
   // „1,5 Stunden“, „eineinhalb Stunden“, „eine halbe Stunde“, „dreiviertel Stunde“, „45 Minuten“, „1 Stunde 30 Minuten“
-  function extractTime(t) {
+  function extractTime(t, pack) {
+    if (Lg(pack) === LANG.en) return extractTimeEn(t);
     const H = "(?:stunden|stunde|std\\.?|h)" + NB;
     let m;
     if ((m = new RegExp("(\\d+(?:,\\d+)?)\\s*" + H + "(?:\\s*(?:und\\s*)?(\\d+)\\s*(?:minuten|min)" + NB + ")?").exec(t))) return { h: toNum(m[1]) + (m[2] ? toNum(m[2]) / 60 : 0), raw: m[0] };
@@ -135,9 +167,23 @@
     if ((m = new RegExp("(\\d+)\\s*(?:minuten|min)" + NB).exec(t))) return { h: toNum(m[1]) / 60, raw: m[0] };
     return null;
   }
+  // Englisch (nach normalize: „an hour and a half“ -> „1 hour and 1 half“): erst die Halben und Viertel, dann Stunden und Minuten
+  function extractTimeEn(t) {
+    const HR = "(?:hours?|hrs?)" + NB, A = "(?:an?\\s+|1\\s+)?";
+    let m;
+    if ((m = new RegExp("(\\d+)\\s*" + HR + "\\s*and\\s*" + A + "half" + NB).exec(t))) return { h: toNum(m[1]) + 0.5, raw: m[0] };
+    if ((m = new RegExp("(\\d+)\\s*and\\s*" + A + "half\\s*" + HR).exec(t))) return { h: toNum(m[1]) + 0.5, raw: m[0] };
+    if ((m = new RegExp("(?:3|three)\\s*quarters?\\s*(?:of\\s*)?" + A + "hour" + NB).exec(t))) return { h: 0.75, raw: m[0] };
+    if ((m = new RegExp(A + "half[-\\s]*" + A + "hour" + NB).exec(t))) return { h: 0.5, raw: m[0] };
+    if ((m = new RegExp(A + "quarter\\s*(?:of\\s*)?" + A + "(?:an?\\s+)?hour" + NB).exec(t))) return { h: 0.25, raw: m[0] };
+    if ((m = new RegExp("(\\d+(?:,\\d+)?)\\s*(?:" + HR + "|h" + NB + ")(?:\\s*(?:and\\s*)?(\\d+)\\s*(?:minutes?|mins?)" + NB + ")?").exec(t))) return { h: toNum(m[1]) + (m[2] ? toNum(m[2]) / 60 : 0), raw: m[0] };
+    if ((m = new RegExp("(\\d+)\\s*(?:minutes?|mins?)" + NB).exec(t))) return { h: toNum(m[1]) / 60, raw: m[0] };
+    return null;
+  }
   // „zu zweit“, „3 Mann“, „mit dem“ + Rolle aus dem Pack, „allein“
   const ZU = { zweit: 2, dritt: 3, viert: 4, "fünft": 5 };
   function extractPersons(t, pack) {
+    if (Lg(pack) === LANG.en) return extractPersonsEn(t, pack);
     let m;
     if ((m = new RegExp("(?:^|[^a-zäöüß])zu\\s+(zweit|dritt|viert|fünft)" + NB).exec(t))) return { n: ZU[m[1]], raw: m[0].trim() };
     if ((m = new RegExp("(\\d+)\\s*(?:mann|personen|leute)" + NB).exec(t))) return { n: +m[1], raw: m[0].trim() };
@@ -151,6 +197,23 @@
     });
     if (n > 1) return { n, raw: raw.join(", ") };
     if ((m = new RegExp("(?:^|[^a-zäöüß])(alleine|allein)" + NB).exec(t))) return { n: 1, raw: m[1] };
+    return null;
+  }
+  // „two of us“, „3 men“, „with the“ + Rolle aus dem Pack, „on my own“
+  function extractPersonsEn(t, pack) {
+    let m;
+    if ((m = new RegExp("(?:^|[^a-z])(?:the\\s+)?(\\d)\\s+of\\s+us" + NB).exec(t))) return { n: +m[1], raw: m[0].trim() };
+    if ((m = new RegExp("(\\d+)\\s*(?:men|people|persons|guys|lads|blokes|engineers)" + NB).exec(t))) return { n: +m[1], raw: m[0].trim() };
+    let n = 1; const raw = [];
+    (pack.crewRoles || []).forEach((r) => {
+      const syns = (r.syn || []).slice().sort((a, b) => b.length - a.length);
+      for (const s of syns) {
+        const mm = new RegExp("(?:^|[^a-z])with\\s+(?:the\\s+|my\\s+|our\\s+|1\\s+|another\\s+)?" + escRe(s) + NB).exec(t);
+        if (mm) { n++; raw.push(mm[0].trim()); break; }
+      }
+    });
+    if (n > 1) return { n, raw: raw.join(", ") };
+    if ((m = new RegExp("(?:^|[^a-z])(alone|on my own|by myself|just me|single[- ]handed)" + NB).exec(t))) return { n: 1, raw: m[1] };
     return null;
   }
 
@@ -203,8 +266,8 @@
         return;
       }
       if (ms.kind === "duration") {
-        const tm = extractTime(work);
-        if (tm) { push(fmtNum(Math.round(tm.h * 60)), ms.unit || "min", tm.raw); work = work.replace(tm.raw, " "); }
+        const tm = extractTime(work, pack);
+        if (tm) { push(fmtNum(Math.round(tm.h * 60), pack.lang), ms.unit || "min", tm.raw); work = work.replace(tm.raw, " "); }
         return;
       }
       // Null-Worte zuerst, sonst läse das Muster die nächste Zahl im Satz
@@ -215,7 +278,7 @@
         const v = toNum(m.slice(1).find((g) => g != null));
         if (!isNaN(v)) {
           const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
-          push(fmtNum(v), alt ? alt.unit : ms.unit, m[0]);
+          push(fmtNum(v, pack.lang), alt ? alt.unit : ms.unit, m[0]);
           work = work.replace(m[0], " ");
         }
       }
@@ -230,8 +293,10 @@
         const before = work.slice(Math.max(0, h.start - 32), h.start);
         const after = work.slice(h.end, h.end + 40);
         let qty = null, unit = h.item.unit, sure = !h.learned;
-        let m = new RegExp("(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")?\\s*(?:x\\s*)?(?:neue[nrs]?|alte[nrs]?|stück)?\\s*$").exec(before);
+        let m = new RegExp("(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")?\\s*(?:x\\s*)?(?:" + Lg(pack).fillers + ")?\\s*$").exec(before);
         if (!m) m = new RegExp("^[^\\d]{0,22}?(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")(?=[^a-zäöüß]|$)").exec(after);
+        // Menge danach ohne Einheit („… order two“): nur, wenn der Satzteil dort endet
+        if (!m) m = /^[^\d]{0,22}?(\d+)(?=\s*(?:[,.;]|$))/.exec(after);
         if (m) { qty = toNum(m[1]); if (m[2] && unitWords[m[2]]) unit = unitWords[m[2]]; }
         if (qty == null) { qty = 1; sure = false; }
         const existing = out.materials.find((x) => x.id === h.item.id);
@@ -243,12 +308,12 @@
     // Zeit und Personen – nur für Eintragsarten, die das verlangen (z. B. Arbeit nach Aufwand)
     const extra = opts.extraFields || [];
     if (extra.includes("zeit")) {
-      const tm = extractTime(t);
-      if (tm) fields.push(Object.assign({}, FIELD_DEFS.zeit, { value: fmtNum(Math.round(tm.h * 100) / 100), sure: true, raw: tm.raw.trim() }));
+      const tm = extractTime(t, pack);
+      if (tm) fields.push(Object.assign(kernField("zeit", pack), { value: fmtNum(Math.round(tm.h * 100) / 100, pack.lang), sure: true, raw: tm.raw.trim() }));
     }
     if (extra.includes("personen")) {
       const pp = extractPersons(t, pack);
-      if (pp) fields.push(Object.assign({}, FIELD_DEFS.personen, { value: String(pp.n), sure: true, raw: pp.raw }));
+      if (pp) fields.push(Object.assign(kernField("personen", pack), { value: String(pp.n), sure: true, raw: pp.raw }));
     }
 
     // Folgetermin
@@ -256,9 +321,10 @@
     if (fu) {
       const day = fu.days.find((d) => t.includes(" " + d));
       if (day) {
-        const part = fu.parts.find((p) => t.includes(p));
-        const v = (day.charAt(0).toUpperCase() + day.slice(1)) + (part ? " " + part.charAt(0).toUpperCase() + part.slice(1) : "");
-        fields.push({ key: "folge", label: "Folgetermin", value: v, unit: "", sure: true, raw: day });
+        const L = Lg(pack), part = fu.parts.find((p) => t.includes(p));
+        const up = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+        const v = up(day) + (part ? " " + (L.capAll ? up(part) : part) : "");
+        fields.push({ key: "folge", label: L.labels.folge, value: v, unit: "", sure: true, raw: day });
       }
     }
 
@@ -281,13 +347,13 @@
   }
 
   /* ---------- Schild am Gerät vorlesen: Marke, Typ und Angaben -> Felder (Liste und Muster aus dem Pack) ---------- */
-  // Was beim Vorlesen von Bezeichnungen gesagt wird („206 Schrägstrich 5 Strich 5“)
-  const SPOKEN = [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]];
+  // Was beim Vorlesen von Bezeichnungen gesagt wird („206 Schrägstrich 5 Strich 5“, „206 stroke 5 dash 5“): je Sprache
   function readPlate(text, pack) {
     const pl = pack.plate; if (!pl) return [];
+    const L = Lg(pack);
     let s = " " + String(text || "").replace(/[“”„"]/g, " ").replace(/\s+/g, " ") + " ";
-    SPOKEN.forEach(([w, ch]) => { s = s.replace(new RegExp("\\s*\\b" + w + "\\b\\s*", "gi"), ch); });
-    s = s.replace(/(\d)\s*(?:komma|beistrich)\s*(\d)/gi, "$1,$2");
+    L.spoken.forEach(([w, ch]) => { s = s.replace(new RegExp("\\s*\\b" + w + "\\b\\s*", "gi"), ch); });
+    s = s.replace(new RegExp("(\\d)\\s*(?:" + L.decWords.join("|") + ")\\s*(\\d)", "gi"), "$1" + L.dec + "$2");
     const found = {};
     (pl.fields || []).forEach((f) => {
       if (!f.pattern) return;
@@ -295,7 +361,7 @@
       let v = (m.slice(1).find((g) => g != null) || "").trim().replace(/[.,;:]+$/, "");
       if (f.compact) v = v.replace(/\s+/g, "");
       if (f.upper) v = v.toUpperCase();
-      if (f.unit) v = v.replace(".", ",");
+      if (f.unit) v = v.replace(/[.,]/, L.dec);
       if (v) found[f.key] = { v, start: m.index, end: m.index + m[0].length };
     });
     // Marke aus der Liste des Packs (plate.makers), in dessen Schreibweise
@@ -480,5 +546,5 @@
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  window.Core = { Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum };
+  window.Core = { Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum, setLang, langs: Object.keys(LANG) };
 })();

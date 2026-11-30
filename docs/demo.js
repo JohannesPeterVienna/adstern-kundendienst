@@ -49,3 +49,4 @@ window.DEMO_JOBS = function () {
     },
   ];
 };
+(window.DEMOS = window.DEMOS || {}).de = window.DEMO_JOBS;

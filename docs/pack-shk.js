@@ -1,16 +1,18 @@
 /*
  * SHK-Pack (Kundendienst) – reine Konfiguration, kein Programmcode.
  * Der Kern (core.js / app.js) kennt keinen einzigen SHK-Begriff.
- * Ein neues Gewerk = eine neue Datei in genau diesem Format.
+ * Ein neues Gewerk = eine neue Datei in genau diesem Format. Eine andere Sprache = eine Datei mit denselben ids
+ * (pack-shk.en.js), die Sprache steht in lang.
  */
 window.PACK = {
   id: "shk-kundendienst",
   version: "0.4.0",
   name: "SHK · Kundendienst",
+  lang: "de",
   locale: "de-AT",
 
   // Marke dieser Ausgabe (Wortmarke in zwei Farben: Vorlauf-Rot und Rücklauf-Blau)
-  brand: { parts: ["Vor", "lauf"], sub: "Kundendienst" },
+  brand: { name: "Servicebericht für SHK", short: "Servicebericht", parts: ["Service", "bericht"], sub: "für SHK", storeTitle: "Servicebericht für SHK", storeSubtitle: "Regiebericht für Installateure", fallbackName: "Monteurbericht SHK" },
 
   // Gewerk-Marker: Strich links an der Einsatzkarte + Symbol. marker = Farbname aus styles.css
   trades: [
@@ -338,3 +340,4 @@ window.PACK = {
     open: "\n\nNoch offen: {list}.",
   },
 };
+(window.PACKS = window.PACKS || {}).de = window.PACK;
