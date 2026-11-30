@@ -1808,6 +1808,9 @@ window.DEMO_JOBS = function () {
     S.outbox = await Store.get("outbox", []);
     S.learned = await Store.get("learned", {});
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
+    // Beispiel-Einsätze aus einer älteren Version um neue Beispielfelder ergänzen
+    const fresh = window.DEMO_JOBS();
+    S.jobs.forEach((j) => { const f = j.demo && fresh.find((x) => x.id === j.id); if (f && !j.asset.history && f.asset.history) j.asset.history = f.asset.history; });
     // Beispiel-Einsätze auf heute ziehen, damit „Heute“ nie leer ist
     const today = new Date().toDateString();
     S.jobs.forEach((j) => { if (j.demo && !j.arrivedAt && new Date(j.scheduled).toDateString() !== today) { const d = new Date(j.scheduled), n = new Date(); n.setHours(d.getHours(), d.getMinutes(), 0, 0); j.scheduled = n.toISOString(); } });
