@@ -18,7 +18,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - uses: android-actions/setup-android@v3
+      # Das Android SDK ist auf ubuntu-latest schon installiert (ANDROID_HOME); fehlende Plattformen lädt Gradle selbst
       - run: npm ci
       - run: npx cap sync android
       - run: ./gradlew assembleDebug --no-daemon
