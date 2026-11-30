@@ -132,9 +132,9 @@ main {
   border: 0; background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px;
   border-left: 6px solid var(--line);
 }
-.job.k-stoerung { border-left-color: var(--bad); }
-.job.k-wartung { border-left-color: var(--water); }
-.job.k-reparatur { border-left-color: var(--accent); }
+.job.t-bad { border-left-color: var(--bad); }
+.job.t-water { border-left-color: var(--water); }
+.job.t-accent { border-left-color: var(--accent); }
 .job .time { grid-row: span 3; font-family: var(--f-head); font-weight: 700; font-size: 1.35rem; }
 .job .who { font-weight: 700; font-size: 1.1rem; }
 .job .where { color: var(--muted); font-size: .95rem; }
@@ -158,10 +158,11 @@ main {
 .links a svg { width: 20px; height: 20px; }
 
 /* Zeitstempel ankommen / fertig */
-.clock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.clock .btn { flex-direction: column; gap: 0; min-height: 76px; font-size: 1rem; }
+.clock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.clock .btn { flex-direction: column; gap: 0; min-height: 76px; font-size: .92rem; padding: 0 6px; }
 .clock .btn b { font-size: 1.4rem; }
 .clock .btn.set { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.clock .btn.set[disabled] { opacity: 1; }
 
 /* Kacheln */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
@@ -187,8 +188,10 @@ main {
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .photos .ph { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--surface-2); max-width: 100%; }
 .photos .ph img { width: 100%; height: 100%; object-fit: cover; }
-.photos .ph button { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
-.photos .ph button svg { width: 20px; height: 20px; }
+.photos .phbtn { position: absolute; inset: 0; border: 0; padding: 0; background: none; width: 100%; height: 100%; }
+.photos .ph button.del { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
+.photos .ph button.del svg { width: 20px; height: 20px; }
+.badge { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 8px; background: #e3120b; color: #fff; font-size: .72rem; font-weight: 700; }
 .addphoto { aspect-ratio: 1; border-radius: 12px; border: 2px dashed var(--line); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 700; color: var(--accent); max-width: 100%; }
 .addphoto svg { width: 34px; height: 34px; }
 .hint { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--water-soft); color: var(--water); font-size: .92rem; font-weight: 600; }
@@ -278,6 +281,38 @@ input.field:focus { border-color: var(--water); outline: none; }
 .banner { background: var(--warn-soft); border-radius: 12px; padding: 10px 14px; font-size: .9rem; }
 .pack-note { font-size: .8rem; color: var(--muted); text-align: center; }
 
+/* ---------- Ausbaustufe 2 ---------- */
+.thumbbtn { position: relative; border: 0; padding: 0; background: none; flex: none; border-radius: 10px; }
+.thumbbtn img { display: block; }
+.pills { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.audios { display: flex; flex-direction: column; gap: 6px; }
+.audio { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 12px; padding: 4px 4px 4px 12px; min-width: 0; }
+.audio audio { flex: 1; min-width: 0; height: 40px; }
+.audio .small { display: inline-flex; align-items: center; gap: 4px; }
+.openlist { display: flex; flex-direction: column; gap: 8px; }
+.openitem { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; width: 100%; border: 2px solid var(--accent-soft); border-left: 6px solid var(--accent);
+  background: var(--surface); border-radius: var(--r); padding: 12px 14px; }
+.openitem .who { font-weight: 700; }
+.openitem .what { color: var(--muted); font-size: .95rem; overflow-wrap: anywhere; }
+.openitem .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+details.history summary { list-style: none; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+details.history summary::-webkit-details-marker { display: none; }
+details.history summary h3::after { content: " ▾"; }
+details.history[open] summary h3::after { content: " ▴"; }
+.hist { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 10px; align-items: baseline; padding-top: 8px; border-top: 1px solid var(--line); }
+.hist div { grid-column: 1 / -1; font-size: .95rem; }
+.overlay { position: fixed; inset: 0; z-index: 70; background: #05090c; color: #fff; display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.ov-top { display: flex; align-items: center; gap: 8px; padding-block: 6px; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+.ov-top .iconbtn { color: #fff; }
+.ov-top .toggle { background: #1b2730; border-color: #33434f; color: #fff; }
+.ov-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.ov-stage canvas { display: block; touch-action: none; border-radius: 8px; max-width: none; }
+.ov-stage img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); max-width: none; object-fit: contain; }
+.ov-bar { display: flex; flex-direction: column; gap: 10px; padding-block: 10px 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.ov-bar .toggle { background: #1b2730; border-color: #33434f; color: #fff; }
+.ov-bar .toggle[aria-pressed="true"] { background: #e3120b; border-color: #e3120b; color: #fff; }
+
 </style>
 <div id="app"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -300,20 +335,28 @@ window.PACK = {
     asset: "Anlage",
     assetPhotoHint: "Typenschild fotografieren",
     company: "Ihr Installateurbetrieb",
+    assetPhoto: "Typenschild",
+    history: "Frühere Einsätze an dieser Anlage",
+  },
+
+  // Beispielsätze für Platzhalter und Hinweise
+  examples: {
+    capture: "z. B. „Therme Störung F28, Zündelektrode verschlissen, zwei Stück bestellen, Anlagendruck 1,2 bar, morgen Vormittag wiederkommen“",
+    checklist: "Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“",
   },
 
   jobKinds: [
-    { id: "stoerung", label: "Störung", report: "Störungsbericht" },
-    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll" },
-    { id: "reparatur", label: "Reparatur", report: "Servicebericht" },
+    { id: "stoerung", label: "Störung", report: "Störungsbericht", tone: "bad", firstEntry: "befund" },
+    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll", tone: "water", firstEntry: "messung" },
+    { id: "reparatur", label: "Reparatur", report: "Servicebericht", tone: "accent", firstEntry: "befund" },
   ],
 
   entryTypes: [
     { id: "befund", label: "Befund", sub: "Störung, Fehlercode", icon: "alert", photoHint: "Display mit Fehlercode und Typenschild fotografieren", route: [] },
     { id: "arbeit", label: "Arbeit", sub: "erledigt, getauscht", icon: "wrench", photoHint: "Vorher und nachher fotografieren", route: [] },
-    { id: "material", label: "Material", sub: "bestellen, verbaut", icon: "box", photoHint: "Altteil oder Typenschild fotografieren", route: ["lager"] },
+    { id: "material", label: "Material", sub: "bestellen, verbaut", icon: "box", photoHint: "Altteil oder Typenschild fotografieren", route: ["lager"], materialMode: true, defaultStatus: "offen" },
     { id: "messung", label: "Messwerte", sub: "Druck, Abgas, °C", icon: "gauge", photoHint: "Messgerät oder Ausdruck fotografieren", route: [] },
-    { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", icon: "calendar", photoHint: "", route: ["buero"] },
+    { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", icon: "calendar", photoHint: "", route: ["buero"], defaultStatus: "offen" },
   ],
 
   recipients: [
@@ -453,19 +496,25 @@ window.DEMO_JOBS = function () {
     {
       id: "demo-1", demo: true, kind: "stoerung", scheduled: at(8, 0),
       customer: { name: "Fam. Huber", address: "Gentzgasse 12/4, 1180 Wien", phone: "+43 1 000 00 01" },
-      asset: { component: "therme", label: "Gas-Brennwerttherme", maker: "Vaillant ecoTEC plus", year: "2014" },
+      asset: { component: "therme", label: "Gas-Brennwerttherme", maker: "Vaillant ecoTEC plus", year: "2014",
+        history: [
+          { date: "2025-10-14", kind: "wartung", text: "Jahreswartung. Zündelektrode getauscht, CO 18 ppm, Anlagendruck 1,4 bar." },
+          { date: "2024-01-22", kind: "stoerung", text: "Störung F28 nach Gasunterbrechung, Gasarmatur geprüft, läuft wieder." },
+        ] },
       issue: "Therme geht immer wieder auf Störung, kein Warmwasser.",
     },
     {
       id: "demo-2", demo: true, kind: "wartung", scheduled: at(10, 30),
       customer: { name: "Novak, Petra", address: "Hauptstraße 41, 2340 Mödling", phone: "+43 660 000 00 02" },
-      asset: { component: "waermepumpe", label: "Luft-Wasser-Wärmepumpe", maker: "Daikin Altherma 3", year: "2021" },
+      asset: { component: "waermepumpe", label: "Luft-Wasser-Wärmepumpe", maker: "Daikin Altherma 3", year: "2021",
+        history: [{ date: "2025-11-18", kind: "wartung", text: "Verdampfer gereinigt, Schmutzfänger voll, Vorlauf 35 °C." }] },
       issue: "Jährliche Wartung laut Wartungsvertrag.",
     },
     {
       id: "demo-3", demo: true, kind: "reparatur", scheduled: at(13, 30),
       customer: { name: "Berger GmbH, Büro 2. OG", address: "Lerchenfelder Gürtel 9, 1070 Wien", phone: "+43 1 000 00 03" },
-      asset: { component: "boiler", label: "Elektro-Boiler 120 l", maker: "Austria Email", year: "2009" },
+      asset: { component: "boiler", label: "Elektro-Boiler 120 l", maker: "Austria Email", year: "2009",
+        history: [{ date: "2023-03-07", kind: "reparatur", text: "Schutzanode getauscht, Speicher entkalkt." }] },
       issue: "Sicherheitsventil tropft dauernd.",
     },
   ];
@@ -709,7 +758,7 @@ window.DEMO_JOBS = function () {
           }
           handlers.partial(interim);
         };
-        r.onerror = (e) => handlers.error(e.error === "not-allowed" ? "not_granted" : "upstream_error");
+        r.onerror = (e) => handlers.error(e.error === "not-allowed" ? "not_granted" : e.error === "audio-capture" ? "audio_conflict" : e.error === "no-speech" ? "no_speech" : "upstream_error");
         r.onend = () => { handlers.partial(""); handlers.state("idle", "stopped"); this._rec = null; };
         this._rec = r;
         try { r.start(); handlers.state("starting"); } catch (e) { handlers.error("upstream_error"); }
@@ -719,6 +768,39 @@ window.DEMO_JOBS = function () {
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }
       return Promise.resolve();
+    },
+  };
+
+  /* ---------- Original-Aufnahme: läuft neben der Erkennung mit (nur eigenständige App) ---------- */
+  const Recorder = {
+    supported: !!(typeof navigator !== "undefined" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") && !(typeof window !== "undefined" && window.claude),
+    _rec: null, _stream: null, _chunks: [], _t0: 0, _starting: null,
+    start() {
+      if (!this.supported || this._rec || this._starting) return;
+      this._chunks = [];
+      this._starting = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then((stream) => {
+        this._stream = stream;
+        const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+        const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : undefined);
+        rec.ondataavailable = (e) => { if (e.data && e.data.size) this._chunks.push(e.data); };
+        rec.start(1000); this._rec = rec; this._t0 = Date.now();
+      }).catch(() => { this._stream = null; }).finally(() => { this._starting = null; });
+    },
+    // liefert {data (dataURL), mime, ms} oder null
+    async stop() {
+      if (this._starting) await this._starting;
+      const rec = this._rec; if (!rec) return null;
+      this._rec = null;
+      const done = new Promise((res) => { rec.onstop = res; });
+      try { rec.stop(); } catch (e) { /* schon gestoppt */ }
+      await done;
+      if (this._stream) this._stream.getTracks().forEach((t) => t.stop());
+      this._stream = null;
+      const ms = Date.now() - this._t0;
+      if (!this._chunks.length || ms < 600) return null;
+      const blob = new Blob(this._chunks, { type: rec.mimeType || "audio/webm" });
+      const data = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(blob); });
+      return data ? { data, mime: blob.type, ms, at: new Date().toISOString() } : null;
     },
   };
 
@@ -743,7 +825,7 @@ window.DEMO_JOBS = function () {
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  window.Core = { Store, extract, normalize, Speech, compressImage, uid };
+  window.Core = { Store, extract, normalize, Speech, Recorder, compressImage, uid };
 })();
 
 /*
@@ -753,7 +835,7 @@ window.DEMO_JOBS = function () {
 (function () {
   "use strict";
   const P = window.PACK;
-  const { Store, extract, Speech, compressImage, uid } = window.Core;
+  const { Store, extract, Speech, Recorder, compressImage, uid } = window.Core;
   const $app = document.getElementById("app");
 
   /* ---------- Hilfen ---------- */
@@ -797,22 +879,24 @@ window.DEMO_JOBS = function () {
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+    arrow: '<path d="M5 19L19 5M9 5h10v10"/>',
   };
   const ic = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[n] || "") + "</svg>";
 
   /* ---------- Zustand ---------- */
   const S = {
     jobs: [], outbox: [], learned: {},
-    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "" },
+    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: true },
     view: "today", jobId: null, draft: null, sheet: null, toast: null,
-    listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null,
+    listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null, markup: null, importData: null,
   };
   const job = () => S.jobs.find((j) => j.id === S.jobId);
   async function save() {
     await Store.set("jobs", S.jobs); await Store.set("outbox", S.outbox);
     await Store.set("learned", S.learned); await Store.set("settings", S.settings);
   }
-  function go(view, extra) { Object.assign(S, { view, sheet: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
+  function go(view, extra) { Object.assign(S, { view, sheet: null, markup: null, viewer: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
 
   let toastTimer = null;
   function toast(text, undo) {
@@ -826,6 +910,8 @@ window.DEMO_JOBS = function () {
     S.listen = { target, t0: Date.now(), state: "starting" };
     S.partial = "";
     paintTalk();
+    const withAudio = target === "draft" && S.settings.recordAudio !== false && Recorder.supported;
+    const ended = () => { if (withAudio) finishRecording(); };
     Speech.start({
       partial: (t) => { S.partial = t || ""; const el = document.getElementById("partial"); if (el) el.textContent = S.partial; },
       final: (t) => onSpoken(target, t),
@@ -833,22 +919,39 @@ window.DEMO_JOBS = function () {
         if (!S.listen) return;
         S.listen.state = st;
         if (st === "idle") {
-          S.listen = null; S.partial = "";
+          S.listen = null; S.partial = ""; ended();
           if (reason === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
           else if (reason === "unavailable") { Speech.kind = "none"; toast("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen."); }
         }
         paintTalk();
       },
       error: (code) => {
-        S.listen = null; S.partial = ""; paintTalk();
-        if (code === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
+        if (!S.listen) return;
+        S.listen = null; S.partial = ""; paintTalk(); ended();
+        if (code === "audio_conflict" && withAudio) { S.settings.recordAudio = false; save(); toast("Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen."); }
+        else if (code === "no_speech") toast("Nichts gehört. Taste halten und deutlich reden.");
+        else if (code === "not_granted") toast("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen.");
         else if (code === "unavailable") { Speech.kind = "none"; toast("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen."); render(); }
         else if (code !== "stopped" && code !== "dismissed") toast("Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal.");
       },
     }, P.locale);
+    if (withAudio) Recorder.start();
     return true;
   }
   function stopListening() { if (S.listen) { Speech.stop(); } }
+  async function finishRecording() {
+    const clip = await Recorder.stop();
+    if (!clip || !S.draft) return;
+    S.draft.audio = S.draft.audio || [];
+    S.draft.audio.push(clip);
+    if (S.view === "capture" || S.view === "review") render();
+  }
+  const mmss = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  function audioList(list, delAction) {
+    if (!list || !list.length) return "";
+    return '<div class="audios">' + list.map((a, i) => '<div class="audio"><span class="small muted num">' + ic("mic").replace("<svg", '<svg width="16" height="16"') + " " + mmss(a.ms) + '</span><audio controls preload="none" src="' + a.data + '"></audio>' +
+      (delAction ? '<button class="iconbtn" style="width:44px;height:44px" data-a="' + delAction + '" data-i="' + i + '" aria-label="Aufnahme löschen">' + ic("trash") + "</button>" : "") + "</div>").join("") + "</div>";
+  }
   function paintTalk() {
     document.querySelectorAll("[data-talk]").forEach((b) => {
       const live = !!S.listen && S.listen.target === b.dataset.talk;
@@ -890,7 +993,8 @@ window.DEMO_JOBS = function () {
     e.fields.forEach((f) => lines.push("  " + f.label + ": " + f.value + (f.unit ? " " + f.unit : "")));
     e.materials.forEach((m) => lines.push("  Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label));
     if (e.text) lines.push("  Notiz: „" + e.text.trim() + "“");
-    if (e.photos.length) lines.push("  Fotos: " + e.photos.length);
+    if (e.photos.length) lines.push("  Fotos: " + e.photos.length + (e.photos.some((p) => p.marked) ? " (markiert)" : ""));
+    if ((e.audio || []).length) lines.push("  Sprachaufnahme: " + e.audio.length);
     return lines.join("\n");
   }
   function jobHead(j) {
@@ -905,23 +1009,66 @@ window.DEMO_JOBS = function () {
       const k = kindOf(j.kind);
       const st = j.closedAt ? '<span class="pill ok">' + ic("check") + "abgeschlossen</span>" : j.arrivedAt ? '<span class="pill accent">vor Ort seit ' + tFmt(j.arrivedAt) + "</span>" : "";
       const open = j.entries.filter((e) => e.status === "offen").length;
-      return '<button class="job k-' + esc(j.kind) + (j.closedAt ? " done" : "") + '" data-a="open" data-id="' + esc(j.id) + '">' +
+      return '<button class="job t-' + esc(k.tone || "accent") + (j.closedAt ? " done" : "") + '" data-a="open" data-id="' + esc(j.id) + '">' +
         '<span class="time num">' + tFmt(j.scheduled) + "</span>" +
         '<span class="who">' + esc(j.customer.name) + "</span>" +
         '<span class="where">' + esc(j.customer.address) + "</span>" +
-        '<span class="what"><span class="pill ' + (j.kind === "stoerung" ? "bad" : j.kind === "wartung" ? "water" : "accent") + '">' + esc(k.label) + "</span>" +
+        '<span class="what"><span class="pill ' + esc(k.tone || "accent") + '">' + esc(k.label) + "</span>" +
         '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + open + " offen</span>" : "") + (j.demo ? '<span class="pill">Beispiel</span>' : "") + "</span>" +
         "</button>";
     }).join("");
     return {
       top: '<div class="title"><h1>Heute</h1><div class="sub">' + esc(dFmt(new Date().toISOString())) + "</div></div>" + syncPill() +
         '<button class="iconbtn" data-a="settings" aria-label="Einstellungen">' + ic("gear") + "</button>",
-      main: '<section class="section"><div class="section-head"><h3>' + esc(P.labels.jobs) + " · " + jobs.length + "</h3></div>" +
+      main: openList() + '<section class="section"><div class="section-head"><h3>' + esc(P.labels.jobs) + " · " + jobs.length + "</h3></div>" +
         (list || '<div class="empty-state">Keine Einsätze für heute.</div>') + "</section>" +
         '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(P.labels.job) + " anlegen</button>" +
         '<p class="pack-note">Pack: ' + esc(P.name) + " · v" + esc(P.version) + "</p>",
       dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("camera") + "Erfassen · " + esc(next.customer.name) + "</button>" : "",
     };
+  }
+
+  function openList() {
+    const items = [];
+    S.jobs.forEach((j) => j.entries.forEach((e, i) => { if (e.status === "offen") items.push({ j, e, i }); }));
+    if (!items.length) return "";
+    items.sort((a, b) => a.e.at.localeCompare(b.e.at));
+    return '<section class="section"><div class="section-head"><h3>Offen · ' + items.length + '</h3></div><div class="openlist">' +
+      items.map(({ j, e }) => {
+        const fu = e.fields.find((f) => f.key === "folge");
+        const what = e.materials.length ? e.materials.map((m) => fmtQty(m.qty) + " " + m.unit + " " + m.label).join(", ") : (e.text || typeOf(e.type).label);
+        return '<button class="openitem" data-a="open" data-id="' + esc(j.id) + '"><span class="who">' + esc(j.customer.name) + '</span><span class="what">' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + " · " + esc(what.length > 70 ? what.slice(0, 68) + "…" : what) + "</span>" +
+          '<span class="meta">' + (fu ? '<span class="pill water">' + ic("calendar").replace("<svg", '<svg width="14" height="14"') + esc(fu.value) + "</span>" : "") +
+          e.route.map((r) => '<span class="pill">' + esc(recip(r).label) + "</span>").join("") + '<span class="small muted num">seit ' + esc(dShortOrTime(e.at)) + "</span></span></button>";
+      }).join("") + "</div></section>";
+  }
+  function dShortOrTime(iso) { return new Date(iso).toDateString() === new Date().toDateString() ? tFmt(iso) : dShort(iso); }
+  function entryCard(j, e, ri, opts) {
+    opts = opts || {};
+    const log = e.log || [];
+    return '<article class="entry"><div class="head"><b>' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + '</b><span class="small muted num">' + tFmt(e.at) + (e.by ? " · " + esc(e.by) : "") + "</span></div>" +
+      (e.photos.length ? '<div class="thumbs">' + e.photos.map((p, pi) => '<button class="thumbbtn" data-a="viewphoto" data-j="' + esc(j.id) + '" data-e="' + ri + '" data-p="' + pi + '" aria-label="Foto ansehen"><img alt="Foto" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + "</button>").join("") + "</div>" : "") +
+      '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
+      e.materials.map((m) => '<span class="chip-ro">' + ic("box").replace("<svg", '<svg width="14" height="14"') + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
+      (e.text ? '<div class="text">„' + esc(e.text.trim()) + "“</div>" : "") +
+      audioList(e.audio) +
+      '<div class="head"><span class="pills">' + (e.status === "offen" ? '<span class="pill accent">offen</span>' : '<span class="pill ok">erledigt</span>') +
+      e.route.map((r) => '<span class="pill water">' + ic("send").replace("<svg", '<svg width="14" height="14"') + esc(recip(r).label) + "</span>").join("") + "</span>" +
+      (opts.locked ? "" : '<button class="btn ghost" style="min-height:44px" data-a="delentry" data-i="' + ri + '" aria-label="Eintrag löschen">' + ic("trash") + "</button>") + "</div>" +
+      (log.length > 1 ? '<div class="small muted">Verlauf: ' + log.map((l) => esc(l.s) + " " + esc(dShortOrTime(l.at)) + (l.by ? " (" + esc(l.by) + ")" : "")).join(" → ") + "</div>" : "") +
+      (e.status === "offen" ? '<button class="btn" data-a="resolve" data-j="' + esc(j.id) + '" data-i="' + ri + '">' + ic("check") + "Als erledigt melden</button>" : "") +
+      "</article>";
+  }
+  function historyCard(j) {
+    const past = (j.asset.history || []).map((h) => ({ date: h.date, kind: h.kind, text: h.text }));
+    S.jobs.forEach((o) => {
+      if (o.id === j.id || !o.closedAt || o.customer.name !== j.customer.name || o.asset.label !== j.asset.label) return;
+      past.push({ date: o.closedAt, kind: o.kind, text: o.entries.map((e) => (e.component ? e.component.label + ": " : "") + (e.text || typeOf(e.type).label)).join(" · ").slice(0, 220) });
+    });
+    if (!past.length) return "";
+    past.sort((a, b) => b.date.localeCompare(a.date));
+    return '<details class="card history"' + (past.length <= 2 ? " open" : "") + '><summary><h3>' + esc(P.labels.history) + " · " + past.length + "</h3></summary>" +
+      past.map((h) => '<div class="hist"><span class="small num muted">' + esc(dShort(h.date)) + '</span><span class="pill">' + esc(kindOf(h.kind).label) + "</span><div>" + esc(h.text) + "</div></div>").join("") + "</details>";
   }
 
   /* ---------- Bildschirm: Einsatz ---------- */
@@ -931,17 +1078,7 @@ window.DEMO_JOBS = function () {
     const cl = P.checklists.find((c) => c.for.includes(j.asset.component));
     const clDone = j.checklist ? Object.values(j.checklist.items).filter((x) => x.s).length : 0;
     const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(j.customer.address);
-    const entries = j.entries.slice().reverse().map((e, idx) => {
-      const ri = j.entries.length - 1 - idx;
-      return '<article class="entry"><div class="head"><b>' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + '</b><span class="small muted num">' + tFmt(e.at) + "</span></div>" +
-        (e.photos.length ? '<div class="thumbs">' + e.photos.map((p) => '<img alt="Foto" src="' + p.data + '">').join("") + "</div>" : "") +
-        '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
-        e.materials.map((m) => '<span class="chip-ro">' + ic("box").replace("<svg", '<svg width="14" height="14"') + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
-        (e.text ? '<div class="text">„' + esc(e.text.trim()) + "“</div>" : "") +
-        '<div class="head"><span>' + (e.status === "offen" ? '<span class="pill accent">offen</span>' : '<span class="pill ok">erledigt</span>') + " " +
-        e.route.map((r) => '<span class="pill water">' + ic("send").replace("<svg", '<svg width="14" height="14"') + esc(recip(r).label) + "</span>").join(" ") + "</span>" +
-        (j.closedAt ? "" : '<button class="btn ghost" style="min-height:44px" data-a="delentry" data-i="' + ri + '" aria-label="Eintrag löschen">' + ic("trash") + "</button>") + "</div></article>";
-    }).join("");
+    const entries = j.entries.slice().reverse().map((e, idx) => entryCard(j, e, j.entries.length - 1 - idx, { locked: !!j.closedAt })).join("");
     return {
       top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
       main:
@@ -949,9 +1086,11 @@ window.DEMO_JOBS = function () {
         '<div class="links"><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + ic("pin") + "Route</a>" + (j.customer.phone ? '<a href="tel:' + esc(j.customer.phone.replace(/\s/g, "")) + '">' + ic("phone") + "Anrufen</a>" : "") + "</div></section>" +
         '<section class="card"><div class="section-head"><h3>' + esc(P.labels.asset) + "</h3></div>" +
         '<dl class="kv"><dt>Gerät</dt><dd>' + esc(j.asset.label) + "</dd><dt>Typ</dt><dd>" + esc(j.asset.maker || "–") + "</dd><dt>Baujahr</dt><dd class=\"num\">" + esc(j.asset.year || "–") + "</dd></dl>" +
-        (j.asset.photo ? '<div class="thumbs"><img alt="Typenschild" src="' + j.asset.photo.data + '"></div>' : "") +
-        (j.closedAt ? "" : '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? "Typenschild neu fotografieren" : esc(P.labels.assetPhotoHint)) + "</button>") + "</section>" +
+        (j.asset.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + j.asset.photo.data + '"></div>' : "") +
+        (j.closedAt ? "" : '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? esc(P.labels.assetPhoto) + " neu fotografieren" : esc(P.labels.assetPhotoHint)) + "</button>") + "</section>" +
+        historyCard(j) +
         '<section class="clock">' +
+        '<button class="btn ' + (j.departedAt ? "set" : "") + '" data-a="depart"' + (j.closedAt || j.arrivedAt ? " disabled" : "") + '><span>Losgefahren</span><b class="num">' + (j.departedAt ? tFmt(j.departedAt) : "jetzt") + "</b></button>" +
         '<button class="btn ' + (j.arrivedAt ? "set" : "") + '" data-a="arrive"' + (j.closedAt ? " disabled" : "") + '><span>Angekommen</span><b class="num">' + (j.arrivedAt ? tFmt(j.arrivedAt) : "jetzt") + "</b></button>" +
         '<button class="btn ' + (j.leftAt ? "set" : "") + '" data-a="leave"' + (j.closedAt || !j.arrivedAt ? " disabled" : "") + '><span>Arbeit fertig</span><b class="num">' + (j.leftAt ? tFmt(j.leftAt) : "jetzt") + "</b></button></section>" +
         (j.closedAt ? "" :
@@ -977,13 +1116,15 @@ window.DEMO_JOBS = function () {
       main:
         '<section class="toggles" aria-label="Art des Eintrags">' + P.entryTypes.map((x) => '<button class="toggle" data-a="settype" data-type="' + esc(x.id) + '" aria-pressed="' + (x.id === d.type) + '">' + ic(x.icon) + esc(x.label) + "</button>").join("") + "</section>" +
         (t.photoHint ? '<div class="hint">' + ic("info") + "<span>" + esc(t.photoHint) + "</span></div>" : "") +
-        '<section class="photos">' + d.photos.map((p, i) => '<div class="ph"><img alt="Foto ' + (i + 1) + '" src="' + p.data + '"><button data-a="delphoto" data-i="' + i + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") +
+        '<section class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' markieren"><img alt="" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") +
         '<button class="addphoto" data-a="photo">' + ic("camera") + "Foto</button></section>" +
+        (d.photos.length ? '<p class="small muted" style="margin:-6px 0 0">Foto antippen, um etwas einzukreisen oder einen Pfeil zu setzen.</p>' : "") +
         '<button class="talk" data-talk="draft" data-idle="' + esc(talkIdle) + '">' + ic("mic") + '<span>Sprechen</span><small class="tl">' + esc(talkIdle) + "</small></button>" +
         '<div class="partial" id="partial" aria-live="polite"></div>' +
+        audioList(d.audio, "delaudio") +
         '<label class="small muted" for="say">Gesagter Text · kann korrigiert werden</label>' +
-        '<textarea class="say" id="say" data-bind="draft.text" placeholder="z. B. „Therme Störung F28, Zündelektrode verschlissen, zwei Stück bestellen, Anlagendruck 1,2 bar, morgen Vormittag wiederkommen“">' + esc(d.text) + "</textarea>",
-      dock: '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length ? "" : " disabled") + ">" + ic("check") + "Weiter: Prüfen</button>",
+        '<textarea class="say" id="say" data-bind="draft.text" placeholder="' + esc(P.examples.capture) + '">' + esc(d.text) + "</textarea>",
+      dock: '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length || (d.audio || []).length ? "" : " disabled") + ">" + ic("check") + "Weiter: Prüfen</button>",
     };
   }
 
@@ -1009,7 +1150,7 @@ window.DEMO_JOBS = function () {
         ["erledigt", "offen"].map((s) => '<button class="toggle st-' + s + '" data-a="setstatus" data-s="' + s + '" aria-pressed="' + (r.status === s) + '">' + (s === "erledigt" ? ic("check") + "Erledigt" : ic("clock") + "Offen") + "</button>").join("") + "</div></section>" +
         '<section class="section"><h3>Weiterleiten an</h3><div class="toggles">' +
         P.recipients.map((x) => '<button class="toggle" data-a="route" data-r="' + esc(x.id) + '" aria-pressed="' + r.route.includes(x.id) + '">' + ic("send") + esc(x.label) + "</button>").join("") + "</div></section>" +
-        (d.text ? '<section class="card"><h3>Original-Sprachnotiz</h3><div class="text muted" style="font-style:italic">„' + esc(d.text.trim()) + "“</div></section>" : ""),
+        (d.text || (d.audio || []).length ? '<section class="card"><h3>Original-Sprachnotiz</h3>' + (d.text ? '<div class="text muted" style="font-style:italic">„' + esc(d.text.trim()) + "“</div>" : "") + audioList(d.audio) + "</section>" : ""),
       dock: '<button class="btn primary xl" data-a="saveentry">' + ic(r.route.length ? "send" : "check") + (r.route.length ? "Speichern & senden" : "Speichern") + "</button>",
     };
   }
@@ -1080,7 +1221,7 @@ window.DEMO_JOBS = function () {
       top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(cl.label) + '</h1><div class="sub">' + esc(j.customer.name) + " · " + done + " von " + cl.items.length + "</div></div>" + syncPill(),
       main:
         '<div class="progress" aria-hidden="true"><i style="width:' + Math.round(done / cl.items.length * 100) + '%"></i></div>' +
-        (Speech.available() ? '<button class="talk" style="min-height:96px" data-talk="check" data-idle="Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“">' + ic("mic") + '<small class="tl">Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“</small></button><div class="partial" id="partial"></div>' : "") +
+        (Speech.available() ? '<button class="talk" style="min-height:96px" data-talk="check" data-idle="' + esc(P.examples.checklist) + '">' + ic("mic") + '<small class="tl">' + esc(P.examples.checklist) + '</small></button><div class="partial" id="partial"></div>' : "") +
         cl.items.map((x) => {
           const v = it[x.id] || {};
           return '<div class="check"><div class="q">' + esc(x.label) + "</div>" +
@@ -1113,6 +1254,7 @@ window.DEMO_JOBS = function () {
       top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Abschluss</h1><div class="sub">' + esc(k.report) + " · " + esc(j.customer.name) + "</div></div>" + syncPill(),
       main:
         '<section class="card"><dl class="kv">' +
+        (j.departedAt ? "<dt>Losgefahren</dt><dd class=\"num\">" + tFmt(j.departedAt) + "</dd><dt>Fahrzeit</dt><dd class=\"num\"><b>" + dur(j.departedAt, j.arrivedAt) + "</b></dd>" : "") +
         "<dt>Angekommen</dt><dd class=\"num\">" + tFmt(j.arrivedAt) + "</dd><dt>Arbeit fertig</dt><dd class=\"num\">" + tFmt(j.leftAt || (j.arrivedAt ? new Date().toISOString() : null)) + "</dd>" +
         "<dt>Arbeitszeit</dt><dd class=\"num\"><b>" + dur(j.arrivedAt, j.leftAt || new Date().toISOString()) + "</b></dd>" +
         "<dt>Einträge</dt><dd>" + j.entries.length + " · Fotos " + j.entries.reduce((s, e) => s + e.photos.length, 0) + "</dd>" +
@@ -1162,7 +1304,14 @@ window.DEMO_JOBS = function () {
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
         '<section class="card"><h3>Gerät</h3><dl class="kv"><dt>Speicher</dt><dd>' + esc(Store.kind) + "</dd><dt>Sprache</dt><dd>" +
         esc({ dictation: "claude.ai-Diktat", webspeech: "Spracherkennung des Browsers", none: "Mikrofon der Tastatur" }[Speech.kind]) +
-        "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>Gelernt</dt><dd>" + Object.keys(S.learned).length + " Korrekturen</dd></dl></section>" +
+        "</dd><dt>Pack</dt><dd>" + esc(P.name) + " · v" + esc(P.version) + "</dd><dt>Gelernt</dt><dd>" + Object.keys(S.learned).length + " Korrekturen</dd></dl>" +
+        (Recorder.supported ? '<button class="toggle" data-a="togglerec" aria-pressed="' + (s.recordAudio !== false) + '">' + ic("mic") + "Original-Aufnahme mitspeichern</button>" +
+          '<p class="small muted" style="margin:0">Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.</p>' : "") + "</section>" +
+        '<section class="card"><h3>Sichern und an das Büro geben</h3>' +
+        '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + 'Sicherung speichern</button><button class="btn" data-a="exportcsv">' + ic("box") + "Materialliste (CSV)</button></div>" +
+        (S.importData ? '<p>Sicherung vom ' + esc(dShort(S.importData.at)) + " mit " + S.importData.jobs.length + " Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.</p>" +
+          '<div class="row"><button class="btn" data-a="import0">Abbrechen</button><button class="btn primary" data-a="import2">Ja, einspielen</button></div>'
+          : '<button class="btn ghost" data-a="import1">' + ic("tray") + "Sicherung einspielen</button>") + "</section>" +
         '<section class="card"><h3>Daten</h3>' + (S.confirmReset
           ? '<p>Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?</p><div class="row"><button class="btn" data-a="reset0">Abbrechen</button><button class="btn primary" data-a="reset2">Ja, alles löschen</button></div>'
           : '<button class="btn" data-a="reset1">' + ic("trash") + "Beispieldaten neu laden</button>") + "</section>",
@@ -1191,9 +1340,10 @@ window.DEMO_JOBS = function () {
   const views = { today: vToday, job: vJob, capture: vCapture, review: vReview, checklist: vChecklist, finish: vFinish, outbox: vOutbox, settings: vSettings, newjob: vNewJob };
   function render() {
     const v = (views[S.view] || vToday)();
-    $app.innerHTML = '<header class="top">' + v.top + "</header><main>" + v.main + "</main>" + (v.dock ? '<div class="dock">' + v.dock + "</div>" : "") + vSheet() + '<div id="toastbox"></div>';
+    $app.innerHTML = '<header class="top">' + v.top + "</header><main>" + v.main + "</main>" + (v.dock ? '<div class="dock">' + v.dock + "</div>" : "") + vSheet() + vMarkup() + vViewer() + '<div id="toastbox"></div>';
     renderToast(); paintTalk();
     if (S.view === "finish") initSig();
+    if (S.markup) initMarkup();
   }
   function renderToast() {
     const b = document.getElementById("toastbox"); if (!b) return;
@@ -1201,7 +1351,77 @@ window.DEMO_JOBS = function () {
   }
   function updateDock() {
     const b = document.getElementById("to-review");
-    if (b && S.draft) b.disabled = !(S.draft.text.trim() || S.draft.photos.length);
+    if (b && S.draft) b.disabled = !(S.draft.text.trim() || S.draft.photos.length || (S.draft.audio || []).length);
+  }
+
+  /* ---------- Foto markieren ---------- */
+  function vMarkup() {
+    const m = S.markup; if (!m || !S.draft) return "";
+    const p = S.draft.photos[m.i];
+    const tool = (t, label, icon) => '<button class="toggle" data-a="mkTool" data-t="' + t + '" aria-pressed="' + (m.tool === t) + '">' + ic(icon) + label + "</button>";
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-label="Foto markieren">' +
+      '<div class="ov-top"><button class="iconbtn" data-a="mkCancel" aria-label="Abbrechen">' + ic("x") + '</button><h2>Markieren</h2><span style="flex:1"></span><button class="iconbtn" data-a="mkUndo" aria-label="Letzten Strich zurück">' + ic("undo") + "</button></div>" +
+      '<div class="ov-stage"><canvas id="mkcanvas"></canvas></div>' +
+      '<div class="ov-bar"><div class="toggles">' + tool("pen", "Einkreisen", "pen") + tool("arrow", "Pfeil", "arrow") +
+      (p.orig ? '<button class="toggle" data-a="mkReset">' + ic("undo") + "Original</button>" : "") + "</div>" +
+      '<button class="btn primary xl" data-a="mkSave">' + ic("check") + "Übernehmen</button></div></div>";
+  }
+  let mk = null;
+  function initMarkup() {
+    const c = document.getElementById("mkcanvas"); if (!c) return;
+    const p = S.draft.photos[S.markup.i];
+    const img = new Image();
+    img.onload = () => {
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      mk = { c, g: c.getContext("2d"), img, lw: Math.max(6, Math.round(Math.max(c.width, c.height) / 110)) };
+      sizeMarkup(); drawMarkup();
+    };
+    img.src = p.data;
+    const pos = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) }; };
+    let cur = null;
+    c.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); c.setPointerCapture(e.pointerId);
+      const pt = pos(e); cur = S.markup.tool === "arrow" ? { type: "arrow", a: pt, b: pt } : { type: "pen", pts: [pt] };
+      S.markup.strokes.push(cur); drawMarkup();
+    });
+    c.addEventListener("pointermove", (e) => { if (!cur) return; const pt = pos(e); if (cur.type === "arrow") cur.b = pt; else cur.pts.push(pt); drawMarkup(); });
+    const end = () => { if (cur && cur.type === "pen" && cur.pts.length < 2) S.markup.strokes.pop(); cur = null; drawMarkup(); };
+    c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+  }
+  // Bild so groß wie möglich, aber ganz sichtbar zwischen Kopfzeile und Werkzeugleiste
+  function sizeMarkup() {
+    if (!mk || !mk.c.isConnected) return;
+    const st = mk.c.parentElement; const sw = st.clientWidth - 16, sh = st.clientHeight - 16;
+    const sc = Math.min(sw / mk.c.width, sh / mk.c.height);
+    mk.c.style.width = Math.floor(mk.c.width * sc) + "px"; mk.c.style.height = Math.floor(mk.c.height * sc) + "px";
+  }
+  window.addEventListener("resize", () => { if (S.markup) sizeMarkup(); });
+  function drawMarkup() {
+    if (!mk || !S.markup) return;
+    const { g, img, lw, c } = mk;
+    g.drawImage(img, 0, 0, c.width, c.height);
+    g.lineCap = "round"; g.lineJoin = "round";
+    S.markup.strokes.forEach((st) => {
+      // weißer Rand unter Rot, damit die Markierung auf jedem Hintergrund lesbar bleibt
+      [["#ffffff", lw + Math.round(lw * 0.6)], ["#e3120b", lw]].forEach(([col, w]) => {
+        g.strokeStyle = col; g.fillStyle = col; g.lineWidth = w;
+        if (st.type === "pen") {
+          g.beginPath(); st.pts.forEach((pt, i) => (i ? g.lineTo(pt.x, pt.y) : g.moveTo(pt.x, pt.y))); g.stroke();
+        } else {
+          const { a, b } = st; const ang = Math.atan2(b.y - a.y, b.x - a.x); const head = lw * 4;
+          g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+          g.beginPath(); g.moveTo(b.x, b.y);
+          g.lineTo(b.x - head * Math.cos(ang - 0.45), b.y - head * Math.sin(ang - 0.45));
+          g.lineTo(b.x - head * Math.cos(ang + 0.45), b.y - head * Math.sin(ang + 0.45));
+          g.closePath(); g.fill(); if (col === "#ffffff") g.stroke();
+        }
+      });
+    });
+  }
+  function vViewer() {
+    const v = S.viewer; if (!v) return "";
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-label="Foto"><div class="ov-top"><button class="iconbtn" data-a="viewClose" aria-label="Schließen">' + ic("x") + '</button><h2>' + (v.showOrig ? "Original" : "Foto") + '</h2><span style="flex:1"></span>' +
+      (v.orig ? '<button class="toggle" data-a="viewOrig" aria-pressed="' + v.showOrig + '">Original zeigen</button>' : "") + '</div><div class="ov-stage"><img alt="Foto" src="' + (v.showOrig ? v.orig : v.src) + '"></div></div>';
   }
 
   /* ---------- Unterschrift ---------- */
@@ -1236,6 +1456,18 @@ window.DEMO_JOBS = function () {
       } catch (e) { toast("Foto konnte nicht gelesen werden."); }
     }
     render();
+  });
+  const importInput = document.createElement("input");
+  importInput.type = "file"; importInput.accept = "application/json,.json"; importInput.hidden = true;
+  document.body.appendChild(importInput);
+  importInput.addEventListener("change", async () => {
+    const f = importInput.files && importInput.files[0]; importInput.value = ""; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (d.app !== "feldapp" || !Array.isArray(d.jobs)) throw new Error("falsches Format");
+      if (d.pack !== P.id) { toast("Diese Sicherung gehört zu einem anderen Pack (" + d.pack + ")."); return; }
+      S.importData = d; render();
+    } catch (e) { toast("Diese Datei ist keine Sicherung der Feld-App."); }
   });
   function pickPhoto(target) { photoTarget = target; fileInput.multiple = target === "draft"; fileInput.click(); }
 
@@ -1280,6 +1512,7 @@ window.DEMO_JOBS = function () {
     y = 12; txt(S.settings.company || P.labels.company, 10, true, "#566875");
     txt(k.report, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · Monteur: " + S.settings.tech : ""), 10, false, "#566875"); rule();
     kv([[P.labels.customer, j.customer.name], ["Adresse", j.customer.address], ["Telefon", j.customer.phone || "–"], [P.labels.asset, j.asset.label + (j.asset.maker ? " · " + j.asset.maker : "") + (j.asset.year ? " · Bj. " + j.asset.year : "")], ["Anliegen", j.issue || "–"],
+      ...(j.departedAt ? [["Losgefahren", tFmt(j.departedAt)], ["Fahrzeit", dur(j.departedAt, j.arrivedAt)]] : []),
       ["Angekommen", tFmt(j.arrivedAt)], ["Arbeit fertig", tFmt(j.leftAt)], ["Arbeitszeit", dur(j.arrivedAt, j.leftAt)]]);
     rule();
     txt("Befunde und Arbeiten", 13, true);
@@ -1288,6 +1521,8 @@ window.DEMO_JOBS = function () {
       e.fields.forEach((f) => txt("    " + f.label + ": " + f.value + (f.unit ? " " + f.unit : ""), 10));
       e.materials.forEach((m) => txt("    Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label, 10));
       if (e.text) txt("    „" + e.text.trim() + "“", 9.5, false, "#566875");
+      if ((e.audio || []).length) txt("    Sprachaufnahme liegt vor (" + e.audio.map((a) => mmss(a.ms)).join(", ") + ")", 9, false, "#566875");
+      if ((e.log || []).length > 1) txt("    Verlauf: " + e.log.map((l) => l.s + " " + dShort(l.at) + " " + tFmt(l.at)).join(", dann "), 9, false, "#566875");
       y += 1.5;
     });
     if (!j.entries.length) txt("Keine Einträge.", 10, false, "#566875");
@@ -1302,11 +1537,16 @@ window.DEMO_JOBS = function () {
     if (photos.length) {
       rule(); txt("Fotos", 13, true);
       const cols = 3, gap = 4, pw = (CW - gap * (cols - 1)) / cols;
+      const fitH = (p) => Math.min(70, pw * (p.h / p.w));
+      const rowH = (start) => Math.max(...photos.slice(start - (start % cols), start - (start % cols) + cols).map(fitH));
       photos.forEach((p, i) => {
-        const ph = pw * (p.h / p.w); if (i % cols === 0) need(Math.min(ph, 70) + gap);
-        const x = M + (i % cols) * (pw + gap);
-        try { doc.addImage(p.data, "JPEG", x, y, pw, Math.min(ph, 70)); } catch (e) { /* Bild überspringen */ }
-        if (i % cols === cols - 1 || i === photos.length - 1) y += Math.min(ph, 70) + gap;
+        // Seitenverhältnis behalten: in ein Feld pw x 70 mm einpassen
+        const boxH = 70, ratio = p.h / p.w;
+        const w = ratio * pw > boxH ? boxH / ratio : pw, h = w * ratio;
+        if (i % cols === 0) need(rowH(i) + gap);
+        const x = M + (i % cols) * (pw + gap) + (pw - w) / 2;
+        try { doc.addImage(p.data, "JPEG", x, y, w, h); } catch (e) { /* Bild überspringen */ }
+        if (i % cols === cols - 1 || i === photos.length - 1) y += rowH(i - (i % cols)) + gap;
       });
     }
     rule(); need(48); txt("Unterschrift " + P.labels.customer, 11, true);
@@ -1330,7 +1570,7 @@ window.DEMO_JOBS = function () {
     settings: () => go("settings", { confirmReset: false }),
     capture: (el) => {
       const j = S.jobs.find((x) => x.id === (el.dataset.id || S.jobId));
-      const type = el.dataset.type || (j.kind === "wartung" ? "messung" : "befund");
+      const type = el.dataset.type || kindOf(j.kind).firstEntry || P.entryTypes[0].id;
       go("capture", { jobId: j.id, draft: { type, photos: [], text: "" } });
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
@@ -1343,7 +1583,7 @@ window.DEMO_JOBS = function () {
     backcapture: () => go("capture"),
     review: () => {
       const d = S.draft, j = job(), t = typeOf(d.type);
-      const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: d.type === "material", defaultRoute: t.route, defaultStatus: d.type === "material" || d.type === "folge" ? "offen" : "erledigt" });
+      const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt" });
       d.rev = { component: ex.component, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
       go("review");
     },
@@ -1392,7 +1632,8 @@ window.DEMO_JOBS = function () {
     route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
     saveentry: () => {
       const d = S.draft, r = d.rev, j = job();
-      const e = { id: uid(), at: new Date().toISOString(), by: S.settings.tech || "", type: d.type, photos: d.photos, text: d.text, component: r.component, fields: r.fields, materials: r.materials, status: r.status, route: r.route.slice() };
+      const now = new Date().toISOString();
+      const e = { id: uid(), at: now, by: S.settings.tech || "", type: d.type, photos: d.photos, audio: d.audio || [], text: d.text, component: r.component, fields: r.fields, materials: r.materials, status: r.status, route: r.route.slice(), log: [{ at: now, s: r.status, by: S.settings.tech || "" }] };
       j.entries.push(e);
       if (!j.arrivedAt) j.arrivedAt = e.at;
       r.route.forEach((to) => {
@@ -1408,7 +1649,54 @@ window.DEMO_JOBS = function () {
       const j = job(), i = +el.dataset.i; const [e] = j.entries.splice(i, 1); save(); render();
       undoFn = () => { j.entries.splice(i, 0, e); save(); render(); }; toast("Eintrag gelöscht", true);
     },
+    depart: () => { const j = job(); j.departedAt = new Date().toISOString(); save(); render(); },
     arrive: () => { const j = job(); j.arrivedAt = new Date().toISOString(); save(); render(); },
+    resolve: (el) => {
+      const j = S.jobs.find((x) => x.id === el.dataset.j); const e = j.entries[+el.dataset.i];
+      const at = new Date().toISOString();
+      e.log = (e.log && e.log.length ? e.log : [{ at: e.at, s: e.status, by: e.by || "" }]);
+      e.log.push({ at, s: "erledigt", by: S.settings.tech || "" });
+      e.status = "erledigt"; save(); render();
+      undoFn = () => { e.log.pop(); e.status = "offen"; save(); render(); }; toast("Als erledigt gemeldet", true);
+    },
+    delaudio: (el) => {
+      const i = +el.dataset.i; const [a] = S.draft.audio.splice(i, 1); render();
+      undoFn = () => { S.draft.audio.splice(i, 0, a); render(); }; toast("Aufnahme entfernt", true);
+    },
+    markup: (el) => { S.markup = { i: +el.dataset.i, tool: "pen", strokes: [] }; render(); },
+    mkTool: (el) => { S.markup.tool = el.dataset.t; render(); },
+    mkUndo: () => { S.markup.strokes.pop(); drawMarkup(); },
+    mkCancel: () => { S.markup = null; render(); },
+    mkReset: () => { const p = S.draft.photos[S.markup.i]; if (p.orig) { p.data = p.orig; delete p.orig; p.marked = false; } S.markup = null; render(); },
+    mkSave: () => {
+      const m = S.markup, p = S.draft.photos[m.i];
+      if (m.strokes.length) { const c = document.getElementById("mkcanvas"); p.orig = p.orig || p.data; p.data = c.toDataURL("image/jpeg", 0.8); p.marked = true; }
+      S.markup = null; render();
+    },
+    viewphoto: (el) => {
+      const j = S.jobs.find((x) => x.id === el.dataset.j); const p = j.entries[+el.dataset.e].photos[+el.dataset.p];
+      S.viewer = { src: p.data, orig: p.orig || null, showOrig: false }; render();
+    },
+    viewOrig: () => { S.viewer.showOrig = !S.viewer.showOrig; render(); },
+    viewClose: () => { S.viewer = null; render(); },
+    togglerec: () => { S.settings.recordAudio = S.settings.recordAudio === false; save(); render(); },
+    exportjson: async () => {
+      const data = JSON.stringify({ app: "feldapp", pack: P.id, packVersion: P.version, at: new Date().toISOString(), jobs: S.jobs, outbox: S.outbox, learned: S.learned, settings: S.settings });
+      await deliverFile(new Blob([data], { type: "application/json" }), "Sicherung_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", "Sicherung der Feld-App");
+    },
+    exportcsv: async () => {
+      const rows = [["Datum", P.labels.customer, "Adresse", "Artikel", "Menge", "Einheit", "Status", "Notiz"]];
+      S.jobs.forEach((j) => j.entries.forEach((e) => e.materials.forEach((m) => rows.push([dShort(e.at), j.customer.name, j.customer.address, m.label, fmtQty(m.qty), m.unit, e.status, (e.text || "").trim()]))));
+      if (rows.length === 1) { toast("Noch kein Material erfasst."); return; }
+      const csv = "\ufeff" + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(";")).join("\r\n");
+      await deliverFile(new Blob([csv], { type: "text/csv" }), "Material_" + new Date().toISOString().slice(0, 10) + ".csv", "Materialliste");
+    },
+    import1: () => { importInput.click(); },
+    import0: () => { S.importData = null; render(); },
+    import2: async () => {
+      const d = S.importData; S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; Object.assign(S.settings, d.settings || {});
+      S.importData = null; await save(); go("today"); toast("Sicherung eingespielt");
+    },
     leave: () => { const j = job(); j.leftAt = new Date().toISOString(); save(); render(); },
     checklist: () => go("checklist"),
     checkset: (el) => {
@@ -1427,7 +1715,7 @@ window.DEMO_JOBS = function () {
       if (!j.leftAt) j.leftAt = new Date().toISOString();
       j.closedAt = new Date().toISOString();
       const mats = aggregateMaterials(j); const k = kindOf(j.kind);
-      const body = jobHead(j) + "\n\nAngekommen " + tFmt(j.arrivedAt) + " · fertig " + tFmt(j.leftAt) + " · Arbeitszeit " + dur(j.arrivedAt, j.leftAt) +
+      const body = jobHead(j) + "\n\n" + (j.departedAt ? "Losgefahren " + tFmt(j.departedAt) + " · Fahrzeit " + dur(j.departedAt, j.arrivedAt) + "\n" : "") + "Angekommen " + tFmt(j.arrivedAt) + " · fertig " + tFmt(j.leftAt) + " · Arbeitszeit " + dur(j.arrivedAt, j.leftAt) +
         "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\nMaterial gesamt:\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (zu bestellen)" : "")).join("\n") : "") +
         "\n\nUnterschrieben von " + (j.signer || "Kunde") + " um " + tFmt(j.signedAt) + ". " + k.report + " als PDF im Anhang.";
       queue("buero", k.report + ": " + j.customer.name + " · zur Verrechnung", body, j.id, j.id);
@@ -1502,6 +1790,8 @@ window.DEMO_JOBS = function () {
     if (Date.now() - S.listen.t0 > 650) stopListening();
   });
   document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && S.markup) { S.markup = null; render(); return; }
+    if (ev.key === "Escape" && S.viewer) { S.viewer = null; render(); return; }
     if (ev.key === "Escape" && S.sheet) A.closesheet(null);
     const b = ev.target.closest && ev.target.closest("[data-talk]");
     if (b && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); if (S.listen) stopListening(); else startListening(b.dataset.talk); }
@@ -1518,6 +1808,9 @@ window.DEMO_JOBS = function () {
     S.outbox = await Store.get("outbox", []);
     S.learned = await Store.get("learned", {});
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
+    // Beispiel-Einsätze aus einer älteren Version um neue Beispielfelder ergänzen
+    const fresh = window.DEMO_JOBS();
+    S.jobs.forEach((j) => { const f = j.demo && fresh.find((x) => x.id === j.id); if (f && !j.asset.history && f.asset.history) j.asset.history = f.asset.history; });
     // Beispiel-Einsätze auf heute ziehen, damit „Heute“ nie leer ist
     const today = new Date().toDateString();
     S.jobs.forEach((j) => { if (j.demo && !j.arrivedAt && new Date(j.scheduled).toDateString() !== today) { const d = new Date(j.scheduled), n = new Date(); n.setHours(d.getHours(), d.getMinutes(), 0, 0); j.scheduled = n.toISOString(); } });

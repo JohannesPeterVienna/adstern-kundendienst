@@ -1,0 +1,10 @@
+{
+  "name": "adstern-kundendienst",
+  "private": true,
+  "description": "SHK Kundendienst Feld-App (Prototyp)",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "python3 build.py",
+    "start": "cd docs && python3 -m http.server 8080"
+  }
+}
