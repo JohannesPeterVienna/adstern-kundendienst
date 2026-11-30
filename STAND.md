@@ -28,11 +28,10 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 ## Was nach außen ging
 - 30.11.2026 23:50 (Wien): App-Eintrag „Servicebericht für SHK“ in App Store Connect angelegt (Bundle ID at.adstern.servicebericht, SKU servicebericht-shk, Deutsch), nach Johannes' Ja auf der Karte.
 - 30.11.2026 23:52: iOS-Build 1.0.0 (1) zu App Store Connect/TestFlight hochgeladen (Stand 6f259c0). Keine Einreichung zur Prüfung.
-- Android: AAB 1.0.0 (1) signiert mit Upload-Schlüssel `_schluessel/servicebericht/upload.jks` (SHA-256 BB:5E:6B:…:E6:E2), liegt in `_builds/servicebericht/`; Manifest nur INTERNET, RECORD_AUDIO. Noch nicht bei Google (App fehlt in der Play Console).
+- Android: AAB 1.0.0 (1) signiert mit Upload-Schlüssel `_schluessel/servicebericht/upload.jks` (SHA-256 BB:5E:6B:…:E6:E2), liegt in `_builds/servicebericht/`; Manifest nur INTERNET, RECORD_AUDIO. In der Play Console am 30.11. 23:57 angelegt (Deutsch, App, kostenlos, Erklärungen bestätigt auf Johannes' ausdrückliche Anweisung) und per API in den internen Test geladen: versionCode 1, Release „completed“ (Werkzeug `_werkzeug/sb-play-intern.py`).
+- 30.11.2026 23:56: PR #5 und #6 nach main (fast-forward 3daf9a1), auf Johannes' getipptes Ja.
 
 ## Worauf gewartet wird
-- Johannes: getipptes „Ja, PR #5 und #6 nach main“ (Karten-Klick reicht der Sicherung nicht); dann sind Datenschutz- und Support-URL live.
-- Johannes: App in der Play Console anlegen (Richtlinien-Erklärungen sind rechtsverbindlich). Danach lädt Claude das AAB in den internen Test.
 - Apple-Regel „nur eine neue App in Prüfung“: Lipödem / Kaution prüfen, bevor bei Apple eingereicht wird (TestFlight-Upload ist davon nicht betroffen).
 
 ## Nächster Schritt
