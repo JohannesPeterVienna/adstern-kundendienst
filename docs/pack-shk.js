@@ -9,6 +9,16 @@ window.PACK = {
   name: "SHK · Kundendienst",
   locale: "de-AT",
 
+  // Marke dieser Ausgabe (Wortmarke in zwei Farben: Vorlauf-Rot und Rücklauf-Blau)
+  brand: { parts: ["Vor", "lauf"], sub: "Kundendienst" },
+
+  // Gewerk-Marker: Strich links an der Einsatzkarte + Symbol. marker = Farbname aus styles.css
+  trades: [
+    { id: "heizung", label: "Heizung · Warmwasser", marker: "accent", icon: "flame" },
+    { id: "sanitaer", label: "Sanitär · Kaltwasser", marker: "cold", icon: "drop" },
+    { id: "klima", label: "Klima · Kälte", marker: "clima", icon: "snow" },
+  ],
+
   labels: {
     job: "Einsatz",
     jobs: "Einsätze",
@@ -27,9 +37,10 @@ window.PACK = {
   },
 
   jobKinds: [
+    // tone "bad" = Magenta mit Warndreieck (nur für Störungen)
     { id: "stoerung", label: "Störung", report: "Störungsbericht", tone: "bad", firstEntry: "befund" },
-    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll", tone: "water", firstEntry: "messung" },
-    { id: "reparatur", label: "Reparatur", report: "Servicebericht", tone: "accent", firstEntry: "befund" },
+    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll", firstEntry: "messung" },
+    { id: "reparatur", label: "Reparatur", report: "Servicebericht", firstEntry: "befund" },
   ],
 
   entryTypes: [
@@ -48,19 +59,24 @@ window.PACK = {
 
   // Bauteile (für die Zuordnung „worum geht's“)
   components: [
-    { id: "therme", label: "Gastherme", syn: ["therme", "gastherme", "kombitherme", "brennwerttherme", "heizgerät", "heizgerat", "gasgerät"] },
-    { id: "kessel", label: "Kessel", syn: ["kessel", "gaskessel", "ölkessel", "pelletskessel", "heizkessel"] },
-    { id: "waermepumpe", label: "Wärmepumpe", syn: ["wärmepumpe", "warmepumpe", "luftwärmepumpe", "wp", "außeneinheit", "aussengerät", "außengerät"] },
-    { id: "boiler", label: "Boiler", syn: ["boiler", "speicher", "warmwasserspeicher", "warmwasserbereiter", "durchlauferhitzer"] },
-    { id: "pumpe", label: "Umwälzpumpe", syn: ["umwälzpumpe", "heizungspumpe", "pumpe"] },
-    { id: "mag", label: "Ausdehnungsgefäß", syn: ["ausdehnungsgefäß", "ausdehnungsgefäss", "ausdehnungsgefass", "expansionsgefäß", "expansionsgefäss", "mag"] },
-    { id: "sv", label: "Sicherheitsventil", syn: ["sicherheitsventil", "überdruckventil"] },
-    { id: "dwv", label: "Umschaltventil", syn: ["dreiwegeventil", "3-wege-ventil", "umschaltventil", "vorrangventil"] },
-    { id: "regelung", label: "Regelung", syn: ["regelung", "raumthermostat", "thermostat", "raumregler", "steuerung"] },
-    { id: "heizkoerper", label: "Heizkörper", syn: ["heizkörper", "heizkorper", "radiator"] },
-    { id: "fbh", label: "Fußbodenheizung", syn: ["fußbodenheizung", "fussbodenheizung", "verteiler", "heizkreisverteiler"] },
-    { id: "klima", label: "Klimagerät", syn: ["klimagerät", "klimaanlage", "split", "klima"] },
-    { id: "abgas", label: "Abgasanlage", syn: ["abgasleitung", "abgasrohr", "kamin", "rauchfang", "luft-abgas"] },
+    { id: "therme", trade: "heizung", label: "Gastherme", syn: ["therme", "gastherme", "kombitherme", "brennwerttherme", "heizgerät", "heizgerat", "gasgerät"] },
+    { id: "kessel", trade: "heizung", label: "Kessel", syn: ["kessel", "gaskessel", "ölkessel", "pelletskessel", "heizkessel"] },
+    { id: "waermepumpe", trade: "heizung", label: "Wärmepumpe", syn: ["wärmepumpe", "warmepumpe", "luftwärmepumpe", "wp", "außeneinheit", "aussengerät", "außengerät"] },
+    { id: "boiler", trade: "heizung", label: "Boiler", syn: ["boiler", "speicher", "warmwasserspeicher", "warmwasserbereiter", "durchlauferhitzer"] },
+    { id: "pumpe", trade: "heizung", label: "Umwälzpumpe", syn: ["umwälzpumpe", "heizungspumpe", "pumpe"] },
+    { id: "mag", trade: "heizung", label: "Ausdehnungsgefäß", syn: ["ausdehnungsgefäß", "ausdehnungsgefäss", "ausdehnungsgefass", "expansionsgefäß", "expansionsgefäss", "mag"] },
+    { id: "sv", trade: "heizung", label: "Sicherheitsventil", syn: ["sicherheitsventil", "überdruckventil"] },
+    { id: "dwv", trade: "heizung", label: "Umschaltventil", syn: ["dreiwegeventil", "3-wege-ventil", "umschaltventil", "vorrangventil"] },
+    { id: "regelung", trade: "heizung", label: "Regelung", syn: ["regelung", "raumthermostat", "thermostat", "raumregler", "steuerung"] },
+    { id: "heizkoerper", trade: "heizung", label: "Heizkörper", syn: ["heizkörper", "heizkorper", "radiator"] },
+    { id: "fbh", trade: "heizung", label: "Fußbodenheizung", syn: ["fußbodenheizung", "fussbodenheizung", "verteiler", "heizkreisverteiler"] },
+    { id: "klima", trade: "klima", label: "Klimagerät", syn: ["klimagerät", "klimagerat", "klimaanlage", "split", "klima", "innengerät", "innengerat"] },
+    { id: "spuelkasten", trade: "sanitaer", label: "WC-Spülkasten", syn: ["spülkasten", "spulkasten", "unterputzspülkasten", "wc-spülung", "klo", "rinnt nach"] },
+    { id: "armatur", trade: "sanitaer", label: "Armatur", syn: ["armatur", "mischbatterie", "einhandmischer", "wasserhahn", "brausegarnitur", "thermostatbatterie"] },
+    { id: "abfluss", trade: "sanitaer", label: "Abfluss", syn: ["abfluss", "verstopft", "verstopfung", "abwasser"] },
+    { id: "wasserleitung", trade: "sanitaer", label: "Wasserleitung", syn: ["wasserleitung", "kaltwasserleitung", "rohrbruch", "wasserschaden"] },
+    { id: "druckminderer", trade: "sanitaer", label: "Druckminderer / Hauswasserstation", syn: ["druckminderer", "hauswasserstation", "rückspülfilter", "ruckspulfilter"] },
+    { id: "abgas", trade: "heizung", label: "Abgasanlage", syn: ["abgasleitung", "abgasrohr", "kamin", "rauchfang", "luft-abgas"] },
   ],
 
   // Material / Artikel (für die Materialliste und die Lagerbestellung)
@@ -85,6 +101,9 @@ window.PACK = {
     { id: "flex", label: "Flexschlauch", unit: "Stk.", syn: ["flexschlauch", "panzerschlauch", "anschlussschlauch"] },
     { id: "cu", label: "Kupferrohr", unit: "m", syn: ["kupferrohr", "kupfer rohr", "cu-rohr", "cu rohr"] },
     { id: "pressfit", label: "Pressfitting", unit: "Stk.", syn: ["pressfitting", "fitting", "fittinge", "pressbogen"] },
+    { id: "fuellventil", label: "Füllventil Spülkasten", unit: "Stk.", syn: ["füllventil", "fullventil", "schwimmerventil"] },
+    { id: "ablaufventil", label: "Ablaufventil / Heberglocke", unit: "Stk.", syn: ["ablaufventil", "heberglocke"] },
+    { id: "kartusche", label: "Kartusche", unit: "Stk.", syn: ["kartusche", "mischkartusche"] },
   ],
 
   // Wörter, die einen Satz zur Materialangabe machen

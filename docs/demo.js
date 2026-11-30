@@ -27,5 +27,19 @@ window.DEMO_JOBS = function () {
         history: [{ date: "2023-03-07", kind: "reparatur", text: "Schutzanode getauscht, Speicher entkalkt." }] },
       issue: "Sicherheitsventil tropft dauernd.",
     },
+    {
+      id: "demo-4", demo: true, kind: "reparatur", scheduled: at(15, 0),
+      customer: { name: "Hausverwaltung Kern, Top 7", address: "Kreuzgasse 21/7, 1180 Wien", phone: "+43 1 000 00 04" },
+      asset: { component: "spuelkasten", label: "Unterputz-Spülkasten", maker: "Geberit Sigma", year: "2012",
+        history: [{ date: "2024-06-03", kind: "reparatur", text: "Füllventil getauscht, Spülkasten entkalkt." }] },
+      issue: "WC rinnt dauernd nach. Mieterin ist ab 14 Uhr zu Hause.",
+    },
+    {
+      id: "demo-5", demo: true, kind: "wartung", scheduled: at(16, 30),
+      customer: { name: "Dr. Aigner, Ordination", address: "Hernalser Hauptstraße 88, 1170 Wien", phone: "+43 1 000 00 05" },
+      asset: { component: "klima", label: "Split-Klimagerät", maker: "Mitsubishi Electric", year: "2019",
+        history: [{ date: "2025-05-12", kind: "wartung", text: "Filter gereinigt, Kondensatablauf frei gemacht." }] },
+      issue: "Jährliche Wartung. Innengerät im Behandlungsraum tropft leicht.",
+    },
   ];
 };
