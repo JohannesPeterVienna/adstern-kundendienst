@@ -58,7 +58,7 @@ test("Fensterbau: Berichte und Titel kommen aus dem Pack", () => {
 });
 
 // Fachwörter des zweiten Gewerks dürfen im Kern genauso wenig vorkommen wie die des ersten
-const ERLAUBT = new Set(["material", "termin", "angebot", "rechnung", "lager", "fenster"]);
+const ERLAUBT = new Set(["material", "termin", "angebot", "rechnung", "lager", "fenster", "arbeit", "messwerte", "mangel", "folgetermin", "in ordnung", "baujahr", "type"]);
 function terms(pack) {
   const t = new Set();
   const add = (s) => { if (s && s.length >= 4) t.add(s.toLowerCase()); };
@@ -68,6 +68,9 @@ function terms(pack) {
   pack.jobKinds.forEach((k) => { add(k.label); add(k.report); });
   pack.reports.forEach((r) => { add(r.title); Object.values(r.heads || {}).forEach(add); });
   add(pack.labels.asset); add(pack.labels.assetPhoto);
+  pack.entryTypes.forEach((x) => add(x.label));
+  pack.measures.forEach((m) => (m.options || []).forEach((o) => { add(o.value); (o.syn || []).forEach(add); }));
+  if (pack.plate) { (pack.plate.makers || []).forEach(add); (pack.plate.fields || []).forEach((f) => add(f.label)); (pack.plate.typeWords || []).forEach(add); }
   return [...t].filter((w) => !ERLAUBT.has(w));
 }
 for (const file of ["core.js", "app.js"]) {

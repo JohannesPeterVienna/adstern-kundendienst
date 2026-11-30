@@ -7,7 +7,9 @@ const { P } = require("./load");
 
 // Allgemeine Wörter, die auch im Kern vorkommen dürfen (gewerkneutral)
 // „Keller“ ist im Kern der Name der dunklen Anzeige (Hell, Keller, Sonne), kein Raum aus dem Pack
-const ERLAUBT = new Set(["speicher", "filter", "sieb", "fitting", "steuerung", "elektronik", "material", "dichtung", "pumpe", "lager", "termin", "angebot", "rechnung", "keller"]);
+// Eintragsarten wie Arbeit, Mangel, Folgetermin sind Abläufe jedes Gewerks; Baujahr hat jedes Gerät; "type" ist ein Wort im Code
+const ERLAUBT = new Set(["speicher", "filter", "sieb", "fitting", "steuerung", "elektronik", "material", "dichtung", "pumpe", "lager", "termin", "angebot", "rechnung", "keller",
+  "arbeit", "messwerte", "mangel", "folgetermin", "in ordnung", "baujahr", "type"]);
 
 function packTerms() {
   const t = new Set();
@@ -20,6 +22,10 @@ function packTerms() {
   (P.crewRoles || []).forEach((r) => add(r.label));
   (P.places || []).forEach((x) => add(x.label));
   add(P.labels.asset); add(P.labels.assetPhoto);
+  // Ausbaustufe 4: Eintragsarten, Auswahlwerte, Typenschild (Hersteller und Angaben)
+  P.entryTypes.forEach((x) => add(x.label));
+  P.measures.forEach((m) => (m.options || []).forEach((o) => { add(o.value); (o.syn || []).forEach(add); }));
+  if (P.plate) { (P.plate.makers || []).forEach(add); (P.plate.fields || []).forEach((f) => add(f.label)); (P.plate.typeWords || []).forEach(add); }
   return [...t].filter((w) => !ERLAUBT.has(w));
 }
 

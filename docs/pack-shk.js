@@ -5,7 +5,7 @@
  */
 window.PACK = {
   id: "shk-kundendienst",
-  version: "0.3.0",
+  version: "0.4.0",
   name: "SHK · Kundendienst",
   locale: "de-AT",
 
@@ -23,12 +23,14 @@ window.PACK = {
     job: "Einsatz",
     jobs: "Einsätze",
     customer: "Kunde",
+    toCustomer: "an den Kunden",
     asset: "Anlage",
     assetPhotoHint: "Typenschild fotografieren",
     company: "Ihr Installateurbetrieb",
     assetPhoto: "Typenschild",
     history: "Frühere Einsätze an dieser Anlage",
     place: "Raum",
+    places: "Räume",
   },
 
   // Beispielsätze für Platzhalter und Hinweise (je Eintragsart: example)
@@ -43,6 +45,7 @@ window.PACK = {
     // sections: eigener Aufbau des Hauptberichts (beim Wartungsprotokoll zuerst die Checkliste)
     { id: "wartung", label: "Wartung", report: "Wartungsprotokoll", firstEntry: "messung", sections: ["head", "times", "checklist", "entries", "materials", "photos", "signature"] },
     { id: "reparatur", label: "Reparatur", report: "Servicebericht", firstEntry: "befund" },
+    { id: "inbetriebnahme", label: "Inbetriebnahme", report: "Inbetriebnahmeprotokoll", firstEntry: "messung", sections: ["head", "times", "checklist", "entries", "materials", "photos", "signature"] },
   ],
 
   // Eintragsarten. tone "bad" = Magenta mit Warndreieck. fields = Felder, die immer als Chip erscheinen
@@ -55,6 +58,9 @@ window.PACK = {
     { id: "mangel", label: "Mangel", sub: "Gefahr, Norm, Kunde", example: "Abgasrohr im Heizraum nicht gesichert, Kunde informiert", icon: "alert", tone: "bad", photoHint: "Zweimal fotografieren: Übersicht und Nahaufnahme", route: ["buero"], defaultStatus: "offen" },
     { id: "regie", label: "Regie", sub: "Zusatzarbeit nach Aufwand", example: "Ausdehnungsgefäß getauscht, eineinhalb Stunden zu zweit", icon: "clock", photoHint: "Vorher und nachher fotografieren", route: [], fields: ["zeit", "personen"], required: ["zeit"] },
     { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", example: "Nächsten Dienstag Vormittag wiederkommen, Brenner tauschen", icon: "calendar", photoHint: "", route: ["buero"], defaultStatus: "offen" },
+    // Druckprobe: eigene Felder (siehe measures mit types) und eigenes Protokoll (reports: druckprobe)
+    { id: "druckprobe", label: "Druckprobe", sub: "Prüfdruck, Dauer, dicht", example: "Druckprobe Fußbodenheizung mit Wasser, 6 bar, 2 Stunden, kein Druckabfall, dicht", icon: "dial", photoHint: "Manometer am Anfang und am Ende der Prüfzeit fotografieren", route: [],
+      fields: ["werkstoff", "medium", "pruefdruck", "pruefzeit", "druckabfall", "ergebnis"], required: ["pruefdruck", "pruefzeit", "ergebnis"] },
   ],
 
   // Schnellkacheln auf „Heute“ (für den aktuellen Einsatz)
@@ -110,7 +116,9 @@ window.PACK = {
     { id: "spuelkasten", trade: "sanitaer", label: "WC-Spülkasten", syn: ["spülkasten", "spulkasten", "unterputzspülkasten", "wc-spülung", "klo", "rinnt nach"] },
     { id: "armatur", trade: "sanitaer", label: "Armatur", syn: ["armatur", "mischbatterie", "einhandmischer", "wasserhahn", "brausegarnitur", "thermostatbatterie"] },
     { id: "abfluss", trade: "sanitaer", label: "Abfluss", syn: ["abfluss", "verstopft", "verstopfung", "abwasser"] },
-    { id: "wasserleitung", trade: "sanitaer", label: "Wasserleitung", syn: ["wasserleitung", "kaltwasserleitung", "rohrbruch", "wasserschaden"] },
+    { id: "wasserleitung", trade: "sanitaer", label: "Wasserleitung", syn: ["wasserleitung", "kaltwasserleitung", "warmwasserleitung", "trinkwasserleitung", "trinkwasser", "zirkulationsleitung", "rohrbruch", "wasserschaden"] },
+    { id: "gasleitung", trade: "heizung", label: "Gasleitung", syn: ["gasleitung", "gasinstallation", "gaszuleitung", "gasrohr"] },
+    { id: "heizleitung", trade: "heizung", label: "Heizungsleitung", syn: ["heizungsleitung", "heizleitung", "heizkreis", "heizungsrohr", "heizungsrohre", "heizstrang", "steigleitung"] },
     { id: "druckminderer", trade: "sanitaer", label: "Druckminderer / Hauswasserstation", syn: ["druckminderer", "hauswasserstation", "rückspülfilter", "ruckspulfilter"] },
     { id: "abgas", trade: "heizung", label: "Abgasanlage", syn: ["abgasleitung", "abgasrohr", "kamin", "rauchfang", "luft-abgas"] },
   ],
@@ -149,8 +157,31 @@ window.PACK = {
   unitWords: { "stück": "Stk.", "stk": "Stk.", "stuck": "Stk.", "meter": "m", "liter": "l", "kilo": "kg", "kilogramm": "kg", "packung": "Pkg.", "packungen": "Pkg.", "rolle": "Rolle", "rollen": "Rolle" },
   quantityPresets: [1, 2, 5, 10],
 
-  // Messwerte – Reihenfolge zählt: spezifische Muster zuerst (Vordruck vor Anlagendruck)
+  // Messwerte – Reihenfolge zählt: spezifische Muster zuerst (Vordruck vor Anlagendruck).
+  // types: nur bei diesen Eintragsarten. options: Auswahl (status: dieser Wert hält den Eintrag offen).
+  // kind "duration": Dauer in Minuten. zero: Worte für 0. altUnits: Einheit, wenn sie so gesagt wird.
   measures: [
+    { key: "werkstoff", label: "Rohrwerkstoff", types: ["druckprobe"], options: [
+      { value: "Kupfer", syn: ["kupfer", "kupferrohr", "cu"] },
+      { value: "Stahl", syn: ["stahl", "stahlrohr", "schwarzes rohr", "gewinderohr"] },
+      { value: "Edelstahl", syn: ["edelstahl", "edelstahlrohr", "niro", "inox"] },
+      { value: "Mehrschichtverbund", syn: ["mehrschichtverbund", "mehrschichtverbundrohr", "verbundrohr", "aluverbund", "alu-verbund"] },
+      { value: "PE-X", syn: ["pe-x", "pex", "pe x"] },
+      { value: "PP", syn: ["pp", "pp-r", "polypropylen"] },
+    ] },
+    { key: "medium", label: "Prüfmedium", types: ["druckprobe"], options: [
+      { value: "Wasser", syn: ["wasser"] },
+      { value: "Luft", syn: ["luft", "druckluft"] },
+      { value: "Inertgas", syn: ["inertgas", "stickstoff", "formiergas"] },
+    ] },
+    { key: "druckabfall", label: "Druckabfall", unit: "bar", types: ["druckprobe"], pattern: "(?:druckabfall|abfall|druckverlust)\\D{0,12}?(\\d+(?:[.,]\\d+)?)\\s*(?:m?bar|millibar)?",
+      altUnits: [{ unit: "mbar", words: ["mbar", "millibar"] }], zero: ["kein druckabfall", "keinen druckabfall", "ohne druckabfall", "kein abfall", "druck gehalten", "druck hält", "hält den druck"] },
+    { key: "pruefdruck", label: "Prüfdruck", unit: "bar", types: ["druckprobe"], pattern: "(\\d+(?:[.,]\\d+)?)\\s*(?:m?bar|millibar)", altUnits: [{ unit: "mbar", words: ["mbar", "millibar"] }] },
+    { key: "pruefzeit", label: "Prüfdauer", unit: "min", types: ["druckprobe"], kind: "duration" },
+    { key: "ergebnis", label: "Ergebnis", types: ["druckprobe"], options: [
+      { value: "dicht", syn: ["dicht", "alles dicht", "in ordnung"] },
+      { value: "undicht", syn: ["undicht", "nicht dicht", "verliert druck", "leck", "leckage"], status: "offen" },
+    ] },
     { key: "vordruck", label: "Vordruck Ausdehnungsgefäß", unit: "bar", pattern: "vordruck\\D{0,30}?(\\d+(?:[.,]\\d+)?)" },
     { key: "druck", label: "Anlagendruck", unit: "bar", pattern: "(\\d+(?:[.,]\\d+)?)\\s*bar|(?:anlagen|wasser)?druck\\D{0,12}?(\\d+,\\d+)" },
     { key: "vorlauf", label: "Vorlauf", unit: "°C", pattern: "vorlauf\\D{0,15}?(\\d+(?:[.,]\\d+)?)" },
@@ -181,6 +212,8 @@ window.PACK = {
 
   numberWords: { "ein": 1, "eine": 1, "einen": 1, "eins": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "fünfzehn": 15, "zwanzig": 20 },
 
+  // Checklisten. for: Bauteile, zu denen sie gehört. kinds: nur bei diesen Einsatzarten.
+  // photo: true = Foto-Pflicht, der Punkt gilt erst mit Foto als belegt.
   checklists: [
     {
       id: "wartung-therme", label: "Wartung Gastherme", for: ["therme", "kessel"],
@@ -191,7 +224,7 @@ window.PACK = {
         { id: "gasdicht", label: "Gasseitige Dichtheit geprüft" },
         { id: "druck", label: "Anlagendruck", unit: "bar", measure: "druck" },
         { id: "vordruck", label: "Vordruck Ausdehnungsgefäß", unit: "bar", measure: "vordruck" },
-        { id: "co", label: "CO-Messung", unit: "ppm", measure: "co" },
+        { id: "co", label: "CO-Messung", unit: "ppm", measure: "co", photo: true },
         { id: "abgasverlust", label: "Abgasverlust", unit: "%", measure: "abgasverlust" },
         { id: "abgasweg", label: "Abgasführung und Zuluft frei" },
         { id: "funktion", label: "Funktionsprüfung Heizung und Warmwasser" },
@@ -207,18 +240,37 @@ window.PACK = {
         { id: "vorlauf", label: "Vorlauftemperatur", unit: "°C", measure: "vorlauf" },
         { id: "ruecklauf", label: "Rücklauftemperatur", unit: "°C", measure: "ruecklauf" },
         { id: "kaeltekreis", label: "Kältekreis Sichtprüfung dicht" },
-        { id: "fehlerspeicher", label: "Fehlerspeicher ausgelesen" },
+        { id: "fehlerspeicher", label: "Fehlerspeicher ausgelesen", photo: true },
         { id: "funktion", label: "Funktionsprüfung Heizung und Warmwasser" },
       ],
     },
     {
       id: "wartung-boiler", label: "Wartung Boiler", for: ["boiler"],
       items: [
-        { id: "anode", label: "Schutzanode geprüft" },
+        { id: "anode", label: "Schutzanode geprüft", photo: true },
         { id: "entkalkt", label: "Speicher entkalkt / gespült" },
         { id: "sv", label: "Sicherheitsventil angelüftet" },
         { id: "ww", label: "Warmwassertemperatur", unit: "°C", measure: "ww" },
         { id: "dicht", label: "Anschlüsse dicht" },
+      ],
+    },
+    {
+      id: "ibn-wp", label: "Inbetriebnahme Wärmepumpe", for: ["waermepumpe"], kinds: ["inbetriebnahme"],
+      items: [
+        { id: "aufstellung", label: "Außeneinheit aufgestellt, Abstände laut Hersteller", photo: true },
+        { id: "kondensat", label: "Kondensatablauf frostsicher geführt", photo: true },
+        { id: "gespuelt", label: "Anlage gespült, befüllt und entlüftet" },
+        { id: "fuellwasser", label: "Füllwasser aufbereitet, Werte notiert", photo: true },
+        { id: "druck", label: "Anlagendruck", unit: "bar", measure: "druck" },
+        { id: "filter", label: "Schmutzfänger / Magnetitfilter eingebaut", photo: true },
+        { id: "elektro", label: "Elektroanschluss und Absicherung laut Hersteller", photo: true },
+        { id: "fuehler", label: "Außen- und Speicherfühler angeschlossen, Werte plausibel" },
+        { id: "kaeltekreis", label: "Kältekreis dicht, Kältemittel laut Typenschild", photo: true },
+        { id: "heizkurve", label: "Heizkurve und Warmwassertemperatur eingestellt", photo: true },
+        { id: "legionellen", label: "Legionellenschutz eingestellt" },
+        { id: "vorlauf", label: "Vorlauftemperatur im Probelauf", unit: "°C", measure: "vorlauf" },
+        { id: "probelauf", label: "Probelauf Heizen und Warmwasser ohne Störmeldung" },
+        { id: "einschulung", label: "Kunde eingeschult, Unterlagen übergeben" },
       ],
     },
   ],
@@ -240,5 +292,49 @@ window.PACK = {
       sections: ["head", "defects", "photos", "signature"],
       heads: { defects: "Festgestellte Mängel" },
       confirm: "Die Mängel wurden mir gezeigt und erklärt." },
+    // Protokoll als Tabelle: eine Zeile je Druckprobe, Spalten = Felder der Eintragsart (nr, component, place kennt der Kern)
+    { id: "druckprobe", title: "Druckprüfprotokoll", when: { types: ["druckprobe"] }, types: ["druckprobe"],
+      sections: ["head", "table", "notes", "photos", "signature"],
+      columns: [{ key: "nr", label: "Nr.", w: 0.45 }, { key: "component", label: "Prüfabschnitt", w: 1.7 }, { key: "werkstoff", label: "Rohr", w: 1.35 }, { key: "medium", label: "Medium", w: 1 },
+        { key: "pruefdruck", w: 1 }, { key: "pruefzeit", label: "Dauer", w: 0.9 }, { key: "druckabfall", label: "Abfall", w: 0.9 }, { key: "ergebnis", w: 1 }],
+      heads: { table: "Druckprüfungen", notes: "Bemerkungen" },
+      confirm: "Die Druckprüfung wurde wie angegeben durchgeführt." },
   ],
+
+  // Typenschild vorlesen: was davon in die Anlage kommt. maker, type, year haben im Kern feste Bedeutung
+  // (Anzeige „Hersteller Typ“ und Baujahr), alles andere erscheint zusätzlich in der Anlage und im Bericht.
+  plate: {
+    hint: "Typenschild fotografieren und vorlesen: Hersteller, Typ, Baujahr, Seriennummer. Leistung und Kältemittel, wenn sie draufstehen.",
+    example: "Vaillant ecoTEC plus VC 206/5-5, Baujahr 2014, Seriennummer 2114 4500 1234, 20 kW",
+    typeWords: ["typ", "type", "modell", "gerätetyp", "typenbezeichnung"],
+    makers: [
+      { label: "Vaillant", syn: ["vaillant", "weilant", "valiant"] }, { label: "Viessmann", syn: ["viessmann", "viesmann", "vissmann"] },
+      { label: "Buderus", syn: ["buderus"] }, { label: "Junkers", syn: ["junkers"] }, { label: "Bosch", syn: ["bosch"] }, { label: "Wolf", syn: ["wolf"] },
+      { label: "Baxi", syn: ["baxi"] }, { label: "Brötje", syn: ["brötje", "broetje"] }, { label: "Remeha", syn: ["remeha"] }, { label: "Hoval", syn: ["hoval"] },
+      { label: "Weishaupt", syn: ["weishaupt"] }, { label: "Elco", syn: ["elco"] }, { label: "Windhager", syn: ["windhager"] }, { label: "ÖkoFEN", syn: ["ökofen", "oekofen", "öko fen"] },
+      { label: "Fröling", syn: ["fröling", "froeling"] }, { label: "Hargassner", syn: ["hargassner"] }, { label: "KWB", syn: ["kwb"] }, { label: "Guntamatic", syn: ["guntamatic"] },
+      { label: "Rotex", syn: ["rotex"] }, { label: "Daikin", syn: ["daikin"] }, { label: "Mitsubishi Electric", syn: ["mitsubishi electric", "mitsubishi"] },
+      { label: "Panasonic", syn: ["panasonic"] }, { label: "Samsung", syn: ["samsung"] }, { label: "Stiebel Eltron", syn: ["stiebel eltron", "stiebel"] },
+      { label: "Nibe", syn: ["nibe"] }, { label: "Ochsner", syn: ["ochsner"] }, { label: "iDM", syn: ["idm"] }, { label: "Heliotherm", syn: ["heliotherm"] },
+      { label: "Austria Email", syn: ["austria email", "austria-email", "austriaemail"] }, { label: "Dražice", syn: ["dražice", "drazice"] }, { label: "Clage", syn: ["clage"] },
+      { label: "Geberit", syn: ["geberit"] }, { label: "Grohe", syn: ["grohe"] }, { label: "Hansgrohe", syn: ["hansgrohe"] }, { label: "Hansa", syn: ["hansa"] },
+      { label: "Grundfos", syn: ["grundfos"] }, { label: "Wilo", syn: ["wilo"] }, { label: "Reflex", syn: ["reflex"] }, { label: "Judo", syn: ["judo"] }, { label: "Syr", syn: ["syr"] },
+    ],
+    fields: [
+      { key: "maker", label: "Hersteller" },
+      { key: "type", label: "Typ" },
+      { key: "year", label: "Baujahr", pattern: "(?:^|[^a-zäöüß])(?:baujahr|bj\\.?|herstellungsjahr|produktionsjahr)\\s*:?\\s*((?:19|20)\\d{2})" },
+      { key: "serial", label: "Seriennummer", compact: true, pattern: "(?:^|[^a-zäöüß])(?:seriennummer|serien-?nr\\.?|serien nummer|fabrikationsnummer|fabriksnummer|s/n|sn)\\s*:?\\s*([a-z]{0,4}\\d[\\da-z./-]*(?:\\s+\\d[\\da-z./-]*)*)" },
+      { key: "power", label: "Nennleistung", unit: "kW", pattern: "(?:(?:nenn)?(?:wärme)?leistung\\s*:?\\s*)?(\\d+(?:[.,]\\d+)?)\\s*(?:kw|kilowatt)(?![a-zäöüß])" },
+      { key: "refrigerant", label: "Kältemittel", upper: true, compact: true, pattern: "(?:kältemittel\\s*:?\\s*)?(?:^|[^a-z0-9])(r\\s?-?\\s?(?:32|290|410\\s?a|407\\s?c|134\\s?a|454\\s?b|513\\s?a|1234\\s?yf|744))(?![a-z0-9])" },
+      { key: "charge", label: "Füllmenge", unit: "kg", pattern: "(?:füllmenge\\s*:?\\s*)?(\\d+(?:[.,]\\d+)?)\\s*(?:kg|kilo(?:gramm)?)(?![a-zäöüß])" },
+    ],
+  },
+
+  // Bericht direkt an den Kunden: Betreff und Text der Mail. {report} {date} {docs} {open} {tech} {company}
+  customerMail: {
+    subject: "{report} vom {date}",
+    body: "Guten Tag,\n\nanbei die Unterlagen zu unserem Einsatz am {date}: {docs}.{open}\n\nBei Fragen sind wir gerne für Sie da.\n\nMit freundlichen Grüßen\n{tech}\n{company}",
+    open: "\n\nNoch offen: {list}.",
+  },
 };

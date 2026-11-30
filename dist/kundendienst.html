@@ -474,6 +474,32 @@ table.mt th { text-align: left; font-family: var(--f-head); font-size: .72rem; l
 table.mt td { padding: 8px 6px 8px 0; border-top: 1px solid var(--line); }
 table.mt .num { text-align: right; }
 
+/* ---------- Ausbaustufe 4: Schild vorlesen, Foto-Pflicht, Auswahl, eigene Artikel ---------- */
+.chip.empty.opt .lab::after { content: " · optional"; }
+.opts.big .opt { min-height: 72px; font-size: 1.05rem; background: var(--surface); }
+.opt .fav { display: inline-flex; vertical-align: -3px; margin-right: 6px; color: var(--warn); }
+.opt .fav svg { width: 18px; height: 18px; fill: currentColor; }
+.opt small { font-weight: 500; }
+.newart { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.newart .btn { min-height: 52px; padding: 0 14px; }
+.say.short { min-height: 84px; }
+.platef { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.pf { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pf .field { min-height: 52px; }
+.pf.hit .field { border-color: var(--ok); background: var(--ok-soft); }
+.check .q { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.check .q .pill { flex: none; }
+.check.lacks { border-color: var(--warn); box-shadow: inset 4px 0 0 var(--warn); }
+.tri.cam { grid-template-columns: repeat(3, minmax(0, 1fr)) 56px; }
+.tri .camb { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--water); display: grid; place-items: center; padding: 0; }
+.tri .camb svg { width: 24px; height: 24px; }
+.ownlist { display: flex; flex-direction: column; }
+.own { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--line); }
+.own span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+details.favs > summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; color: var(--water); }
+details.favs .toggles { padding-top: 6px; }
+details.favs .toggle svg { color: var(--warn); fill: currentColor; }
+
 </style>
 <div id="app"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -485,7 +511,7 @@ table.mt .num { text-align: right; }
  */
 window.PACK = {
   id: "shk-kundendienst",
-  version: "0.3.0",
+  version: "0.4.0",
   name: "SHK · Kundendienst",
   locale: "de-AT",
 
@@ -503,12 +529,14 @@ window.PACK = {
     job: "Einsatz",
     jobs: "Einsätze",
     customer: "Kunde",
+    toCustomer: "an den Kunden",
     asset: "Anlage",
     assetPhotoHint: "Typenschild fotografieren",
     company: "Ihr Installateurbetrieb",
     assetPhoto: "Typenschild",
     history: "Frühere Einsätze an dieser Anlage",
     place: "Raum",
+    places: "Räume",
   },
 
   // Beispielsätze für Platzhalter und Hinweise (je Eintragsart: example)
@@ -523,6 +551,7 @@ window.PACK = {
     // sections: eigener Aufbau des Hauptberichts (beim Wartungsprotokoll zuerst die Checkliste)
     { id: "wartung", label: "Wartung", report: "Wartungsprotokoll", firstEntry: "messung", sections: ["head", "times", "checklist", "entries", "materials", "photos", "signature"] },
     { id: "reparatur", label: "Reparatur", report: "Servicebericht", firstEntry: "befund" },
+    { id: "inbetriebnahme", label: "Inbetriebnahme", report: "Inbetriebnahmeprotokoll", firstEntry: "messung", sections: ["head", "times", "checklist", "entries", "materials", "photos", "signature"] },
   ],
 
   // Eintragsarten. tone "bad" = Magenta mit Warndreieck. fields = Felder, die immer als Chip erscheinen
@@ -535,6 +564,9 @@ window.PACK = {
     { id: "mangel", label: "Mangel", sub: "Gefahr, Norm, Kunde", example: "Abgasrohr im Heizraum nicht gesichert, Kunde informiert", icon: "alert", tone: "bad", photoHint: "Zweimal fotografieren: Übersicht und Nahaufnahme", route: ["buero"], defaultStatus: "offen" },
     { id: "regie", label: "Regie", sub: "Zusatzarbeit nach Aufwand", example: "Ausdehnungsgefäß getauscht, eineinhalb Stunden zu zweit", icon: "clock", photoHint: "Vorher und nachher fotografieren", route: [], fields: ["zeit", "personen"], required: ["zeit"] },
     { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", example: "Nächsten Dienstag Vormittag wiederkommen, Brenner tauschen", icon: "calendar", photoHint: "", route: ["buero"], defaultStatus: "offen" },
+    // Druckprobe: eigene Felder (siehe measures mit types) und eigenes Protokoll (reports: druckprobe)
+    { id: "druckprobe", label: "Druckprobe", sub: "Prüfdruck, Dauer, dicht", example: "Druckprobe Fußbodenheizung mit Wasser, 6 bar, 2 Stunden, kein Druckabfall, dicht", icon: "dial", photoHint: "Manometer am Anfang und am Ende der Prüfzeit fotografieren", route: [],
+      fields: ["werkstoff", "medium", "pruefdruck", "pruefzeit", "druckabfall", "ergebnis"], required: ["pruefdruck", "pruefzeit", "ergebnis"] },
   ],
 
   // Schnellkacheln auf „Heute“ (für den aktuellen Einsatz)
@@ -590,7 +622,9 @@ window.PACK = {
     { id: "spuelkasten", trade: "sanitaer", label: "WC-Spülkasten", syn: ["spülkasten", "spulkasten", "unterputzspülkasten", "wc-spülung", "klo", "rinnt nach"] },
     { id: "armatur", trade: "sanitaer", label: "Armatur", syn: ["armatur", "mischbatterie", "einhandmischer", "wasserhahn", "brausegarnitur", "thermostatbatterie"] },
     { id: "abfluss", trade: "sanitaer", label: "Abfluss", syn: ["abfluss", "verstopft", "verstopfung", "abwasser"] },
-    { id: "wasserleitung", trade: "sanitaer", label: "Wasserleitung", syn: ["wasserleitung", "kaltwasserleitung", "rohrbruch", "wasserschaden"] },
+    { id: "wasserleitung", trade: "sanitaer", label: "Wasserleitung", syn: ["wasserleitung", "kaltwasserleitung", "warmwasserleitung", "trinkwasserleitung", "trinkwasser", "zirkulationsleitung", "rohrbruch", "wasserschaden"] },
+    { id: "gasleitung", trade: "heizung", label: "Gasleitung", syn: ["gasleitung", "gasinstallation", "gaszuleitung", "gasrohr"] },
+    { id: "heizleitung", trade: "heizung", label: "Heizungsleitung", syn: ["heizungsleitung", "heizleitung", "heizkreis", "heizungsrohr", "heizungsrohre", "heizstrang", "steigleitung"] },
     { id: "druckminderer", trade: "sanitaer", label: "Druckminderer / Hauswasserstation", syn: ["druckminderer", "hauswasserstation", "rückspülfilter", "ruckspulfilter"] },
     { id: "abgas", trade: "heizung", label: "Abgasanlage", syn: ["abgasleitung", "abgasrohr", "kamin", "rauchfang", "luft-abgas"] },
   ],
@@ -629,8 +663,31 @@ window.PACK = {
   unitWords: { "stück": "Stk.", "stk": "Stk.", "stuck": "Stk.", "meter": "m", "liter": "l", "kilo": "kg", "kilogramm": "kg", "packung": "Pkg.", "packungen": "Pkg.", "rolle": "Rolle", "rollen": "Rolle" },
   quantityPresets: [1, 2, 5, 10],
 
-  // Messwerte – Reihenfolge zählt: spezifische Muster zuerst (Vordruck vor Anlagendruck)
+  // Messwerte – Reihenfolge zählt: spezifische Muster zuerst (Vordruck vor Anlagendruck).
+  // types: nur bei diesen Eintragsarten. options: Auswahl (status: dieser Wert hält den Eintrag offen).
+  // kind "duration": Dauer in Minuten. zero: Worte für 0. altUnits: Einheit, wenn sie so gesagt wird.
   measures: [
+    { key: "werkstoff", label: "Rohrwerkstoff", types: ["druckprobe"], options: [
+      { value: "Kupfer", syn: ["kupfer", "kupferrohr", "cu"] },
+      { value: "Stahl", syn: ["stahl", "stahlrohr", "schwarzes rohr", "gewinderohr"] },
+      { value: "Edelstahl", syn: ["edelstahl", "edelstahlrohr", "niro", "inox"] },
+      { value: "Mehrschichtverbund", syn: ["mehrschichtverbund", "mehrschichtverbundrohr", "verbundrohr", "aluverbund", "alu-verbund"] },
+      { value: "PE-X", syn: ["pe-x", "pex", "pe x"] },
+      { value: "PP", syn: ["pp", "pp-r", "polypropylen"] },
+    ] },
+    { key: "medium", label: "Prüfmedium", types: ["druckprobe"], options: [
+      { value: "Wasser", syn: ["wasser"] },
+      { value: "Luft", syn: ["luft", "druckluft"] },
+      { value: "Inertgas", syn: ["inertgas", "stickstoff", "formiergas"] },
+    ] },
+    { key: "druckabfall", label: "Druckabfall", unit: "bar", types: ["druckprobe"], pattern: "(?:druckabfall|abfall|druckverlust)\\D{0,12}?(\\d+(?:[.,]\\d+)?)\\s*(?:m?bar|millibar)?",
+      altUnits: [{ unit: "mbar", words: ["mbar", "millibar"] }], zero: ["kein druckabfall", "keinen druckabfall", "ohne druckabfall", "kein abfall", "druck gehalten", "druck hält", "hält den druck"] },
+    { key: "pruefdruck", label: "Prüfdruck", unit: "bar", types: ["druckprobe"], pattern: "(\\d+(?:[.,]\\d+)?)\\s*(?:m?bar|millibar)", altUnits: [{ unit: "mbar", words: ["mbar", "millibar"] }] },
+    { key: "pruefzeit", label: "Prüfdauer", unit: "min", types: ["druckprobe"], kind: "duration" },
+    { key: "ergebnis", label: "Ergebnis", types: ["druckprobe"], options: [
+      { value: "dicht", syn: ["dicht", "alles dicht", "in ordnung"] },
+      { value: "undicht", syn: ["undicht", "nicht dicht", "verliert druck", "leck", "leckage"], status: "offen" },
+    ] },
     { key: "vordruck", label: "Vordruck Ausdehnungsgefäß", unit: "bar", pattern: "vordruck\\D{0,30}?(\\d+(?:[.,]\\d+)?)" },
     { key: "druck", label: "Anlagendruck", unit: "bar", pattern: "(\\d+(?:[.,]\\d+)?)\\s*bar|(?:anlagen|wasser)?druck\\D{0,12}?(\\d+,\\d+)" },
     { key: "vorlauf", label: "Vorlauf", unit: "°C", pattern: "vorlauf\\D{0,15}?(\\d+(?:[.,]\\d+)?)" },
@@ -661,6 +718,8 @@ window.PACK = {
 
   numberWords: { "ein": 1, "eine": 1, "einen": 1, "eins": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "fünfzehn": 15, "zwanzig": 20 },
 
+  // Checklisten. for: Bauteile, zu denen sie gehört. kinds: nur bei diesen Einsatzarten.
+  // photo: true = Foto-Pflicht, der Punkt gilt erst mit Foto als belegt.
   checklists: [
     {
       id: "wartung-therme", label: "Wartung Gastherme", for: ["therme", "kessel"],
@@ -671,7 +730,7 @@ window.PACK = {
         { id: "gasdicht", label: "Gasseitige Dichtheit geprüft" },
         { id: "druck", label: "Anlagendruck", unit: "bar", measure: "druck" },
         { id: "vordruck", label: "Vordruck Ausdehnungsgefäß", unit: "bar", measure: "vordruck" },
-        { id: "co", label: "CO-Messung", unit: "ppm", measure: "co" },
+        { id: "co", label: "CO-Messung", unit: "ppm", measure: "co", photo: true },
         { id: "abgasverlust", label: "Abgasverlust", unit: "%", measure: "abgasverlust" },
         { id: "abgasweg", label: "Abgasführung und Zuluft frei" },
         { id: "funktion", label: "Funktionsprüfung Heizung und Warmwasser" },
@@ -687,18 +746,37 @@ window.PACK = {
         { id: "vorlauf", label: "Vorlauftemperatur", unit: "°C", measure: "vorlauf" },
         { id: "ruecklauf", label: "Rücklauftemperatur", unit: "°C", measure: "ruecklauf" },
         { id: "kaeltekreis", label: "Kältekreis Sichtprüfung dicht" },
-        { id: "fehlerspeicher", label: "Fehlerspeicher ausgelesen" },
+        { id: "fehlerspeicher", label: "Fehlerspeicher ausgelesen", photo: true },
         { id: "funktion", label: "Funktionsprüfung Heizung und Warmwasser" },
       ],
     },
     {
       id: "wartung-boiler", label: "Wartung Boiler", for: ["boiler"],
       items: [
-        { id: "anode", label: "Schutzanode geprüft" },
+        { id: "anode", label: "Schutzanode geprüft", photo: true },
         { id: "entkalkt", label: "Speicher entkalkt / gespült" },
         { id: "sv", label: "Sicherheitsventil angelüftet" },
         { id: "ww", label: "Warmwassertemperatur", unit: "°C", measure: "ww" },
         { id: "dicht", label: "Anschlüsse dicht" },
+      ],
+    },
+    {
+      id: "ibn-wp", label: "Inbetriebnahme Wärmepumpe", for: ["waermepumpe"], kinds: ["inbetriebnahme"],
+      items: [
+        { id: "aufstellung", label: "Außeneinheit aufgestellt, Abstände laut Hersteller", photo: true },
+        { id: "kondensat", label: "Kondensatablauf frostsicher geführt", photo: true },
+        { id: "gespuelt", label: "Anlage gespült, befüllt und entlüftet" },
+        { id: "fuellwasser", label: "Füllwasser aufbereitet, Werte notiert", photo: true },
+        { id: "druck", label: "Anlagendruck", unit: "bar", measure: "druck" },
+        { id: "filter", label: "Schmutzfänger / Magnetitfilter eingebaut", photo: true },
+        { id: "elektro", label: "Elektroanschluss und Absicherung laut Hersteller", photo: true },
+        { id: "fuehler", label: "Außen- und Speicherfühler angeschlossen, Werte plausibel" },
+        { id: "kaeltekreis", label: "Kältekreis dicht, Kältemittel laut Typenschild", photo: true },
+        { id: "heizkurve", label: "Heizkurve und Warmwassertemperatur eingestellt", photo: true },
+        { id: "legionellen", label: "Legionellenschutz eingestellt" },
+        { id: "vorlauf", label: "Vorlauftemperatur im Probelauf", unit: "°C", measure: "vorlauf" },
+        { id: "probelauf", label: "Probelauf Heizen und Warmwasser ohne Störmeldung" },
+        { id: "einschulung", label: "Kunde eingeschult, Unterlagen übergeben" },
       ],
     },
   ],
@@ -720,7 +798,51 @@ window.PACK = {
       sections: ["head", "defects", "photos", "signature"],
       heads: { defects: "Festgestellte Mängel" },
       confirm: "Die Mängel wurden mir gezeigt und erklärt." },
+    // Protokoll als Tabelle: eine Zeile je Druckprobe, Spalten = Felder der Eintragsart (nr, component, place kennt der Kern)
+    { id: "druckprobe", title: "Druckprüfprotokoll", when: { types: ["druckprobe"] }, types: ["druckprobe"],
+      sections: ["head", "table", "notes", "photos", "signature"],
+      columns: [{ key: "nr", label: "Nr.", w: 0.45 }, { key: "component", label: "Prüfabschnitt", w: 1.7 }, { key: "werkstoff", label: "Rohr", w: 1.35 }, { key: "medium", label: "Medium", w: 1 },
+        { key: "pruefdruck", w: 1 }, { key: "pruefzeit", label: "Dauer", w: 0.9 }, { key: "druckabfall", label: "Abfall", w: 0.9 }, { key: "ergebnis", w: 1 }],
+      heads: { table: "Druckprüfungen", notes: "Bemerkungen" },
+      confirm: "Die Druckprüfung wurde wie angegeben durchgeführt." },
   ],
+
+  // Typenschild vorlesen: was davon in die Anlage kommt. maker, type, year haben im Kern feste Bedeutung
+  // (Anzeige „Hersteller Typ“ und Baujahr), alles andere erscheint zusätzlich in der Anlage und im Bericht.
+  plate: {
+    hint: "Typenschild fotografieren und vorlesen: Hersteller, Typ, Baujahr, Seriennummer. Leistung und Kältemittel, wenn sie draufstehen.",
+    example: "Vaillant ecoTEC plus VC 206/5-5, Baujahr 2014, Seriennummer 2114 4500 1234, 20 kW",
+    typeWords: ["typ", "type", "modell", "gerätetyp", "typenbezeichnung"],
+    makers: [
+      { label: "Vaillant", syn: ["vaillant", "weilant", "valiant"] }, { label: "Viessmann", syn: ["viessmann", "viesmann", "vissmann"] },
+      { label: "Buderus", syn: ["buderus"] }, { label: "Junkers", syn: ["junkers"] }, { label: "Bosch", syn: ["bosch"] }, { label: "Wolf", syn: ["wolf"] },
+      { label: "Baxi", syn: ["baxi"] }, { label: "Brötje", syn: ["brötje", "broetje"] }, { label: "Remeha", syn: ["remeha"] }, { label: "Hoval", syn: ["hoval"] },
+      { label: "Weishaupt", syn: ["weishaupt"] }, { label: "Elco", syn: ["elco"] }, { label: "Windhager", syn: ["windhager"] }, { label: "ÖkoFEN", syn: ["ökofen", "oekofen", "öko fen"] },
+      { label: "Fröling", syn: ["fröling", "froeling"] }, { label: "Hargassner", syn: ["hargassner"] }, { label: "KWB", syn: ["kwb"] }, { label: "Guntamatic", syn: ["guntamatic"] },
+      { label: "Rotex", syn: ["rotex"] }, { label: "Daikin", syn: ["daikin"] }, { label: "Mitsubishi Electric", syn: ["mitsubishi electric", "mitsubishi"] },
+      { label: "Panasonic", syn: ["panasonic"] }, { label: "Samsung", syn: ["samsung"] }, { label: "Stiebel Eltron", syn: ["stiebel eltron", "stiebel"] },
+      { label: "Nibe", syn: ["nibe"] }, { label: "Ochsner", syn: ["ochsner"] }, { label: "iDM", syn: ["idm"] }, { label: "Heliotherm", syn: ["heliotherm"] },
+      { label: "Austria Email", syn: ["austria email", "austria-email", "austriaemail"] }, { label: "Dražice", syn: ["dražice", "drazice"] }, { label: "Clage", syn: ["clage"] },
+      { label: "Geberit", syn: ["geberit"] }, { label: "Grohe", syn: ["grohe"] }, { label: "Hansgrohe", syn: ["hansgrohe"] }, { label: "Hansa", syn: ["hansa"] },
+      { label: "Grundfos", syn: ["grundfos"] }, { label: "Wilo", syn: ["wilo"] }, { label: "Reflex", syn: ["reflex"] }, { label: "Judo", syn: ["judo"] }, { label: "Syr", syn: ["syr"] },
+    ],
+    fields: [
+      { key: "maker", label: "Hersteller" },
+      { key: "type", label: "Typ" },
+      { key: "year", label: "Baujahr", pattern: "(?:^|[^a-zäöüß])(?:baujahr|bj\\.?|herstellungsjahr|produktionsjahr)\\s*:?\\s*((?:19|20)\\d{2})" },
+      { key: "serial", label: "Seriennummer", compact: true, pattern: "(?:^|[^a-zäöüß])(?:seriennummer|serien-?nr\\.?|serien nummer|fabrikationsnummer|fabriksnummer|s/n|sn)\\s*:?\\s*([a-z]{0,4}\\d[\\da-z./-]*(?:\\s+\\d[\\da-z./-]*)*)" },
+      { key: "power", label: "Nennleistung", unit: "kW", pattern: "(?:(?:nenn)?(?:wärme)?leistung\\s*:?\\s*)?(\\d+(?:[.,]\\d+)?)\\s*(?:kw|kilowatt)(?![a-zäöüß])" },
+      { key: "refrigerant", label: "Kältemittel", upper: true, compact: true, pattern: "(?:kältemittel\\s*:?\\s*)?(?:^|[^a-z0-9])(r\\s?-?\\s?(?:32|290|410\\s?a|407\\s?c|134\\s?a|454\\s?b|513\\s?a|1234\\s?yf|744))(?![a-z0-9])" },
+      { key: "charge", label: "Füllmenge", unit: "kg", pattern: "(?:füllmenge\\s*:?\\s*)?(\\d+(?:[.,]\\d+)?)\\s*(?:kg|kilo(?:gramm)?)(?![a-zäöüß])" },
+    ],
+  },
+
+  // Bericht direkt an den Kunden: Betreff und Text der Mail. {report} {date} {docs} {open} {tech} {company}
+  customerMail: {
+    subject: "{report} vom {date}",
+    body: "Guten Tag,\n\nanbei die Unterlagen zu unserem Einsatz am {date}: {docs}.{open}\n\nBei Fragen sind wir gerne für Sie da.\n\nMit freundlichen Grüßen\n{tech}\n{company}",
+    open: "\n\nNoch offen: {list}.",
+  },
 };
 
 /* Beispiel-Einsätze für den ersten Start. Gehören zum Pack-Demo, nicht zum Kern. */
@@ -730,7 +852,7 @@ window.DEMO_JOBS = function () {
   return [
     {
       id: "demo-1", demo: true, kind: "stoerung", scheduled: at(8, 0),
-      customer: { name: "Fam. Huber", address: "Gentzgasse 12/4, 1180 Wien", phone: "+43 1 000 00 01" },
+      customer: { name: "Fam. Huber", address: "Gentzgasse 12/4, 1180 Wien", phone: "+43 1 000 00 01", email: "huber@example.com" },
       asset: { component: "therme", label: "Gas-Brennwerttherme", maker: "Vaillant ecoTEC plus", year: "2014",
         history: [
           { date: "2025-10-14", kind: "wartung", text: "Jahreswartung. Zündelektrode getauscht, CO 18 ppm, Anlagendruck 1,4 bar." },
@@ -740,14 +862,14 @@ window.DEMO_JOBS = function () {
     },
     {
       id: "demo-2", demo: true, kind: "wartung", scheduled: at(10, 30),
-      customer: { name: "Novak, Petra", address: "Hauptstraße 41, 2340 Mödling", phone: "+43 660 000 00 02" },
+      customer: { name: "Novak, Petra", address: "Hauptstraße 41, 2340 Mödling", phone: "+43 660 000 00 02", email: "p.novak@example.com" },
       asset: { component: "waermepumpe", label: "Luft-Wasser-Wärmepumpe", maker: "Daikin Altherma 3", year: "2021",
         history: [{ date: "2025-11-18", kind: "wartung", text: "Verdampfer gereinigt, Schmutzfänger voll, Vorlauf 35 °C." }] },
       issue: "Jährliche Wartung laut Wartungsvertrag.",
     },
     {
       id: "demo-3", demo: true, kind: "reparatur", scheduled: at(13, 30),
-      customer: { name: "Berger GmbH, Büro 2. OG", address: "Lerchenfelder Gürtel 9, 1070 Wien", phone: "+43 1 000 00 03" },
+      customer: { name: "Berger GmbH, Büro 2. OG", address: "Lerchenfelder Gürtel 9, 1070 Wien", phone: "+43 1 000 00 03", email: "office@berger.example.com" },
       asset: { component: "boiler", label: "Elektro-Boiler 120 l", maker: "Austria Email", year: "2009",
         history: [{ date: "2023-03-07", kind: "reparatur", text: "Schutzanode getauscht, Speicher entkalkt." }] },
       issue: "Sicherheitsventil tropft dauernd.",
@@ -765,6 +887,12 @@ window.DEMO_JOBS = function () {
       asset: { component: "klima", label: "Split-Klimagerät", maker: "Mitsubishi Electric", year: "2019",
         history: [{ date: "2025-05-12", kind: "wartung", text: "Filter gereinigt, Kondensatablauf frei gemacht." }] },
       issue: "Jährliche Wartung. Innengerät im Behandlungsraum tropft leicht.",
+    },
+    {
+      id: "demo-6", demo: true, kind: "inbetriebnahme", scheduled: at(17, 30),
+      customer: { name: "Neubau Steiner", address: "Lindenweg 3, 3400 Klosterneuburg", phone: "+43 664 000 00 06", email: "steiner@example.com" },
+      asset: { component: "waermepumpe", label: "Luft-Wasser-Wärmepumpe (neu)", maker: "", year: "" },
+      issue: "Inbetriebnahme nach der Montage, Kunden einschulen. Druckprobe Fußbodenheizung protokollieren, Typenschild aufnehmen.",
     },
   ];
 };
@@ -877,6 +1005,15 @@ window.DEMO_JOBS = function () {
 
   function hasAny(t, words) { return (words || []).some((w) => t.includes(w)); }
 
+  // Auswahlfeld: ein Wert aus einer festen Liste des Packs. Bei mehreren Treffern gilt der letzte,
+  // denn der Endstand wird meist zuletzt gesagt
+  function findOption(t, options) {
+    const items = options.map((o) => ({ id: o.value, label: o.value, syn: o.syn || [], o }));
+    const hits = findTerms(t, items, null, "option");
+    const h = hits[hits.length - 1];
+    return h ? { opt: h.item.o, raw: h.raw, start: h.start, end: h.end } : null;
+  }
+
   /* Felder, die der Kern selbst kennt: Zeit (Stunden) und Personen */
   const FIELD_DEFS = {
     zeit: { key: "zeit", label: "Zeit", unit: "Std.", presets: [0.5, 1, 1.5, 2, 3, 4] },
@@ -948,13 +1085,36 @@ window.DEMO_JOBS = function () {
       }
     }
 
-    // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt)
+    // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt).
+    // types: gilt nur für diese Eintragsarten. options: Auswahl statt Zahl. kind "duration": Dauer in Minuten.
+    // zero: Worte, die „0“ bedeuten. altUnits: andere Einheit, wenn sie so gesagt wurde.
+    let forced = null;
     (pack.measures || []).forEach((ms) => {
+      if (ms.types && !ms.types.includes(opts.type)) return;
+      const push = (value, unit, raw) => fields.push({ key: ms.key, label: ms.label, value, unit: unit || "", sure: true, raw: String(raw || "").trim() });
+      if (ms.options) {
+        const o = findOption(work, ms.options);
+        if (o) {
+          push(o.opt.value, ms.unit, o.raw);
+          if (o.opt.status) forced = o.opt.status;
+          work = work.slice(0, o.start) + " ".repeat(o.end - o.start) + work.slice(o.end);
+        }
+        return;
+      }
+      if (ms.kind === "duration") {
+        const tm = extractTime(work);
+        if (tm) { push(fmtNum(Math.round(tm.h * 60)), ms.unit || "min", tm.raw); work = work.replace(tm.raw, " "); }
+        return;
+      }
+      // Null-Worte zuerst, sonst läse das Muster die nächste Zahl im Satz
+      const z = (ms.zero || []).find((w) => work.includes(w));
+      if (z) { push("0", ms.unit, z); work = work.replace(z, " "); return; }
       const m = new RegExp(ms.pattern, "i").exec(work);
       if (m) {
         const v = toNum(m.slice(1).find((g) => g != null));
         if (!isNaN(v)) {
-          fields.push({ key: ms.key, label: ms.label, value: fmtNum(v), unit: ms.unit, sure: true, raw: m[0].trim() });
+          const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
+          push(fmtNum(v), alt ? alt.unit : ms.unit, m[0]);
           work = work.replace(m[0], " ");
         }
       }
@@ -1007,6 +1167,8 @@ window.DEMO_JOBS = function () {
     if (isOpen) { out.status = "offen"; out.statusSure = true; }
     else if (isDone) { out.status = "erledigt"; out.statusSure = true; }
     else { out.status = opts.defaultStatus || "erledigt"; out.statusSure = false; }
+    // Ein Auswahlwert kann den Status festlegen (ein Wert, der den Eintrag offen hält)
+    if (forced) { out.status = forced; out.statusSure = true; }
 
     // Weiterleitung
     const route = new Set(opts.defaultRoute || []);
@@ -1016,6 +1178,61 @@ window.DEMO_JOBS = function () {
     out.route = Array.from(route);
     return out;
   }
+
+  /* ---------- Schild am Gerät vorlesen: Marke, Typ und Angaben -> Felder (Liste und Muster aus dem Pack) ---------- */
+  // Was beim Vorlesen von Bezeichnungen gesagt wird („206 Schrägstrich 5 Strich 5“)
+  const SPOKEN = [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]];
+  function readPlate(text, pack) {
+    const pl = pack.plate; if (!pl) return [];
+    let s = " " + String(text || "").replace(/[“”„"]/g, " ").replace(/\s+/g, " ") + " ";
+    SPOKEN.forEach(([w, ch]) => { s = s.replace(new RegExp("\\s*\\b" + w + "\\b\\s*", "gi"), ch); });
+    s = s.replace(/(\d)\s*(?:komma|beistrich)\s*(\d)/gi, "$1,$2");
+    const found = {};
+    (pl.fields || []).forEach((f) => {
+      if (!f.pattern) return;
+      const m = new RegExp(f.pattern, "i").exec(s); if (!m) return;
+      let v = (m.slice(1).find((g) => g != null) || "").trim().replace(/[.,;:]+$/, "");
+      if (f.compact) v = v.replace(/\s+/g, "");
+      if (f.upper) v = v.toUpperCase();
+      if (f.unit) v = v.replace(".", ",");
+      if (v) found[f.key] = { v, start: m.index, end: m.index + m[0].length };
+    });
+    // Marke aus der Liste des Packs (plate.makers), in dessen Schreibweise
+    const makers = (pl.makers || []).map((x) => ({ id: x.label, label: x.label, syn: x.syn || [] }));
+    const mh = findTerms(s.toLowerCase(), makers, null, "maker")[0];
+    if (mh) found.maker = { v: mh.item.label, start: mh.start, end: mh.end };
+    // Typ: nach einem Wort aus plate.typeWords oder gleich nach der Marke, bis zum Komma oder zur nächsten Angabe
+    if ((pl.fields || []).some((f) => f.key === "type") && !found.type) {
+      const tw = pl.typeWords || [];
+      const kw = tw.length ? new RegExp("(^|[^a-zäöüß])(?:" + tw.map(escRe).join("|") + ")" + NB + "\\s*:?\\s*", "i").exec(s) : null;
+      const from = kw ? kw.index + kw[0].length : found.maker ? found.maker.end : -1;
+      if (from >= 0) {
+        let to = s.length;
+        const stop = s.slice(from).search(/[,;]|\.\s/); if (stop >= 0) to = from + stop;
+        Object.values(found).forEach((x) => { if (x.start >= from && x.start < to) to = x.start; });
+        const v = s.slice(from, to).trim().replace(/[.,;:-]+$/, "").trim();
+        if (v && v.length <= 48) found.type = { v, sure: !!kw };
+      }
+    }
+    return (pl.fields || []).filter((f) => found[f.key]).map((f) => ({ key: f.key, label: f.label, value: found[f.key].v, unit: f.unit || "", sure: found[f.key].sure !== false }));
+  }
+
+  /* ---------- Checklisten: welche gilt, welche Fotos fehlen ---------- */
+  const Checklists = {
+    // Liste, die zum Gerät des Einsatzes passt; eine Liste mit „kinds“ gilt nur für diese Einsatzarten
+    forJob(job, pack) {
+      const all = pack.checklists || [];
+      if (job.checklist && job.checklist.id) { const cur = all.find((c) => c.id === job.checklist.id); if (cur) return cur; }
+      const list = all.filter((c) => (c.for || []).includes(job.asset.component));
+      return list.find((c) => (c.kinds || []).includes(job.kind)) || list.find((c) => !c.kinds) || null;
+    },
+    // Punkte mit Foto-Pflicht, die abgehakt (in Ordnung oder Mangel) sind, aber noch kein Foto haben
+    missingPhotos(job, pack) {
+      if (!job.checklist) return [];
+      const cl = (pack.checklists || []).find((c) => c.id === job.checklist.id); if (!cl) return [];
+      return cl.items.filter((x) => { const v = job.checklist.items[x.id] || {}; return x.photo && (v.s === "ok" || v.s === "bad") && !(v.photos || []).length; });
+    },
+  };
 
   /* ---------- Sprache: claude.ai-Diktat, Browser-Spracherkennung oder Tastatur ---------- */
   const Speech = {
@@ -1162,7 +1379,7 @@ window.DEMO_JOBS = function () {
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  window.Core = { Store, extract, normalize, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum };
+  window.Core = { Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum };
 })();
 
 /*
@@ -1172,7 +1389,7 @@ window.DEMO_JOBS = function () {
 (function () {
   "use strict";
   const P = window.PACK;
-  const { Store, extract, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum } = window.Core;
+  const { Store, extract, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum } = window.Core;
   const $app = document.getElementById("app");
 
   /* ---------- Hilfen ---------- */
@@ -1182,7 +1399,8 @@ window.DEMO_JOBS = function () {
   const dShort = (iso) => new Date(iso).toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit", year: "numeric" });
   const kindOf = (id) => P.jobKinds.find((k) => k.id === id) || P.jobKinds[0];
   const typeOf = (id) => P.entryTypes.find((t) => t.id === id) || P.entryTypes[0];
-  const recip = (id) => P.recipients.find((r) => r.id === id) || { id, label: id };
+  // „kunde“ ist kein Empfänger aus dem Pack, sondern der Kunde des Einsatzes (Bericht direkt an ihn)
+  const recip = (id) => P.recipients.find((r) => r.id === id) || { id, label: id === "kunde" ? P.labels.customer : id };
   const comp = (id) => P.components.find((c) => c.id === id);
   const fmtMin = (m) => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
   const dur = (a, b) => (!a || !b ? "–" : fmtMin(Times.minutes(a, b)));
@@ -1191,6 +1409,16 @@ window.DEMO_JOBS = function () {
   const roleLabel = (id) => ((P.crewRoles || []).find((r) => r.id === id) || { label: id || "" }).label;
   const leadRole = () => roleLabel(((P.crewRoles || [])[0] || {}).id) || "Name";
   const placeById = (id) => (P.places || []).find((x) => x.id === id);
+  // Feld-Definition: Zeit/Personen aus dem Kern, Messwerte und Auswahlfelder aus dem Pack, Störcode
+  const fieldDef = (k) => FIELD_DEFS[k] || (P.measures || []).find((m) => m.key === k) || (k === "code" && P.code ? { key: "code", label: P.code.label, unit: "" } : null) || { key: k, label: k, unit: "" };
+  // Schild am Gerät (Pack: plate). maker, type, year sind die festen Angaben des Geräts
+  const plateFields = () => (P.plate && P.plate.fields) || [];
+  const plateLabel = (k) => (plateFields().find((f) => f.key === k) || { label: k }).label;
+  const plateVal = (a, k) => ((a.plate && a.plate.fields) || []).find((f) => f.key === k);
+  // Zusatzangaben vom Schild (z. B. Nummer, Leistung), die nicht schon in „maker“/„year“ stecken
+  const assetExtras = (a) => ((a.plate && a.plate.fields) || []).filter((f) => !["maker", "type", "year"].includes(f.key) && String(f.value).trim());
+  const assetLine = (a) => [a.label, a.maker, a.year ? plateLabel("year") + " " + a.year : ""].filter(Boolean).join(" · ");
+  const validEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || "").trim());
   // Rückmeldung am Handy (nur Android unterstützt Vibration)
   const buzz = (pat) => { try { if (navigator.vibrate) navigator.vibrate(pat); } catch (e) { /* egal */ } };
 
@@ -1227,6 +1455,10 @@ window.DEMO_JOBS = function () {
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 20a6.5 6.5 0 0 0-3-5.5"/>',
     door: '<path d="M5 21V4h11v17M16 7h3v14M3 21h18"/><path d="M13 12.5v.01"/>',
     timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5M19 6l1.5-1.5"/>',
+    dial: '<circle cx="12" cy="10" r="7"/><path d="M12 10l3.5-3M8.5 21h7M12 17v4"/>',
+    star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/>',
+    plate: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 12h10M7 15h8"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     // Marker-Symbole (welches zu welchem Einsatz gehört, legt das Pack fest)
     flame: '<path fill="currentColor" stroke="none" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/>',
     drop: '<path fill="currentColor" stroke="none" d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/>',
@@ -1253,6 +1485,8 @@ window.DEMO_JOBS = function () {
   /* ---------- Zustand ---------- */
   const S = {
     jobs: [], outbox: [], learned: {}, usage: {},
+    // Erweiterung des Betriebs: eigene Artikel und Räume, Favoriten. Ergänzt das Pack, ohne es zu ändern
+    ext: { articles: [], places: [], fav: { article: [], place: [] } }, extNew: { article: "", articleUnit: "", place: "" }, plate: null,
     settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: true, theme: "auto", testCond: "normal" },
     view: "today", jobId: null, draft: null, sheet: null, toast: null, entryFilter: "all", entryGroup: "time",
     listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null, markup: null, importData: null,
@@ -1260,12 +1494,20 @@ window.DEMO_JOBS = function () {
   const job = () => S.jobs.find((j) => j.id === S.jobId);
   async function save() {
     await Store.set("jobs", S.jobs); await Store.set("outbox", S.outbox);
-    await Store.set("learned", S.learned); await Store.set("settings", S.settings); await Store.set("usage", S.usage);
+    await Store.set("learned", S.learned); await Store.set("settings", S.settings); await Store.set("usage", S.usage); await Store.set("ext", S.ext);
   }
-  // Zuletzt benutzt zuerst (Bauteile, Räume, Artikel)
+  // Eigene Artikel und Räume an die Listen des Packs anhängen (das Pack selbst bleibt unverändert)
+  const BASE = { articles: P.articles.slice(), places: (P.places || []).slice() };
+  function applyExt() {
+    const e = S.ext; e.fav = e.fav || {}; e.articles = e.articles || []; e.places = e.places || [];
+    P.articles = BASE.articles.concat(e.articles.map((a) => Object.assign({ own: true }, a)));
+    P.places = BASE.places.concat(e.places.map((a) => Object.assign({ own: true }, a)));
+  }
+  const isFav = (kind, id) => ((S.ext.fav || {})[kind] || []).includes(id);
+  // Reihenfolge in Auswahllisten: zuerst das Gerät des Einsatzes, dann Favoriten des Betriebs, dann zuletzt benutzt, dann der Katalog
   const used = (kind, id) => ((S.usage[kind] || {})[id] || 0);
   const countUse = (kind, id) => { if (!id) return; S.usage[kind] = S.usage[kind] || {}; S.usage[kind][id] = used(kind, id) + 1; };
-  const byUse = (kind, list, first) => list.slice().sort((a, b) => (b.id === first) - (a.id === first) || used(kind, b.id) - used(kind, a.id));
+  const byUse = (kind, list, first) => list.slice().sort((a, b) => (b.id === first) - (a.id === first) || isFav(kind, b.id) - isFav(kind, a.id) || used(kind, b.id) - used(kind, a.id));
   function go(view, extra) { Object.assign(S, { view, sheet: null, markup: null, viewer: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
 
   let toastTimer = null;
@@ -1341,6 +1583,9 @@ window.DEMO_JOBS = function () {
       applyFieldSpeech(text.trim());
     } else if (target === "check") {
       applyChecklistSpeech(text);
+    } else if (target === "plate" && S.plate) {
+      S.plate.text = ((S.plate.text || "") + " " + text).trim();
+      recognizePlate(); render();
     } else if (target === "issue" && S.newJob) {
       S.newJob.issue = ((S.newJob.issue || "") + " " + text).trim();
       const ta = document.getElementById("nj-issue"); if (ta) ta.value = S.newJob.issue;
@@ -1349,8 +1594,13 @@ window.DEMO_JOBS = function () {
 
   /* ---------- Postausgang ---------- */
   // attach = Einsatz, dessen Berichte als PDF mitgehen; docs = welche Berichtsvorlagen
-  function queue(to, subject, body, jobId, attach, docs) {
-    S.outbox.unshift({ id: uid(), at: new Date().toISOString(), to, subject, body, jobId, attach: attach || null, docs: docs || null, state: "wartet" });
+  function queue(to, subject, body, jobId, attach, docs, extra) {
+    S.outbox.unshift(Object.assign({ id: uid(), at: new Date().toISOString(), to, subject, body, jobId, attach: attach || null, docs: docs || null, state: "wartet" }, extra || {}));
+  }
+  // Schild vorlesen: erkannte Angaben in die Felder, außer jemand hat ein Feld selbst geändert
+  function recognizePlate() {
+    const pl = S.plate; if (!pl) return;
+    readPlate(pl.text, P).forEach((f) => { if (!pl.manual[f.key]) { pl.vals[f.key] = f.value; pl.hit[f.key] = true; } });
   }
   function syncPill() {
     const waiting = S.outbox.filter((m) => m.state !== "übergeben").length;
@@ -1371,7 +1621,8 @@ window.DEMO_JOBS = function () {
     return lines.join("\n");
   }
   function jobHead(j) {
-    return j.customer.name + "\n" + j.customer.address + "\n" + P.labels.asset + ": " + j.asset.label + (j.asset.maker ? " · " + j.asset.maker : "") + (j.asset.year ? " · Bj. " + j.asset.year : "");
+    return j.customer.name + "\n" + j.customer.address + "\n" + P.labels.asset + ": " + assetLine(j.asset) +
+      assetExtras(j.asset).map((f) => "\n" + f.label + ": " + f.value + (f.unit ? " " + f.unit : "")).join("");
   }
 
   /* ---------- Bildschirm: Heute ---------- */
@@ -1497,20 +1748,21 @@ window.DEMO_JOBS = function () {
   function vJob() {
     const j = job(); if (!j) return vToday();
     const k = kindOf(j.kind);
-    const cl = P.checklists.find((c) => c.for.includes(j.asset.component));
-    const clDone = j.checklist ? Object.values(j.checklist.items).filter((x) => x.s).length : 0;
+    const cl = Checklists.forJob(j, P);
+    const clDone = j.checklist && cl && j.checklist.id === cl.id ? Object.values(j.checklist.items).filter((x) => x.s).length : 0;
     const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(j.customer.address);
     const tr = tradeOf(j);
     return {
       top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
       main:
         (j.closedAt ? docsCard(j) : "") +
-        '<section class="card"><div class="pills">' + kindPill(k) + (j.closedAt ? '<span class="pill ok">' + ic("check") + "fertig</span>" : "") + '</div><dl class="kv"><dt>Adresse</dt><dd>' + esc(j.customer.address) + "</dd><dt>Telefon</dt><dd class=\"num\">" + esc(j.customer.phone || "–") + "</dd><dt>Anliegen</dt><dd>" + esc(j.issue || "–") + "</dd></dl>" +
+        '<section class="card"><div class="pills">' + kindPill(k) + (j.closedAt ? '<span class="pill ok">' + ic("check") + "fertig</span>" : "") + '</div><dl class="kv"><dt>Adresse</dt><dd>' + esc(j.customer.address) + "</dd><dt>Telefon</dt><dd class=\"num\">" + esc(j.customer.phone || "–") + "</dd>" + (j.customer.email ? "<dt>E-Mail</dt><dd>" + esc(j.customer.email) + "</dd>" : "") + "<dt>Anliegen</dt><dd>" + esc(j.issue || "–") + "</dd></dl>" +
         '<div class="links"><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + ic("pin") + "Route</a>" + (j.customer.phone ? '<a href="tel:' + esc(j.customer.phone.replace(/\s/g, "")) + '">' + ic("phone") + "Anrufen</a>" : "") + "</div></section>" +
         '<section class="card"><div class="section-head"><h3>' + esc(P.labels.asset) + "</h3>" + (tr ? '<span class="trade"' + mkStyle(tr) + ">" + ic(tr.icon) + esc(tr.label) + "</span>" : "") + "</div>" +
-        '<dl class="kv"><dt>Gerät</dt><dd>' + esc(j.asset.label) + "</dd><dt>Typ</dt><dd>" + esc(j.asset.maker || "–") + "</dd><dt>Baujahr</dt><dd class=\"num\">" + esc(j.asset.year || "–") + "</dd></dl>" +
+        assetKv(j.asset) +
         (j.asset.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + j.asset.photo.data + '"></div>' : "") +
-        (j.closedAt ? "" : '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? esc(P.labels.assetPhoto) + " neu fotografieren" : esc(P.labels.assetPhotoHint)) + "</button>") + "</section>" +
+        (j.closedAt ? "" : '<div class="row">' + (P.plate ? '<button class="btn" data-a="plate">' + ic("mic") + esc(P.labels.assetPhoto) + " vorlesen</button>" : "") +
+          '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? "Neues Foto" : esc(P.labels.assetPhotoHint)) + "</button></div>") + "</section>" +
         historyCard(j) +
         '<section class="clock">' +
         '<button class="btn ' + (j.departedAt ? "set" : "") + '" data-a="depart"' + (j.closedAt || j.arrivedAt ? " disabled" : "") + '><span>Losgefahren</span><b class="num">' + (j.departedAt ? tFmt(j.departedAt) : "jetzt") + "</b></button>" +
@@ -1527,6 +1779,14 @@ window.DEMO_JOBS = function () {
         : '<button class="btn primary xl" data-a="capture" data-id="' + esc(j.id) + '">' + ic("mic") + "Erfassen</button>" +
           '<button class="btn water xl" style="flex:.7" data-a="finish">' + ic("pen") + "Abschluss</button>",
     };
+  }
+  // Gerät als Liste: Bezeichnung, dann die Angaben vom Schild (solange nichts vorgelesen wurde: Typ und Baujahr)
+  function assetKv(a) {
+    const rows = [["Bezeichnung", a.label]];
+    if (a.plate && a.plate.fields.length) a.plate.fields.forEach((f) => rows.push([f.label, f.value + (f.unit ? " " + f.unit : "")]));
+    else rows.push([plateLabel("maker") + " / " + plateLabel("type"), a.maker || "–"], [plateLabel("year"), a.year || "–"]);
+    return '<dl class="kv">' + rows.map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>" +
+      (a.plate ? '<p class="small muted" style="margin:0">Vorgelesen ' + esc(dShort(a.plate.at)) + " " + esc(tFmt(a.plate.at)) + (a.plate.by ? " von " + esc(a.plate.by) : "") + "</p>" : "");
   }
   // Sprechtaste: rundes Mikrofon, die ganze Fläche drumherum reagiert (Handschuhe)
   function talkBtn(target, idle, compact) {
@@ -1562,6 +1822,14 @@ window.DEMO_JOBS = function () {
     const o = t.fields || [], rank = (k) => (o.indexOf(k) < 0 ? o.length : o.indexOf(k));
     return list.slice().sort((a, b) => rank(a.k || a.key) - rank(b.k || b.key));
   }
+  // Gesagtes lesen, passend zur Art des Eintrags
+  function readDraft(d) {
+    const j = job(), t = typeOf(d.type);
+    const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
+    // Personen nicht gesagt: so viele, wie beim Einsatz eingetragen sind
+    if ((t.fields || []).includes("personen") && !ex.fields.some((f) => f.key === "personen")) ex.fields.push(Object.assign({}, FIELD_DEFS.personen, { value: String(Times.crew(j, P.crewRoles).length), sure: true, raw: "" }));
+    return ex;
+  }
   function missingReq(d) {
     const t = typeOf(d.type), r = d.rev;
     return (t.required || []).filter((k) => {
@@ -1573,8 +1841,8 @@ window.DEMO_JOBS = function () {
   function vReview() {
     const d = S.draft, r = d.rev, j = job(), t = typeOf(d.type);
     // grün = passt, gelb = bitte nachsehen; antippen ändert das Feld
-    const chip = (a, attrs, lab, val, sure, empty) =>
-      '<button class="chip' + (sure ? "" : " unsure") + (empty ? " empty" : "") + '" data-a="' + a + '" ' + attrs + '><span class="tx"><span class="lab">' + esc(lab) + '</span><span class="val">' + val + "</span></span>" +
+    const chip = (a, attrs, lab, val, sure, empty, optional) =>
+      '<button class="chip' + (sure ? "" : " unsure") + (empty ? " empty" : "") + (optional ? " opt" : "") + '" data-a="' + a + '" ' + attrs + '><span class="tx"><span class="lab">' + esc(lab) + '</span><span class="val">' + val + "</span></span>" +
       '<span class="ck" aria-label="' + (empty ? "fehlt" : sure ? "passt" : "bitte prüfen") + '">' + ic(empty ? "plus" : sure ? "check" : "q") + "</span></button>";
     const miss = missingReq(d);
     const chips = [];
@@ -1585,10 +1853,11 @@ window.DEMO_JOBS = function () {
       const empty = !String(f.value).trim();
       return { k: f.key, html: chip("sheet", 'data-kind="field" data-i="' + i + '"', f.label, empty ? "antippen und eintragen" : esc(f.value) + (f.unit ? " <small>" + esc(f.unit) + "</small>" : ""), f.sure && !empty, empty) };
     });
-    // Pflichtfeld ganz ohne Chip (z. B. Zeit nicht gesagt): leeren Chip zeigen
-    miss.filter((k) => k !== "material" && !r.fields.some((f) => f.key === k)).forEach((k) => {
-      const def = FIELD_DEFS[k] || P.measures.find((m) => m.key === k) || { label: k };
-      fchips.push({ k, html: chip("addfield", 'data-k="' + esc(k) + '"', def.label, "antippen und eintragen", false, true) });
+    // Felder der Eintragsart ohne Wert (z. B. Zeit nicht gesagt): leerer Chip. Pflichtfelder sperren das Speichern
+    Array.from(new Set((t.fields || []).concat(miss))).filter((k) => k !== "material" && !r.fields.some((f) => f.key === k)).forEach((k) => {
+      // Pflichtfeld gelb, optionales Feld ruhig
+      const opt = !miss.includes(k);
+      fchips.push({ k, html: chip("addfield", 'data-k="' + esc(k) + '"', fieldDef(k).label, "antippen und eintragen", opt, true, opt) });
     });
     fieldOrder(t, fchips).forEach((x) => chips.push(x.html));
     r.materials.forEach((m, i) => chips.push(chip("sheet", 'data-kind="material" data-i="' + i + '"', "Material", '<span class="num">' + esc(fmtQty(m.qty)) + "</span> <small>" + esc(m.unit) + "</small> " + esc(m.label), m.sure)));
@@ -1633,15 +1902,19 @@ window.DEMO_JOBS = function () {
         (r.place ? opt("pick", 'data-v=""', "Kein " + P.labels.place) : "") + "</div>";
     } else if (sh.kind === "field") {
       const f = r.fields[sh.i]; title = f.label;
-      const def = FIELD_DEFS[f.key];
-      // Schnellwerte (z. B. ½, 1, 1½ Stunden): ein Tipp trägt ein und schließt
-      const presets = def && def.presets ? '<div class="toggles presets">' + def.presets.map((v) => '<button class="toggle" data-a="fpreset" data-v="' + v + '" aria-pressed="' + (toNum(f.value) === v) + '">' + esc(fmtNum(v)) + (def.unit ? " " + esc(def.unit) : "") + "</button>").join("") + "</div>" : "";
-      body = talk + presets + '<div class="valrow"><input class="field num" id="fv" inputmode="' + (f.unit || def ? "decimal" : "text") + '" value="' + esc(f.value) + '" aria-label="' + esc(f.label) + '"><span class="unit">' + esc(f.unit) + "</span></div>" +
+      const def = fieldDef(f.key);
+      // Auswahl aus dem Pack (z. B. ein Prüfwert) oder Schnellwerte (z. B. ½, 1, 1½ Stunden): ein Tipp trägt ein und schließt
+      const choices = def.options ? def.options.map((o) => [o.value, o.value]) : def.presets ? def.presets.map((v) => [fmtNum(v), fmtNum(v) + (def.unit ? " " + def.unit : "")]) : [];
+      const presets = choices.length ? '<div class="toggles presets">' + choices.map(([v, l]) => '<button class="toggle" data-a="fpreset" data-v="' + esc(v) + '" aria-pressed="' + (String(f.value) === v) + '">' + esc(l) + "</button>").join("") + "</div>" : "";
+      // Einheit umschalten, wenn das Pack mehrere kennt
+      const units = def.altUnits ? '<div class="toggles">' + [def.unit].concat(def.altUnits.map((u) => u.unit)).map((u) => '<button class="toggle" data-a="funit" data-u="' + esc(u) + '" aria-pressed="' + (f.unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" : "";
+      const numeric = !def.options && !!(f.unit || FIELD_DEFS[f.key]);
+      body = talk + presets + units + '<div class="valrow"><input class="field' + (numeric ? " num" : "") + '" id="fv" inputmode="' + (numeric ? "decimal" : "text") + '" value="' + esc(f.value) + '" aria-label="' + esc(f.label) + '"' + (def.options ? ' placeholder="oder selbst eintragen"' : "") + '><span class="unit">' + esc(f.unit) + "</span></div>" +
         '<div class="row"><button class="btn" data-a="delfield">' + ic("trash") + 'Entfernen</button><button class="btn primary" data-a="savefield">' + ic("check") + "Übernehmen</button></div>";
     } else if (sh.kind === "addfield") {
       title = "Messwert hinzufügen";
       const used = r.fields.map((f) => f.key);
-      body = '<div class="opts">' + P.measures.filter((m) => !used.includes(m.key)).map((m) => opt("addfield", 'data-k="' + esc(m.key) + '"', m.label + " (" + m.unit + ")")).join("") +
+      body = '<div class="opts">' + P.measures.filter((m) => !used.includes(m.key) && (!m.types || m.types.includes(d.type))).map((m) => opt("addfield", 'data-k="' + esc(m.key) + '"', m.label + (m.unit ? " (" + m.unit + ")" : ""))).join("") +
         (used.includes("code") ? "" : opt("addfield", 'data-k="code"', P.code.label)) + "</div>";
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
@@ -1650,15 +1923,37 @@ window.DEMO_JOBS = function () {
         '<div class="qty"><button class="btn" data-a="qty" data-d="-1" aria-label="weniger">−</button><output class="num" id="qtyout">' + esc(fmtQty(m.qty)) + '</output><button class="btn" data-a="qty" data-d="1" aria-label="mehr">+</button></div>' +
         '<div class="toggles">' + P.quantityPresets.map((q) => '<button class="toggle" data-a="qtyset" data-q="' + q + '" aria-pressed="' + (m.qty === q) + '">' + q + "</button>").join("") +
         '<span style="flex:1"></span>' + P.units.map((u) => '<button class="toggle" data-a="unit" data-u="' + esc(u) + '" aria-pressed="' + (m.unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" +
-        "<h3>Artikel</h3>" + '<div class="opts">' + byUse("article", P.articles).map((a) => opt("pickart", 'data-v="' + esc(a.id) + '"', a.label, m.id === a.id)).join("") + "</div>" +
+        artPicker(m) +
         '<div class="row">' + (sh.kind === "material" ? '<button class="btn" data-a="delmaterial">' + ic("trash") + "Entfernen</button>" : "") + '<button class="btn primary" data-a="closesheet"' + (m.id ? "" : " disabled") + ">" + ic("check") + "Fertig</button></div>";
+    } else if (sh.kind === "plate") {
+      const pl = S.plate, a = job().asset;
+      title = P.labels.assetPhoto;
+      body = '<div class="hint">' + ic("info") + "<span>" + esc(P.plate.hint) + "</span></div>" +
+        (a.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + a.photo.data + '"></div>' : "") +
+        (Speech.available() ? talkBtn("plate", "Vorlesen · halten und sprechen", true) + '<div class="partial" id="partial"></div>' : "") +
+        '<textarea class="say short" id="plate-say" data-bind="plate.text" placeholder="z. B. „' + esc(P.plate.example) + '“">' + esc(pl.text) + "</textarea>" +
+        '<div class="platef">' + plateFields().map((f) => '<label class="pf' + (pl.hit[f.key] ? " hit" : "") + '"><span class="lbl">' + esc(f.label) + (f.unit ? " · " + esc(f.unit) : "") + "</span>" +
+          '<input class="field' + (f.unit ? " num" : "") + '" data-bind="plate.f" data-k="' + esc(f.key) + '" value="' + esc(pl.vals[f.key] || "") + '"' + (f.unit ? ' inputmode="decimal"' : "") + "></label>").join("") + "</div>" +
+        '<div class="row"><button class="btn" data-a="assetphoto">' + ic("camera") + (a.photo ? "Neues Foto" : "Foto") + '</button><button class="btn primary" data-a="platesave">' + ic("check") + "Übernehmen</button></div>";
     }
     return '<div class="sheet-back" data-a="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" data-stop="1"><div class="grab"></div><div class="section-head"><h2>' + esc(title) + '</h2><button class="iconbtn" data-a="closesheet" aria-label="Schließen">' + ic("x") + "</button></div>" + body + "</div></div>";
   }
 
+  // Artikel wählen: Vorschläge (Favoriten des Betriebs, zuletzt benutzt) als große Kacheln, dann alle, dann selbst anlegen
+  function artPicker(m) {
+    const all = byUse("article", P.articles);
+    const sugg = all.filter((a) => isFav("article", a.id) || used("article", a.id) > 0).slice(0, 6);
+    const art = (a) => '<button class="opt' + (m.id === a.id ? " cur" : "") + '" data-a="pickart" data-v="' + esc(a.id) + '">' +
+      (isFav("article", a.id) ? '<span class="fav" role="img" aria-label="Favorit">' + ic("star") + "</span>" : "") + esc(a.label) + (a.own ? ' <small class="muted">eigener</small>' : "") + "</button>";
+    return (sugg.length ? '<h3>Vorschläge</h3><div class="opts big">' + sugg.map(art).join("") + "</div>" : "") +
+      "<h3>" + (sugg.length ? "Alle Artikel" : "Artikel") + '</h3><div class="opts">' + all.filter((a) => !sugg.includes(a)).map(art).join("") + "</div>" +
+      '<div class="newart"><input class="field" data-bind="extNew.article" value="' + esc(S.extNew.article) + '" placeholder="Fehlt ein Artikel? Hier eintragen" aria-label="Neuer Artikel">' +
+      '<button class="btn" data-a="newart">' + ic("plus") + "Anlegen</button></div>";
+  }
+
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();
-    const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS) });
+    const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
     if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: true }); S.sheet = null; }
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
@@ -1678,27 +1973,35 @@ window.DEMO_JOBS = function () {
   }
 
   /* ---------- Bildschirm: Checkliste ---------- */
+  // photo: true im Pack = Foto-Pflicht. Abhaken öffnet dann gleich die Kamera, ohne Foto bleibt „Foto fehlt“ stehen
   function vChecklist() {
-    const j = job(); const cl = P.checklists.find((c) => c.for.includes(j.asset.component));
+    const j = job(); const cl = Checklists.forJob(j, P);
     if (!j.checklist || j.checklist.id !== cl.id) j.checklist = { id: cl.id, items: {} };
     const it = j.checklist.items;
     const done = cl.items.filter((x) => it[x.id] && it[x.id].s).length;
+    const lack = Checklists.missingPhotos(j, P).length;
     return {
       top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(cl.label) + '</h1><div class="sub">' + esc(j.customer.name) + " · " + done + " von " + cl.items.length + "</div></div>" + syncPill(),
       main:
         '<div class="progress" aria-hidden="true"><i style="width:' + Math.round(done / cl.items.length * 100) + '%"></i></div>' +
+        (lack ? '<div class="banner">' + (lack === 1 ? "Bei einem Punkt fehlt das Pflicht-Foto." : "Bei " + lack + " Punkten fehlt das Pflicht-Foto.") + " Kamera beim Punkt antippen.</div>" : "") +
         (Speech.available() ? talkBtn("check", P.examples.checklist, true) + '<div class="partial" id="partial"></div>' : "") +
         cl.items.map((x) => {
-          const v = it[x.id] || {};
-          return '<div class="check"><div class="q">' + esc(x.label) + "</div>" +
+          const v = it[x.id] || {}, phs = v.photos || [];
+          const lacks = x.photo && (v.s === "ok" || v.s === "bad") && !phs.length;
+          return '<div class="check' + (lacks ? " lacks" : "") + '"><div class="q"><span>' + esc(x.label) + "</span>" +
+            (x.photo ? '<span class="pill' + (lacks ? " warn" : phs.length ? " ok" : "") + '">' + ic("camera") + (lacks ? "Foto fehlt" : phs.length ? "Foto da" : "Foto Pflicht") + "</span>" : "") + "</div>" +
             (x.unit ? '<div class="valrow"><input class="field num" inputmode="decimal" data-bind="check" data-item="' + esc(x.id) + '" value="' + esc(v.v || "") + '" aria-label="' + esc(x.label) + '" placeholder="Wert"><span class="unit">' + esc(x.unit) + "</span></div>" : "") +
-            '<div class="tri">' + [["ok", "In Ordnung"], ["bad", "Mangel"], ["na", "entfällt"]].map(([s, l]) => '<button class="' + s + '" data-a="checkset" data-item="' + esc(x.id) + '" data-s="' + s + '" aria-pressed="' + (v.s === s) + '">' + (s === "bad" ? ic("alert") : "") + l + "</button>").join("") + "</div></div>";
+            (phs.length ? '<div class="photos">' + phs.map((p, pi) => '<div class="ph"><button class="phbtn" data-a="viewcheck" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="Foto ansehen"><img alt="" src="' + p.data + '"></button>' +
+              '<button class="del" data-a="delcheckphoto" data-item="' + esc(x.id) + '" data-p="' + pi + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") + "</div>" : "") +
+            '<div class="tri cam">' + [["ok", "In Ordnung"], ["bad", "Mangel"], ["na", "entfällt"]].map(([s, l]) => '<button class="' + s + '" data-a="checkset" data-item="' + esc(x.id) + '" data-s="' + s + '" aria-pressed="' + (v.s === s) + '">' + (s === "bad" ? ic("alert") : "") + l + "</button>").join("") +
+            '<button class="camb" data-a="checkphoto" data-item="' + esc(x.id) + '" aria-label="Foto zu: ' + esc(x.label) + '">' + ic("camera") + "</button></div></div>";
         }).join(""),
       dock: '<button class="btn primary xl" data-a="backjob">' + ic("check") + "Fertig</button>",
     };
   }
   function applyChecklistSpeech(text) {
-    const j = job(); const cl = P.checklists.find((c) => c.for.includes(j.asset.component));
+    const j = job(); const cl = Checklists.forJob(j, P);
     const ex = extract(text, P, { learned: S.learned });
     let n = 0;
     cl.items.forEach((x) => {
@@ -1716,21 +2019,24 @@ window.DEMO_JOBS = function () {
     const open = j.entries.filter((e) => e.status === "offen");
     const cl = j.checklist ? P.checklists.find((c) => c.id === j.checklist.id) : null;
     const bad = cl ? cl.items.filter((x) => (j.checklist.items[x.id] || {}).s === "bad") : [];
+    const lack = Checklists.missingPhotos(j, P);
     const docs = Reports.forJob(j, P);
     return {
       top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Abschluss</h1><div class="sub">' + esc(k.report) + " · " + esc(j.customer.name) + "</div></div>" + syncPill(),
       main:
+        (lack.length ? '<div class="banner">Pflicht-Foto fehlt in der Checkliste: ' + lack.map((x) => "„" + esc(x.label) + "“").join(", ") + '. <button class="linkbtn" data-a="checklist">Zur Checkliste</button></div>' : "") +
         '<section class="card"><dl class="kv">' +
         (j.departedAt ? "<dt>Losgefahren</dt><dd class=\"num\">" + tFmt(j.departedAt) + "</dd><dt>Fahrzeit</dt><dd class=\"num\"><b>" + dur(j.departedAt, j.arrivedAt) + "</b></dd>" : "") +
         "<dt>Angekommen</dt><dd class=\"num\">" + tFmt(j.arrivedAt) + "</dd><dt>Arbeit fertig</dt><dd class=\"num\">" + tFmt(j.leftAt || (j.arrivedAt ? new Date().toISOString() : null)) + "</dd>" +
         "<dt>Arbeitszeit</dt><dd class=\"num\"><b>" + dur(j.arrivedAt, j.leftAt || new Date().toISOString()) + "</b></dd>" +
         "<dt>Einträge</dt><dd>" + j.entries.length + " · Fotos " + j.entries.reduce((s, e) => s + e.photos.length, 0) + "</dd>" +
-        (cl ? "<dt>Checkliste</dt><dd>" + Object.values(j.checklist.items).filter((x) => x.s).length + " von " + cl.items.length + (bad.length ? ' · <span class="pill bad">' + ic("alert") + bad.length + " Mangel</span>" : "") + "</dd>" : "") +
+        (cl ? "<dt>Checkliste</dt><dd>" + Object.values(j.checklist.items).filter((x) => x.s).length + " von " + cl.items.length + (bad.length ? ' · <span class="pill bad">' + ic("alert") + bad.length + " Mangel</span>" : "") + (lack.length ? ' · <span class="pill warn">' + ic("camera") + lack.length + " Foto fehlt</span>" : "") + "</dd>" : "") +
         "</dl>" + (j.arrivedAt ? "" : '<div class="banner">Ankunftszeit fehlt. Oben im Einsatz „Angekommen“ antippen.</div>') + "</section>" +
         crewCard(j) +
         (mats.length ? '<section class="card"><h3>Material</h3><dl class="kv">' + mats.map((m) => '<dt class="num">' + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</dt><dd>" + esc(m.label) + (m.open ? ' <span class="pill warn">zu bestellen</span>' : "") + "</dd>").join("") + "</dl></section>" : "") +
         (open.length ? '<section class="card"><h3>Noch offen</h3>' + open.map((e) => "<div>• " + typeName(typeOf(e.type)) + (e.component ? " · " + esc(e.component.label) : "") + (e.fields.find((f) => f.key === "folge") ? " · Folgetermin " + esc(e.fields.find((f) => f.key === "folge").value) : "") + "</div>").join("") + "</section>" : "") +
         docsCard(j) +
+        custCard(j) +
         '<section class="section"><h3>Unterschrift ' + esc(P.labels.customer) + "</h3>" +
         '<div class="confirm small"><span>Mit der Unterschrift bestätigt der ' + esc(P.labels.customer) + ":</span><ul>" + docs.map((t) => "<li>" + esc(t.confirm || Reports.title(j, P, t)) + "</li>").join("") + "</ul></div>" +
         '<input class="field" id="signer" data-bind="signer" placeholder="Name in Blockschrift" value="' + esc(j.signer || "") + '">' +
@@ -1738,6 +2044,16 @@ window.DEMO_JOBS = function () {
         '<div class="row"><button class="btn" data-a="sigclear">' + ic("x") + "Unterschrift löschen</button></div></section>",
       dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + "Bericht senden</button>",
     };
+  }
+  // Bericht direkt an den Kunden: Adresse eintragen, Schalter an, dann geht er mit „Bericht senden“ in den Postausgang
+  const toCust = (j) => (j.toCustomer != null ? j.toCustomer : validEmail(j.customer.email));
+  function custCard(j) {
+    const to = P.labels.toCustomer || "an " + P.labels.customer;
+    const bad = toCust(j) && !validEmail(j.customer.email);
+    return '<section class="card"><div class="section-head"><h3>Bericht ' + esc(to) + "</h3>" + ics("mail", 22) + "</div>" +
+      '<input class="field" type="email" inputmode="email" autocomplete="off" data-bind="custmail" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse ' + esc(P.labels.customer) + '" value="' + esc(j.customer.email || "") + '">' +
+      '<button class="toggle" data-a="tocust" aria-pressed="' + toCust(j) + '">' + ic("send") + "Bericht auch " + esc(to) + " schicken</button>" +
+      '<p class="small muted" id="custhint" style="margin:0">' + (bad ? "Bitte eine gültige E-Mail-Adresse eintragen." : "Mit allen PDFs, gleichzeitig mit dem Bericht ans Büro.") + "</p></section>";
   }
   // Wer war vor Ort, wie lange: Zeit des Einsatzes, mit −15/+15 anpassbar (Handschuhe: keine Tastatur nötig)
   function crewCard(j) {
@@ -1771,7 +2087,7 @@ window.DEMO_JOBS = function () {
     const docs = Reports.forJob(j, P);
     return '<section class="card"><h3>Berichte</h3>' + docs.map((tpl) => '<div class="doc">' + ic("file") + '<div class="tx"><b>' + esc(Reports.title(j, P, tpl)) + '</b><span class="small muted">' + esc(docSummary(j, tpl)) + "</span></div>" +
       '<button class="btn" data-a="pdf" data-job="' + esc(j.id) + '" data-doc="' + esc(tpl.id) + '">' + ic("file") + "PDF</button></div>").join("") +
-      (docs.length > 1 && !j.closedAt ? '<p class="small muted" style="margin:0">Gehen mit „Bericht senden“ gemeinsam ans Büro.</p>' : "") + "</section>";
+      (docs.length > 1 && !j.closedAt ? '<p class="small muted" style="margin:0">Gehen mit „Bericht senden“ gemeinsam hinaus.</p>' : "") + "</section>";
   }
   function aggregateMaterials(entries) {
     const map = {};
@@ -1790,15 +2106,16 @@ window.DEMO_JOBS = function () {
     return docs.map((t) => '<button class="btn" data-a="pdf" data-job="' + esc(j.id) + '" data-doc="' + esc(t.id) + '">' + ic("file") + (docs.length > 1 ? esc(Reports.title(j, P, t)) : "PDF") + "</button>").join("");
   }
   function vOutbox() {
-    const items = S.outbox.map((m) => '<article class="msg"><div class="section-head"><b>An: ' + esc(recip(m.to).label) + "</b>" +
+    const items = S.outbox.map((m) => { const addr = msgAddr(m); return '<article class="msg"><div class="section-head"><b>An: ' + esc(recip(m.to).label) + (m.email ? " · " + esc(m.email) : "") + "</b>" +
       (m.state === "übergeben" ? '<span class="pill ok">' + ic("check") + "übergeben</span>" : '<span class="pill">wartet</span>') + "</div>" +
       '<div class="small muted num">' + tFmt(m.at) + " · " + esc(m.subject) + "</div><pre>" + esc(m.body) + "</pre>" +
+      (addr && canShare() && m.state !== "übergeben" ? '<p class="small muted" style="margin:0">Beim Teilen wird ' + esc(addr) + " kopiert. Im Mail-Programm bei „An“ einfügen.</p>" : "") +
       '<div class="row"><button class="btn" data-a="sendmsg" data-id="' + esc(m.id) + '">' + ic("send") + (canShare() ? "Teilen / Mail" : "Text kopieren") + "</button>" +
       outboxPdfs(m) +
-      (m.state === "übergeben" ? "" : '<button class="btn ghost" data-a="markdone" data-id="' + esc(m.id) + '">' + ic("check") + "Ist erledigt</button>") + "</div></article>").join("");
+      (m.state === "übergeben" ? "" : '<button class="btn ghost" data-a="markdone" data-id="' + esc(m.id) + '">' + ic("check") + "Ist erledigt</button>") + "</div></article>"; }).join("");
     return {
       top: '<div class="title"><h1>Postausgang</h1><div class="sub">' + (S.online ? "Online" : "Offline · alles ist am Gerät gespeichert") + "</div></div>",
-      main: '<div class="hint">' + ic("info") + "<span>Prototyp: Es gibt noch keinen Server. Nachrichten an Büro und Lager gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen stehen unter „Mehr“.</span></div>" +
+      main: '<div class="hint">' + ic("info") + "<span>Prototyp: Es gibt noch keinen Server. Nachrichten gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen von Büro und Lager stehen unter „Mehr“. Die Adresse für den Bericht " + esc(P.labels.toCustomer || "an " + P.labels.customer) + " wird beim Abschluss eingetragen.</span></div>" +
         (items || '<div class="empty-state">Der Postausgang ist leer.</div>'),
       dock: "",
       tabs: "outbox",
@@ -1816,6 +2133,7 @@ window.DEMO_JOBS = function () {
         '<p class="small muted" style="margin:0">Keller schont in dunklen Räumen Augen und Akku. Sonne ist für draußen, mit schwarzen Rahmen und kräftiger Schrift.</p></section>' +
         '<section class="card"><h3>Ihr Betrieb</h3>' + inp("company", "Name (steht auf dem Bericht)") + inp("tech", leadRole(), "text", "Vor- und Nachname") +
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
+        extCard() +
         fieldTestCard() +
         '<section class="card"><h3>Gerät</h3><dl class="kv"><dt>Speicher</dt><dd>' + esc(Store.kind) + "</dd><dt>Sprache</dt><dd>" +
         esc({ dictation: "claude.ai-Diktat", webspeech: "Spracherkennung des Browsers", none: "Mikrofon der Tastatur" }[Speech.kind]) +
@@ -1834,6 +2152,25 @@ window.DEMO_JOBS = function () {
       dock: "",
       tabs: "more",
     };
+  }
+
+  // Erweiterung des Betriebs: eigene Artikel und Räume, Favoriten (Stern). Lässt sich als Datei an die anderen Handys geben
+  function extCard() {
+    const e = S.ext, unit = S.extNew.articleUnit || P.units[0];
+    const own = (kind, list) => (list.length ? '<div class="ownlist">' + list.map((a) => '<div class="own"><span>' + esc(a.label) + (a.unit ? ' <small class="muted">' + esc(a.unit) + "</small>" : "") + "</span>" +
+      '<button class="iconbtn" data-a="extdel" data-k="' + kind + '" data-id="' + esc(a.id) + '" aria-label="' + esc(a.label) + ' löschen">' + ic("trash") + "</button></div>").join("") + "</div>" : "");
+    const favs = (kind, list) => '<details class="favs"><summary>Favoriten wählen · ' + ((e.fav || {})[kind] || []).filter((id) => list.some((a) => a.id === id)).length + '</summary><div class="toggles">' +
+      list.map((a) => '<button class="toggle sm" data-a="extfav" data-k="' + kind + '" data-id="' + esc(a.id) + '" aria-pressed="' + isFav(kind, a.id) + '">' + (isFav(kind, a.id) ? ic("star") : "") + esc(a.label) + "</button>").join("") + "</div></details>";
+    return '<section class="card"><div class="section-head"><h3>Eigene Artikel und ' + esc(P.labels.places || P.labels.place) + "</h3>" + ics("star", 22) + "</div>" +
+      '<p class="small muted" style="margin:0">Ergänzen die Listen auf diesem Gerät und werden auch beim Sprechen erkannt. Favoriten mit Stern stehen bei der Auswahl ganz oben.</p>' +
+      "<h3>Artikel</h3>" + own("article", e.articles) +
+      '<div class="newart"><input class="field" data-bind="extNew.article" value="' + esc(S.extNew.article) + '" placeholder="Bezeichnung wie im Betrieb" aria-label="Neuer Artikel"><button class="btn" data-a="extadd" data-k="article">' + ic("plus") + "Anlegen</button></div>" +
+      '<div class="toggles" role="group" aria-label="Einheit">' + P.units.map((u) => '<button class="toggle sm" data-a="extunit" data-u="' + esc(u) + '" aria-pressed="' + (unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" +
+      favs("article", P.articles) +
+      "<h3>" + esc(P.labels.places || P.labels.place) + "</h3>" + own("place", e.places) +
+      '<div class="newart"><input class="field" data-bind="extNew.place" value="' + esc(S.extNew.place) + '" placeholder="Neuer ' + esc(P.labels.place) + '" aria-label="Neuer ' + esc(P.labels.place) + '"><button class="btn" data-a="extadd" data-k="place">' + ic("plus") + "Anlegen</button></div>" +
+      favs("place", P.places || []) +
+      '<div class="row"><button class="btn" data-a="extexport">' + ic("file") + 'Liste weitergeben</button><button class="btn ghost" data-a="extimport">' + ic("tray") + "Liste einspielen</button></div></section>";
   }
 
   // Feldtest aus dem Startplan: Sekunden und Tipps pro Eintrag, je Bedingung (Handschuhe, Keller, Sonne)
@@ -1861,9 +2198,10 @@ window.DEMO_JOBS = function () {
         '<label class="section"><span class="lbl">' + esc(P.labels.customer) + '</span><input class="field" data-bind="nj.name" value="' + esc(n.name) + '" placeholder="Name"></label>' +
         '<label class="section"><span class="lbl">Adresse</span><input class="field" data-bind="nj.address" value="' + esc(n.address) + '" placeholder="Straße Nr/Tür, PLZ Ort"></label>' +
         '<label class="section"><span class="lbl">Telefon</span><input class="field" type="tel" data-bind="nj.phone" value="' + esc(n.phone) + '"></label>' +
+        '<label class="section"><span class="lbl">E-Mail (für den Bericht)</span><input class="field" type="email" inputmode="email" autocomplete="off" data-bind="nj.email" value="' + esc(n.email || "") + '"></label>' +
         ((P.trades || []).length ? '<section class="section"><h3>Gewerk</h3><div class="toggles">' + P.trades.map((t) => '<button class="toggle" data-a="njtrade" data-t="' + esc(t.id) + '" aria-pressed="' + (n.trade === t.id) + '"' + mkStyle(t) + ">" + mkIcon(t) + esc(t.label) + "</button>").join("") + "</div></section>" : "") +
         '<section class="section"><h3>' + esc(P.labels.asset) + '</h3><div class="opts">' + P.components.filter((c) => !n.trade || !c.trade || c.trade === n.trade).map((c) => '<button class="opt' + (n.component === c.id ? " cur" : "") + '" data-a="njcomp" data-v="' + esc(c.id) + '">' + esc(c.label) + "</button>").join("") + "</div>" +
-        '<input class="field" data-bind="nj.maker" value="' + esc(n.maker) + '" placeholder="Hersteller / Typ (optional)"></section>' +
+        '<input class="field" data-bind="nj.maker" value="' + esc(n.maker) + '" placeholder="' + esc(plateLabel("maker") + " / " + plateLabel("type")) + ' (optional)"></section>' +
         '<section class="section"><h3>Anliegen</h3>' + (Speech.available() ? talkBtn("issue", "Anliegen einsprechen", true) + '<div class="partial" id="partial"></div>' : "") +
         '<textarea class="say" id="nj-issue" data-bind="nj.issue" placeholder="Was hat der Kunde gemeldet?">' + esc(n.issue) + "</textarea></section>",
       dock: '<button class="btn primary xl" data-a="njsave">' + ic("check") + esc(P.labels.job) + " speichern</button>",
@@ -2015,6 +2353,10 @@ window.DEMO_JOBS = function () {
         const p = await compressImage(f);
         if (photoTarget === "draft" && S.draft) S.draft.photos.push(p);
         if (photoTarget === "asset") { job().asset.photo = p; save(); }
+        if (photoTarget && photoTarget.indexOf("check:") === 0) {
+          const j = job(), id = photoTarget.slice(6);
+          const v = (j.checklist.items[id] = Object.assign({}, j.checklist.items[id])); v.photos = (v.photos || []).concat([p]); save();
+        }
       } catch (e) { toast("Foto konnte nicht gelesen werden."); }
     }
     render();
@@ -2026,11 +2368,29 @@ window.DEMO_JOBS = function () {
     const f = importInput.files && importInput.files[0]; importInput.value = ""; if (!f) return;
     try {
       const d = JSON.parse(await f.text());
+      if (d.app === "feldapp-ext" && d.ext) {
+        if (d.pack !== P.id) { toast("Diese Liste gehört zu einem anderen Pack (" + d.pack + ")."); return; }
+        const n = mergeExt(d.ext); applyExt(); await save(); render(); toast("Liste eingespielt: " + n + " neu"); return;
+      }
       if (d.app !== "feldapp" || !Array.isArray(d.jobs)) throw new Error("falsches Format");
       if (d.pack !== P.id) { toast("Diese Sicherung gehört zu einem anderen Pack (" + d.pack + ")."); return; }
       S.importData = d; render();
     } catch (e) { toast("Diese Datei ist keine Sicherung der Feld-App."); }
   });
+  // Liste eines anderen Handys dazunehmen: Neues anhängen (gleiche Bezeichnung = gleicher Eintrag), Favoriten vereinen
+  function mergeExt(x) {
+    let n = 0; const map = {};
+    [["articles", "article", P.articles], ["places", "place", P.places || []]].forEach(([key, kind, cur]) => {
+      (x[key] || []).forEach((it) => {
+        const same = cur.find((c) => c.label.toLowerCase() === String(it.label || "").toLowerCase());
+        if (same) { map[it.id] = same.id; return; }
+        if (!it.label) return;
+        S.ext[key].push({ id: it.id, label: it.label, unit: it.unit, syn: it.syn || [String(it.label).toLowerCase()] }); map[it.id] = it.id; n++;
+      });
+      ((x.fav || {})[kind] || []).forEach((id) => { const real = map[id] || id; const f = (S.ext.fav[kind] = S.ext.fav[kind] || []); if (!f.includes(real)) f.push(real); });
+    });
+    return n;
+  }
   function pickPhoto(target) { photoTarget = target; fileInput.multiple = target === "draft"; fileInput.click(); }
 
   /* ---------- Teilen, Kopieren, PDF ---------- */
@@ -2081,6 +2441,35 @@ window.DEMO_JOBS = function () {
     const rule = () => { need(4); doc.setDrawColor("#d5dae2"); doc.line(M, y, W - M, y); y += 4; };
     const kv = (pairs) => pairs.forEach(([a, b]) => { need(6); doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(MUTED); doc.text(a, M, y + 3.5); doc.setTextColor(INK); const l = doc.splitTextToSize(String(b), CW - 45); doc.text(l, M + 45, y + 3.5); y += l.length * 4.3 + 1.2; });
     const h2 = (s) => { rule(); need(14); txt(s, 13, true); };
+    // Belegfotos klein in einer Reihe (z. B. zu einem Checklisten-Punkt), Seitenverhältnis bleibt
+    const imgRow = (list) => {
+      if (!list || !list.length) return;
+      const BH = 30, BW = 44, gap = 3; let x = M + 6;
+      need(BH + gap);
+      list.forEach((p) => {
+        const r = p.w && p.h ? p.h / p.w : 0.75; let w = BW, h = BW * r; if (h > BH) { h = BH; w = BH / r; }
+        if (x + w > W - M) { y += BH + gap; x = M + 6; need(BH + gap); }
+        try { doc.addImage(p.data, "JPEG", x, y, w, h); } catch (e) { /* Bild überspringen */ }
+        x += w + gap;
+      });
+      y += BH + gap;
+    };
+    // Tabelle mit Kopfzeile; Zeilen brechen um, auf einer neuen Seite kommt die Kopfzeile wieder
+    const table = (cols, rows) => {
+      const sum = cols.reduce((a, c) => a + (c.w || 1), 0), ws = cols.map((c) => ((c.w || 1) / sum) * CW);
+      const row = (cells, head) => {
+        doc.setFont("helvetica", head ? "bold" : "normal"); doc.setFontSize(9);
+        const lines = cells.map((c, i) => doc.splitTextToSize(String(c == null ? "" : c), ws[i] - 2));
+        const h = Math.max(...lines.map((l) => l.length)) * 3.8 + 2.6;
+        if (y + h > 297 - M) { doc.addPage(); y = M; if (!head) row(cols.map((c) => c.label), true); }
+        doc.setFont("helvetica", head ? "bold" : "normal"); doc.setFontSize(9); doc.setTextColor(head ? MUTED : INK);
+        let x = M; lines.forEach((l, i) => { doc.text(l, x + 1, y + 3.7); x += ws[i]; });
+        y += h; doc.setDrawColor(head ? INK : "#d5dae2"); doc.line(M, y, W - M, y);
+      };
+      row(cols.map((c) => c.label), true);
+      rows.forEach((r) => row(r));
+      y += 3;
+    };
     const entryBlock = (e) => {
       const t = typeOf(e.type);
       need(12); txt(tFmt(e.at) + "  " + t.label + (e.component ? " · " + e.component.label : "") + (e.place ? " · " + e.place.label : "") + "  [" + (e.status === "offen" ? "offen" : "erledigt") + "]", 10.5, true);
@@ -2099,7 +2488,8 @@ window.DEMO_JOBS = function () {
         doc.setFillColor(brandA); doc.rect(0, 0, W * 0.62, 4, "F"); doc.setFillColor(brandB); doc.rect(W * 0.62, 0, W * 0.38, 4, "F");
         y = 12; txt(S.settings.company || P.labels.company, 10, true, MUTED);
         txt(title, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · " + leadRole() + ": " + S.settings.tech : ""), 10, false, MUTED); rule();
-        kv([[P.labels.customer, j.customer.name], ["Adresse", j.customer.address], ["Telefon", j.customer.phone || "–"], [P.labels.asset, j.asset.label + (j.asset.maker ? " · " + j.asset.maker : "") + (j.asset.year ? " · Bj. " + j.asset.year : "")], ["Anliegen", j.issue || "–"]]);
+        kv([[P.labels.customer, j.customer.name], ["Adresse", j.customer.address], ["Telefon", j.customer.phone || "–"], [P.labels.asset, assetLine(j.asset)]]
+          .concat(assetExtras(j.asset).map((f) => [f.label, f.value + (f.unit ? " " + f.unit : "")])).concat([["Anliegen", j.issue || "–"]]));
       },
       times() {
         kv([...(j.departedAt ? [["Losgefahren", tFmt(j.departedAt)], ["Fahrzeit", dur(j.departedAt, j.arrivedAt)]] : []),
@@ -2118,7 +2508,12 @@ window.DEMO_JOBS = function () {
         if (!j.checklist) return;
         const cl = P.checklists.find((c) => c.id === j.checklist.id); if (!cl) return;
         h2(cl.label);
-        cl.items.forEach((x) => { const v = j.checklist.items[x.id] || {}; txt((v.s === "ok" ? "[ok]   " : v.s === "bad" ? "[MANGEL] " : v.s === "na" ? "[entf.] " : "[ – ]   ") + x.label + (v.v ? ": " + v.v + " " + (x.unit || "") : ""), 10); });
+        cl.items.forEach((x) => {
+          const v = j.checklist.items[x.id] || {};
+          txt((v.s === "ok" ? "[ok]   " : v.s === "bad" ? "[MANGEL] " : v.s === "na" ? "[entf.] " : "[ – ]   ") + x.label + (v.v ? ": " + v.v + " " + (x.unit || "") : "") +
+            (x.photo && (v.s === "ok" || v.s === "bad") && !(v.photos || []).length ? "  (Foto fehlt)" : ""), 10);
+          imgRow(v.photos);
+        });
       },
       defects() {
         const list = Reports.defects(j, P, tpl);
@@ -2134,6 +2529,7 @@ window.DEMO_JOBS = function () {
             const cl = P.checklists.find((c) => c.id === j.checklist.id);
             need(10); txt((i + 1) + ". " + d.check.label + (d.v.v ? ": " + d.v.v + " " + (d.check.unit || "") : ""), 10.5, true);
             txt("    laut " + cl.label, 9, false, MUTED);
+            imgRow(d.v.photos);
           }
           y += 1.5;
         });
@@ -2155,6 +2551,28 @@ window.DEMO_JOBS = function () {
           try { doc.addImage(p.data, "JPEG", x, y, w, h); } catch (e) { /* Bild überspringen */ }
           if (i % cols === cols - 1 || i === photos.length - 1) y += rowH(i - (i % cols)) + gap;
         });
+      },
+      // Eine Zeile je Eintrag, Spalten aus der Vorlage (nr, component, place, time oder Felder der Eintragsart)
+      table() {
+        const cols = (tpl.columns || []).map((c) => Object.assign({}, c, { label: c.label || (c.key === "nr" ? "Nr." : c.key === "component" ? "Bauteil" : c.key === "place" ? P.labels.place : c.key === "time" ? "Uhrzeit" : fieldDef(c.key).label) }));
+        const cell = (e, i, c) => {
+          if (c.key === "nr") return String(i + 1);
+          if (c.key === "component") return [e.component && e.component.label, e.place && e.place.label].filter(Boolean).join(" · ") || "–";
+          if (c.key === "place") return e.place ? e.place.label : "–";
+          if (c.key === "time") return tFmt(e.at);
+          const f = e.fields.find((x) => x.key === c.key);
+          return f && String(f.value).trim() ? f.value + (f.unit ? " " + f.unit : "") : "–";
+        };
+        h2(heads.table || title);
+        if (!entries.length) { txt("Keine.", 10, false, MUTED); return; }
+        table(cols, entries.map((e, i) => cols.map((c) => cell(e, i, c))));
+      },
+      // Gesprochene Notizen zu den Tabellenzeilen
+      notes() {
+        const list = entries.map((e, i) => ({ e, i })).filter((x) => (x.e.text || "").trim());
+        if (!list.length) return;
+        h2(heads.notes || "Notizen");
+        list.forEach(({ e, i }) => { txt((i + 1) + ".  " + tFmt(e.at) + (e.by ? " · " + e.by : "") + "  [" + (e.status === "offen" ? "offen" : "erledigt") + "]", 10, true); txt("    „" + e.text.trim() + "“", 10); y += 1; });
       },
       signature() {
         rule(); need(56);
@@ -2192,16 +2610,33 @@ window.DEMO_JOBS = function () {
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
     photo: () => pickPhoto("draft"),
     assetphoto: () => pickPhoto("asset"),
+    plate: () => {
+      const a = job().asset, vals = {};
+      if (a.plate) a.plate.fields.forEach((f) => { vals[f.key] = f.value; });
+      else {
+        readPlate(a.maker || "", P).forEach((f) => { if (f.key === "maker" || f.key === "type") vals[f.key] = f.value; });
+        if (!vals.maker && !vals.type && a.maker) vals.type = a.maker;
+        if (a.year) vals.year = a.year;
+      }
+      S.plate = { text: "", vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
+    },
+    platesave: () => {
+      const a = job().asset, pl = S.plate; if (!pl) return;
+      const fields = plateFields().map((f) => ({ key: f.key, label: f.label, value: String(pl.vals[f.key] || "").trim(), unit: f.unit || "" })).filter((f) => f.value);
+      const g = (k) => (fields.find((f) => f.key === k) || {}).value || "";
+      a.plate = { at: new Date().toISOString(), by: S.settings.tech || "", text: (pl.text || "").trim(), fields };
+      if (g("maker") || g("type")) a.maker = [g("maker"), g("type")].filter(Boolean).join(" ");
+      if (g("year")) a.year = g("year");
+      stopListening(); S.plate = null; S.sheet = null; save(); render();
+      toast(P.labels.assetPhoto + " übernommen");
+    },
     delphoto: (el) => {
       const i = +el.dataset.i; const [p] = S.draft.photos.splice(i, 1); render();
       undoFn = () => { S.draft.photos.splice(i, 0, p); render(); }; toast("Foto entfernt", true);
     },
     backcapture: () => go("capture"),
     review: () => {
-      const d = S.draft, j = job(), t = typeOf(d.type);
-      const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [] });
-      // Personen nicht gesagt: so viele, wie beim Einsatz eingetragen sind
-      if ((t.fields || []).includes("personen") && !ex.fields.some((f) => f.key === "personen")) ex.fields.push(Object.assign({}, FIELD_DEFS.personen, { value: String(Times.crew(j, P.crewRoles).length), sure: true, raw: "" }));
+      const d = S.draft, ex = readDraft(d);
       d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
       go("review");
     },
@@ -2214,13 +2649,19 @@ window.DEMO_JOBS = function () {
     closesheet: (el, ev) => {
       if (ev && ev.target.closest("[data-stop]") && el.classList.contains("sheet-back")) return;
       stopListening();
+      if (S.sheet && S.sheet.kind === "plate") S.plate = null;
       if (S.sheet && S.sheet.kind === "addmaterial" && S.sheet.tmp.id) S.draft.rev.materials.push(S.sheet.tmp);
       if (S.sheet && S.sheet.kind === "field") { const inp = document.getElementById("fv"); if (inp) { S.draft.rev.fields[S.sheet.i].value = inp.value; } }
       S.sheet = null; render();
     },
     pick: (el) => {
       const sh = S.sheet, r = S.draft.rev;
-      if (sh.kind === "type") S.draft.type = el.dataset.v;
+      if (sh.kind === "type" && el.dataset.v !== S.draft.type) {
+        // andere Art: Felder, Status und Weiterleitung hängen an der Art und werden neu gelesen; Bauteil, Raum, Material bleiben
+        S.draft.type = el.dataset.v;
+        const ex = readDraft(S.draft);
+        Object.assign(r, { fields: ex.fields, status: ex.status, route: ex.route });
+      }
       if (sh.kind === "component") {
         const c = comp(el.dataset.v);
         if (r.component && r.component.raw && r.component.id !== c.id) learn(r.component.raw, "component", c.id, c.label);
@@ -2237,14 +2678,22 @@ window.DEMO_JOBS = function () {
       S.sheet = null; render();
     },
     savefield: () => { const f = S.draft.rev.fields[S.sheet.i]; f.value = document.getElementById("fv").value.trim(); f.sure = true; S.sheet = null; render(); },
-    fpreset: (el) => { const f = S.draft.rev.fields[S.sheet.i]; f.value = fmtNum(+el.dataset.v); f.sure = true; stopListening(); S.sheet = null; render(); },
+    fpreset: (el) => {
+      const r = S.draft.rev, f = r.fields[S.sheet.i]; f.value = el.dataset.v; f.sure = true;
+      // eine Auswahl mit Status (Pack: options[].status) setzt den Status wie beim Sprechen
+      const o = (fieldDef(f.key).options || []).find((x) => x.value === f.value);
+      if (o && o.status) r.status = o.status;
+      stopListening(); S.sheet = null; render();
+    },
+    funit: (el) => { const f = S.draft.rev.fields[S.sheet.i]; const inp = document.getElementById("fv"); if (inp) f.value = inp.value; f.unit = el.dataset.u; render(); },
     delfield: () => { S.draft.rev.fields.splice(S.sheet.i, 1); S.sheet = null; render(); },
     addfield: (el) => {
       const key = el.dataset.k;
-      const m = key === "code" ? { key: "code", label: P.code.label, unit: "" } : FIELD_DEFS[key] || P.measures.find((x) => x.key === key);
-      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit, sure: true, raw: "" });
+      const m = fieldDef(key);
+      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "" });
       S.sheet = { kind: "field", i: S.draft.rev.fields.length - 1 }; render();
-      setTimeout(() => { const i = document.getElementById("fv"); if (i) i.focus(); }, 50);
+      // Tastatur nur, wenn es keine Auswahl zum Antippen gibt
+      if (!m.options && !m.presets) setTimeout(() => { const i = document.getElementById("fv"); if (i) i.focus(); }, 50);
     },
     qty: (el) => { const m = curMat(); m.qty = Math.max(0, Math.round((Number(m.qty) + Number(el.dataset.d)) * 100) / 100); m.sure = true; render(); },
     qtyset: (el) => { const m = curMat(); m.qty = +el.dataset.q; m.sure = true; render(); },
@@ -2254,6 +2703,15 @@ window.DEMO_JOBS = function () {
       if (m.raw && m.id && m.id !== a.id) learn(m.raw, "article", a.id, a.label);
       Object.assign(m, { id: a.id, label: a.label, unit: m.id ? m.unit : a.unit, sure: true }); render();
     },
+    newart: () => {
+      const label = (S.extNew.article || "").trim(); if (!label) { toast("Bitte zuerst den Artikel eintragen."); return; }
+      const m = curMat();
+      let a = P.articles.find((x) => x.label.toLowerCase() === label.toLowerCase());
+      if (!a) { a = { id: "own-" + uid(), label, unit: m.unit || P.units[0], syn: [label.toLowerCase()] }; S.ext.articles.push(a); applyExt(); toast("„" + label + "“ ist jetzt in der Artikelliste"); }
+      if (m.raw && m.id && m.id !== a.id) learn(m.raw, "article", a.id, a.label);
+      Object.assign(m, { id: a.id, label: a.label, unit: m.unit || a.unit, sure: true });
+      S.extNew.article = ""; save(); render();
+    },
     delmaterial: () => { S.draft.rev.materials.splice(S.sheet.i, 1); S.sheet = null; render(); },
     setstatus: (el) => { S.draft.rev.status = el.dataset.s; render(); },
     route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
@@ -2261,7 +2719,7 @@ window.DEMO_JOBS = function () {
       const d = S.draft, r = d.rev, j = job();
       const miss = missingReq(d);
       if (miss.length) {
-        const lab = (k) => (k === "material" ? "Material" : (FIELD_DEFS[k] || P.measures.find((m) => m.key === k) || { label: k }).label);
+        const lab = (k) => (k === "material" ? "Material" : fieldDef(k).label);
         toast("Bitte noch eintragen: " + miss.map(lab).join(", ")); render(); return;
       }
       const now = new Date().toISOString();
@@ -2332,7 +2790,7 @@ window.DEMO_JOBS = function () {
     viewClose: () => { S.viewer = null; render(); },
     togglerec: () => { S.settings.recordAudio = S.settings.recordAudio === false; save(); render(); },
     exportjson: async () => {
-      const data = JSON.stringify({ app: "feldapp", pack: P.id, packVersion: P.version, at: new Date().toISOString(), jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, settings: S.settings });
+      const data = JSON.stringify({ app: "feldapp", pack: P.id, packVersion: P.version, at: new Date().toISOString(), jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, settings: S.settings, ext: S.ext });
       await deliverFile(new Blob([data], { type: "application/json" }), "Sicherung_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", "Sicherung der Feld-App");
     },
     exportcsv: async () => {
@@ -2346,13 +2804,24 @@ window.DEMO_JOBS = function () {
     import0: () => { S.importData = null; render(); },
     import2: async () => {
       const d = S.importData; S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; S.usage = d.usage || {}; Object.assign(S.settings, d.settings || {});
+      if (d.ext) { S.ext = d.ext; applyExt(); }
       S.importData = null; await save(); go("today"); toast("Sicherung eingespielt");
     },
     leave: () => { const j = job(); j.leftAt = new Date().toISOString(); save(); render(); },
     checklist: () => go("checklist"),
     checkset: (el) => {
       const j = job(); const id = el.dataset.item; const cur = j.checklist.items[id] || {};
-      j.checklist.items[id] = Object.assign({}, cur, { s: cur.s === el.dataset.s ? null : el.dataset.s }); save(); render();
+      const s = cur.s === el.dataset.s ? null : el.dataset.s;
+      j.checklist.items[id] = Object.assign({}, cur, { s }); save(); render();
+      // Foto-Pflicht: beim Abhaken gleich die Kamera öffnen
+      const x = (Checklists.forJob(j, P) || { items: [] }).items.find((y) => y.id === id);
+      if (x && x.photo && (s === "ok" || s === "bad") && !(cur.photos || []).length) pickPhoto("check:" + id);
+    },
+    checkphoto: (el) => pickPhoto("check:" + el.dataset.item),
+    viewcheck: (el) => { const p = ((job().checklist.items[el.dataset.item] || {}).photos || [])[+el.dataset.p]; if (p) { S.viewer = { src: p.data, orig: null, showOrig: false }; render(); } },
+    delcheckphoto: (el) => {
+      const v = job().checklist.items[el.dataset.item], i = +el.dataset.p; const [p] = v.photos.splice(i, 1); save(); render();
+      undoFn = () => { v.photos.splice(i, 0, p); save(); render(); }; toast("Foto entfernt", true);
     },
     finish: () => go("finish"),
     sigclear: () => { const j = job(); j.signature = null; j.signedAt = null; save(); render(); },
@@ -2363,6 +2832,9 @@ window.DEMO_JOBS = function () {
     },
     close: () => {
       const j = job();
+      const lack = Checklists.missingPhotos(j, P);
+      if (lack.length) { toast("Pflicht-Foto fehlt: „" + lack[0].label + "“. Bitte in der Checkliste nachholen."); return; }
+      if (toCust(j) && !validEmail(j.customer.email)) { toast("E-Mail-Adresse für den Bericht " + (P.labels.toCustomer || "an " + P.labels.customer) + " fehlt oder stimmt nicht."); return; }
       if (!j.signature) { toast("Bitte zuerst unterschreiben lassen."); return; }
       if (!j.leftAt) j.leftAt = new Date().toISOString();
       j.closedAt = new Date().toISOString();
@@ -2376,13 +2848,18 @@ window.DEMO_JOBS = function () {
         "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\nMaterial gesamt:\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (zu bestellen)" : "")).join("\n") : "") +
         "\n\nUnterschrieben von " + (j.signer || "Kunde") + " um " + tFmt(j.signedAt) + ". Im Anhang als PDF: " + docs.map((t) => Reports.title(j, P, t)).join(", ") + ".";
       queue("buero", k.report + ": " + j.customer.name + " · zur Verrechnung", body, j.id, j.id, docs.map((t) => t.id));
-      save(); go("job"); toast(k.report + " liegt im Postausgang");
+      const cust = toCust(j);
+      if (cust) queueCustomer(j, k, docs);
+      save(); go("job"); toast(k.report + " liegt im Postausgang" + (cust ? " · für Büro und " + P.labels.customer : ""));
     },
+    tocust: () => { const j = job(); j.toCustomer = !toCust(j); save(); render(); },
     sendmsg: async (el) => {
       const m = S.outbox.find((x) => x.id === el.dataset.id);
-      const addr = m.to === "lager" ? S.settings.stockEmail : S.settings.officeEmail;
+      const addr = msgAddr(m);
       const full = (addr ? "An: " + addr + "\n" : "") + "Betreff: " + m.subject + "\n\n" + m.body;
       if (canShare()) {
+        // Teilen kann keinen Empfänger setzen: Adresse vorher kopieren (synchron, sonst verfällt der Tipp)
+        if (addr) copySync(addr);
         try {
           const share = { title: m.subject, text: m.body };
           if (m.attach) {
@@ -2396,13 +2873,41 @@ window.DEMO_JOBS = function () {
     },
     markdone: (el) => { const m = S.outbox.find((x) => x.id === el.dataset.id); m.state = "übergeben"; save(); render(); },
     undo: () => { if (undoFn) { undoFn(); undoFn = null; } S.toast = null; renderToast(); },
+    // Erweiterung des Betriebs (Mehr): anlegen, löschen, Favorit, Einheit, weitergeben, einspielen
+    extadd: (el) => {
+      const kind = el.dataset.k; const label = (S.extNew[kind] || "").trim();
+      if (!label) { toast("Bitte zuerst die Bezeichnung eintragen."); return; }
+      const list = kind === "article" ? P.articles : (P.places || []);
+      if (list.some((x) => x.label.toLowerCase() === label.toLowerCase())) { toast("„" + label + "“ gibt es schon."); return; }
+      const item = { id: "own-" + uid(), label, syn: [label.toLowerCase()] };
+      if (kind === "article") item.unit = S.extNew.articleUnit || P.units[0];
+      (kind === "article" ? S.ext.articles : S.ext.places).push(item);
+      S.extNew[kind] = ""; applyExt(); save(); render(); toast("„" + label + "“ angelegt");
+    },
+    extdel: (el) => {
+      const kind = el.dataset.k, id = el.dataset.id, list = kind === "article" ? S.ext.articles : S.ext.places;
+      const i = list.findIndex((x) => x.id === id); if (i < 0) return;
+      const [item] = list.splice(i, 1); const fav = (S.ext.fav[kind] || []).slice();
+      S.ext.fav[kind] = fav.filter((x) => x !== id); applyExt(); save(); render();
+      undoFn = () => { list.splice(i, 0, item); S.ext.fav[kind] = fav; applyExt(); save(); render(); }; toast("„" + item.label + "“ gelöscht", true);
+    },
+    extfav: (el) => {
+      const kind = el.dataset.k, id = el.dataset.id, f = (S.ext.fav[kind] = S.ext.fav[kind] || []);
+      const i = f.indexOf(id); if (i >= 0) f.splice(i, 1); else f.push(id); save(); render();
+    },
+    extunit: (el) => { S.extNew.articleUnit = el.dataset.u; render(); },
+    extexport: async () => {
+      const data = JSON.stringify({ app: "feldapp-ext", pack: P.id, at: new Date().toISOString(), ext: S.ext });
+      await deliverFile(new Blob([data], { type: "application/json" }), "Betriebsliste_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", "Eigene Artikel und Favoriten");
+    },
+    extimport: () => { importInput.click(); },
     reset1: () => { S.confirmReset = true; render(); },
     reset0: () => { S.confirmReset = false; render(); },
     reset2: async () => { S.jobs = seed(); S.outbox = []; S.learned = {}; S.usage = {}; S.confirmReset = false; await save(); go("today"); toast("Beispieldaten geladen"); },
     newjob: () => {
       const tr = (P.trades || [])[0] || null;
       const c = P.components.find((x) => !tr || x.trade === tr.id) || P.components[0];
-      go("newjob", { newJob: { kind: P.jobKinds[0].id, trade: tr ? tr.id : null, name: "", address: "", phone: "", component: c.id, maker: "", issue: "" } });
+      go("newjob", { newJob: { kind: P.jobKinds[0].id, trade: tr ? tr.id : null, name: "", address: "", phone: "", email: "", component: c.id, maker: "", issue: "" } });
     },
     njkind: (el) => { S.newJob.kind = el.dataset.k; render(); },
     njtrade: (el) => {
@@ -2415,7 +2920,7 @@ window.DEMO_JOBS = function () {
     njsave: () => {
       const n = S.newJob; if (!n.name.trim()) { toast("Bitte den Namen des Kunden eintragen."); return; }
       const c = comp(n.component);
-      const j = { id: uid(), kind: n.kind, trade: n.trade || c.trade || null, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
+      const j = { id: uid(), kind: n.kind, trade: n.trade || c.trade || null, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim(), email: (n.email || "").trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
       S.jobs.push(j); save(); go("job", { jobId: j.id, newJob: null });
     },
   };
@@ -2432,6 +2937,30 @@ window.DEMO_JOBS = function () {
     toast(s === "erledigt" ? "Als erledigt gemeldet" : "Wieder offen", true);
   }
   const msgDocs = (m, j) => (m.docs && m.docs.length ? m.docs.map(tplById).filter(Boolean) : [Reports.forJob(j, P)[0]]);
+  // Adresse einer Nachricht: eigene (Kunde) oder die aus „Mehr“
+  const msgAddr = (m) => m.email || (m.to === "lager" ? S.settings.stockEmail : S.settings.officeEmail) || "";
+  // Kopieren ohne await: läuft noch im selben Tipp, danach darf das Teilen-Fenster aufgehen
+  function copySync(text) {
+    try {
+      const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.top = "0"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy"); ta.remove(); return ok;
+    } catch (e) { return false; }
+  }
+  // Bericht direkt an den Kunden: Text aus dem Pack (customerMail), alle PDFs dieses Einsatzes im Anhang
+  function queueCustomer(j, k, docs) {
+    const cm = P.customerMail || {};
+    const fill = (tpl, map) => String(tpl || "").replace(/\{(\w+)\}/g, (all, key) => (key in map ? map[key] : all));
+    const open = [];
+    j.entries.filter((e) => e.status === "offen").forEach((e) => {
+      const fu = e.fields.find((f) => f.key === "folge");
+      const t = fu ? fu.label + " " + fu.value : e.materials.length ? "Material: " + e.materials.map((m) => m.label).join(", ") : typeOf(e.type).label + (e.component ? " " + e.component.label : "");
+      if (!open.includes(t)) open.push(t);
+    });
+    const map = { report: k.report, date: dShort(j.arrivedAt || j.scheduled), docs: docs.map((t) => Reports.title(j, P, t)).join(", "), tech: S.settings.tech || "", company: S.settings.company || P.labels.company };
+    map.open = open.length ? fill(cm.open, { list: open.join("; ") }) : "";
+    queue("kunde", fill(cm.subject || "{report} vom {date}", map), fill(cm.body || "{docs}", map).replace(/\n{3,}/g, "\n\n"), j.id, j.id, docs.map((t) => t.id), { email: j.customer.email.trim() });
+  }
   const condLabel = (id) => ({ normal: "Normal", handschuhe: "Handschuhe", keller: "Keller", sonne: "Sonne" }[id] || id || "Normal");
   function learn(raw, kind, id, label) {
     if (!raw) return; S.learned[raw] = { kind, id }; save();
@@ -2454,6 +2983,21 @@ window.DEMO_JOBS = function () {
     else if (b === "signer") { job().signer = el.value; save(); }
     else if (b === "crewname") { const j = job(); const p = j.crew && j.crew[+el.dataset.i]; if (p) { p.name = el.value; save(); } }
     else if (b === "check") { const j = job(); const id = el.dataset.item; j.checklist.items[id] = Object.assign({}, j.checklist.items[id], { v: el.value }); save(); }
+    else if (b === "plate.text" && S.plate) {
+      // Tastatur-Diktat: Felder gleich mitfüllen, ohne neu zu zeichnen (sonst springt der Cursor)
+      S.plate.text = el.value; recognizePlate();
+      document.querySelectorAll('[data-bind="plate.f"]').forEach((inp) => {
+        const k = inp.dataset.k; if (S.plate.vals[k] != null && inp.value !== S.plate.vals[k]) inp.value = S.plate.vals[k];
+        inp.closest(".pf").classList.toggle("hit", !!S.plate.hit[k]);
+      });
+    }
+    else if (b === "plate.f" && S.plate) { S.plate.vals[el.dataset.k] = el.value; S.plate.manual[el.dataset.k] = true; }
+    else if (b === "custmail") {
+      const j = job(); j.customer.email = el.value.trim(); save();
+      const t = document.querySelector('[data-a="tocust"]'); if (t) t.setAttribute("aria-pressed", String(toCust(j)));
+      const h = document.getElementById("custhint"); if (h) h.textContent = toCust(j) && !validEmail(j.customer.email) ? "Bitte eine gültige E-Mail-Adresse eintragen." : "Mit allen PDFs, gleichzeitig mit dem Bericht ans Büro.";
+    }
+    else if (b.startsWith("extNew.")) { S.extNew[b.slice(7)] = el.value; }
   });
   // Feldtest: jede Berührung in der App zählt als Tipp, solange ein Eintrag erfasst wird
   document.addEventListener("pointerdown", (ev) => { if (S.draft && S.draft.m && ev.isPrimary !== false && $app.contains(ev.target)) S.draft.m.taps++; }, true);
@@ -2527,10 +3071,16 @@ window.DEMO_JOBS = function () {
     S.learned = await Store.get("learned", {});
     S.usage = await Store.get("usage", {});
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
+    S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, await Store.get("ext", {}));
+    applyExt();
     applyTheme();
     // Beispiel-Einsätze aus einer älteren Version um neue Beispielfelder und -einsätze ergänzen
     const fresh = window.DEMO_JOBS();
-    S.jobs.forEach((j) => { const f = j.demo && fresh.find((x) => x.id === j.id); if (f && !j.asset.history && f.asset.history) j.asset.history = f.asset.history; });
+    S.jobs.forEach((j) => {
+      const f = j.demo && fresh.find((x) => x.id === j.id); if (!f) return;
+      if (!j.asset.history && f.asset.history) j.asset.history = f.asset.history;
+      if (!j.customer.email && f.customer.email) j.customer.email = f.customer.email;
+    });
     if (S.jobs.some((j) => j.demo)) fresh.forEach((f) => { if (!S.jobs.some((j) => j.id === f.id)) S.jobs.push(Object.assign({ entries: [] }, f)); });
     // Beispiel-Einsätze auf heute ziehen, damit „Heute“ nie leer ist
     const today = new Date().toDateString();

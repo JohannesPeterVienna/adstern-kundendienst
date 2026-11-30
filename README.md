@@ -28,20 +28,34 @@ Bericht mit Kundenunterschrift als PDF, Weitergabe an Büro und Lager über den 
   Korrekturen merkt sich die App.
 - **Regie:** Zeit und Personen aus dem Satz („eineinhalb Stunden zu zweit“, „dreiviertel Stunde mit dem Lehrling“),
   Regiestunden = Zeit × Personen.
-- **Checklisten** je Gerät (Wartung), Messwerte in einem Satz einsprechen.
+- **Typenschild vorlesen** (im Einsatz bei der Anlage): sprechen oder tippen, z. B. „Vaillant ecoTEC plus VC 206 Schrägstrich 5 Bindestrich 5,
+  Baujahr 2014, Seriennummer …“. Hersteller, Typ, Baujahr, Seriennummer, Leistung, Kältemittel und Füllmenge landen in der Anlage
+  und stehen in jedem Bericht. Gesprochene Zeichen („Schrägstrich“, „Bindestrich“) werden zu / und -.
+- **Checklisten** je Gerät und Einsatzart (Wartung, Inbetriebnahme Wärmepumpe), Messwerte in einem Satz einsprechen.
+  Punkte mit Fotopflicht öffnen beim Abhaken gleich die Kamera; fehlt ein Pflicht-Foto, geht der Bericht nicht hinaus.
+- **Druckprobe** als eigene Eintragsart: Rohrwerkstoff, Prüfmedium, Prüfdruck, Prüfdauer, Druckabfall und Ergebnis aus einem Satz
+  („mit Wasser, 6 bar, 2 Stunden, kein Druckabfall, dicht“), Auswahlwerte zum Antippen, „undicht“ hält den Eintrag offen.
+  Dazu ein eigenes Druckprüfprotokoll mit Tabelle.
+- **Material:** Vorschläge zuerst (Favoriten des Betriebs, zuletzt benutzt), fehlende Artikel gleich beim Erfassen anlegen.
 - **Abschluss:** Personal und Arbeitszeit pro Person (mit −15/+15 anpassbar, ohne Tastatur), dann die Berichte:
   Hauptbericht immer, Regiebericht nur mit Regie-Einträgen, Mängelliste mit Mangel-Einträgen und Checklisten-Mängeln.
-  Über der Unterschrift steht, was der Kunde je Bericht bestätigt. Alle PDFs gehen gemeinsam ans Büro (Postausgang).
+  Über der Unterschrift steht, was der Kunde je Bericht bestätigt. Alle PDFs gehen gemeinsam ans Büro (Postausgang),
+  auf Wunsch gleichzeitig direkt an den Kunden (E-Mail-Adresse beim Einsatz, Schalter im Abschluss).
   Offene Punkte später „als erledigt melden“, der Verlauf bleibt sichtbar.
 - **Mehr:** Anzeige (Hell, Keller, Sonne), Betrieb und E-Mail-Adressen, Sicherung speichern und einspielen (JSON), Materialliste als CSV für das Büro.
+  Eigene Artikel und Räume des Betriebs mit Favoriten; die Liste lässt sich als Datei weitergeben und am anderen Handy einspielen.
   Feldtest: Sekunden und Tipps pro Eintrag, getrennt nach Normal, Handschuhe, Keller und Sonne, als CSV.
 
 ## Aufbau
 - `docs/core.js` – Universal-Kern: Speicher (IndexedDB), Erkennung Sprache → Felder (auch Raum, Zeit, Personen),
   Arbeitszeit pro Person, Auswahl und Aufbau der Berichte, Sprach-Adapter, Aufnahme, Fotos. Kein SHK-Wort.
+  Seit Ausbaustufe 4 auch: Schild am Gerät lesen (`readPlate`), Checklisten mit Fotopflicht, Auswahlfelder, Dauer-Felder,
+  Felder nur für bestimmte Eintragsarten, Berichtsbausteine Tabelle und Bemerkungen, eigene Liste des Betriebs (wird zur Laufzeit dazugemischt).
 - `docs/pack-shk.js` – SHK-Pack als reine Konfiguration: Marke, Gewerke, Einsatzarten, Eintragstypen mit Pflichtangaben
   und Beispielsätzen, Schnellkacheln, Rollen (Monteur, Helfer, Lehrling), Räume, Bauteile, Artikel, Messwerte, Störcodes,
-  Wartungschecklisten und Berichtsvorlagen (`reports`: welche Bausteine in welcher Reihenfolge, Titel, Bestätigungstext).
+  Wartungschecklisten und Berichtsvorlagen (`reports`: welche Bausteine in welcher Reihenfolge, Titel, Bestätigungstext),
+  Typenschild (`plate`: Hersteller, Angaben, Hinweis), Druckprobe mit Druckprüfprotokoll, Checkliste „Inbetriebnahme Wärmepumpe“,
+  Text der Kunden-E-Mail (`customerMail`).
 - `packs/pack-fensterbau.js` – Gegenprobe, wird nicht ausgeliefert: ein Mini-Pack für Fensterbau im selben Format.
   `tests/zweites-gewerk.test.js` zeigt, dass der Kern es ohne Änderung trägt und keines seiner Wörter kennt.
 - `docs/app.js` – Bildschirme: Heute, Einsatz, Erfassen, Prüfen, Checkliste, Abschluss, Postausgang, Mehr.

@@ -469,3 +469,29 @@ table.mt { width: 100%; border-collapse: collapse; font-size: .95rem; }
 table.mt th { text-align: left; font-family: var(--f-head); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 2px 6px 6px 0; }
 table.mt td { padding: 8px 6px 8px 0; border-top: 1px solid var(--line); }
 table.mt .num { text-align: right; }
+
+/* ---------- Ausbaustufe 4: Schild vorlesen, Foto-Pflicht, Auswahl, eigene Artikel ---------- */
+.chip.empty.opt .lab::after { content: " · optional"; }
+.opts.big .opt { min-height: 72px; font-size: 1.05rem; background: var(--surface); }
+.opt .fav { display: inline-flex; vertical-align: -3px; margin-right: 6px; color: var(--warn); }
+.opt .fav svg { width: 18px; height: 18px; fill: currentColor; }
+.opt small { font-weight: 500; }
+.newart { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.newart .btn { min-height: 52px; padding: 0 14px; }
+.say.short { min-height: 84px; }
+.platef { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.pf { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pf .field { min-height: 52px; }
+.pf.hit .field { border-color: var(--ok); background: var(--ok-soft); }
+.check .q { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.check .q .pill { flex: none; }
+.check.lacks { border-color: var(--warn); box-shadow: inset 4px 0 0 var(--warn); }
+.tri.cam { grid-template-columns: repeat(3, minmax(0, 1fr)) 56px; }
+.tri .camb { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--water); display: grid; place-items: center; padding: 0; }
+.tri .camb svg { width: 24px; height: 24px; }
+.ownlist { display: flex; flex-direction: column; }
+.own { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--line); }
+.own span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+details.favs > summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; color: var(--water); }
+details.favs .toggles { padding-top: 6px; }
+details.favs .toggle svg { color: var(--warn); fill: currentColor; }

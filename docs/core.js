@@ -106,6 +106,15 @@
 
   function hasAny(t, words) { return (words || []).some((w) => t.includes(w)); }
 
+  // Auswahlfeld: ein Wert aus einer festen Liste des Packs. Bei mehreren Treffern gilt der letzte,
+  // denn der Endstand wird meist zuletzt gesagt
+  function findOption(t, options) {
+    const items = options.map((o) => ({ id: o.value, label: o.value, syn: o.syn || [], o }));
+    const hits = findTerms(t, items, null, "option");
+    const h = hits[hits.length - 1];
+    return h ? { opt: h.item.o, raw: h.raw, start: h.start, end: h.end } : null;
+  }
+
   /* Felder, die der Kern selbst kennt: Zeit (Stunden) und Personen */
   const FIELD_DEFS = {
     zeit: { key: "zeit", label: "Zeit", unit: "Std.", presets: [0.5, 1, 1.5, 2, 3, 4] },
@@ -177,13 +186,36 @@
       }
     }
 
-    // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt)
+    // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt).
+    // types: gilt nur für diese Eintragsarten. options: Auswahl statt Zahl. kind "duration": Dauer in Minuten.
+    // zero: Worte, die „0“ bedeuten. altUnits: andere Einheit, wenn sie so gesagt wurde.
+    let forced = null;
     (pack.measures || []).forEach((ms) => {
+      if (ms.types && !ms.types.includes(opts.type)) return;
+      const push = (value, unit, raw) => fields.push({ key: ms.key, label: ms.label, value, unit: unit || "", sure: true, raw: String(raw || "").trim() });
+      if (ms.options) {
+        const o = findOption(work, ms.options);
+        if (o) {
+          push(o.opt.value, ms.unit, o.raw);
+          if (o.opt.status) forced = o.opt.status;
+          work = work.slice(0, o.start) + " ".repeat(o.end - o.start) + work.slice(o.end);
+        }
+        return;
+      }
+      if (ms.kind === "duration") {
+        const tm = extractTime(work);
+        if (tm) { push(fmtNum(Math.round(tm.h * 60)), ms.unit || "min", tm.raw); work = work.replace(tm.raw, " "); }
+        return;
+      }
+      // Null-Worte zuerst, sonst läse das Muster die nächste Zahl im Satz
+      const z = (ms.zero || []).find((w) => work.includes(w));
+      if (z) { push("0", ms.unit, z); work = work.replace(z, " "); return; }
       const m = new RegExp(ms.pattern, "i").exec(work);
       if (m) {
         const v = toNum(m.slice(1).find((g) => g != null));
         if (!isNaN(v)) {
-          fields.push({ key: ms.key, label: ms.label, value: fmtNum(v), unit: ms.unit, sure: true, raw: m[0].trim() });
+          const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
+          push(fmtNum(v), alt ? alt.unit : ms.unit, m[0]);
           work = work.replace(m[0], " ");
         }
       }
@@ -236,6 +268,8 @@
     if (isOpen) { out.status = "offen"; out.statusSure = true; }
     else if (isDone) { out.status = "erledigt"; out.statusSure = true; }
     else { out.status = opts.defaultStatus || "erledigt"; out.statusSure = false; }
+    // Ein Auswahlwert kann den Status festlegen (ein Wert, der den Eintrag offen hält)
+    if (forced) { out.status = forced; out.statusSure = true; }
 
     // Weiterleitung
     const route = new Set(opts.defaultRoute || []);
@@ -245,6 +279,61 @@
     out.route = Array.from(route);
     return out;
   }
+
+  /* ---------- Schild am Gerät vorlesen: Marke, Typ und Angaben -> Felder (Liste und Muster aus dem Pack) ---------- */
+  // Was beim Vorlesen von Bezeichnungen gesagt wird („206 Schrägstrich 5 Strich 5“)
+  const SPOKEN = [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]];
+  function readPlate(text, pack) {
+    const pl = pack.plate; if (!pl) return [];
+    let s = " " + String(text || "").replace(/[“”„"]/g, " ").replace(/\s+/g, " ") + " ";
+    SPOKEN.forEach(([w, ch]) => { s = s.replace(new RegExp("\\s*\\b" + w + "\\b\\s*", "gi"), ch); });
+    s = s.replace(/(\d)\s*(?:komma|beistrich)\s*(\d)/gi, "$1,$2");
+    const found = {};
+    (pl.fields || []).forEach((f) => {
+      if (!f.pattern) return;
+      const m = new RegExp(f.pattern, "i").exec(s); if (!m) return;
+      let v = (m.slice(1).find((g) => g != null) || "").trim().replace(/[.,;:]+$/, "");
+      if (f.compact) v = v.replace(/\s+/g, "");
+      if (f.upper) v = v.toUpperCase();
+      if (f.unit) v = v.replace(".", ",");
+      if (v) found[f.key] = { v, start: m.index, end: m.index + m[0].length };
+    });
+    // Marke aus der Liste des Packs (plate.makers), in dessen Schreibweise
+    const makers = (pl.makers || []).map((x) => ({ id: x.label, label: x.label, syn: x.syn || [] }));
+    const mh = findTerms(s.toLowerCase(), makers, null, "maker")[0];
+    if (mh) found.maker = { v: mh.item.label, start: mh.start, end: mh.end };
+    // Typ: nach einem Wort aus plate.typeWords oder gleich nach der Marke, bis zum Komma oder zur nächsten Angabe
+    if ((pl.fields || []).some((f) => f.key === "type") && !found.type) {
+      const tw = pl.typeWords || [];
+      const kw = tw.length ? new RegExp("(^|[^a-zäöüß])(?:" + tw.map(escRe).join("|") + ")" + NB + "\\s*:?\\s*", "i").exec(s) : null;
+      const from = kw ? kw.index + kw[0].length : found.maker ? found.maker.end : -1;
+      if (from >= 0) {
+        let to = s.length;
+        const stop = s.slice(from).search(/[,;]|\.\s/); if (stop >= 0) to = from + stop;
+        Object.values(found).forEach((x) => { if (x.start >= from && x.start < to) to = x.start; });
+        const v = s.slice(from, to).trim().replace(/[.,;:-]+$/, "").trim();
+        if (v && v.length <= 48) found.type = { v, sure: !!kw };
+      }
+    }
+    return (pl.fields || []).filter((f) => found[f.key]).map((f) => ({ key: f.key, label: f.label, value: found[f.key].v, unit: f.unit || "", sure: found[f.key].sure !== false }));
+  }
+
+  /* ---------- Checklisten: welche gilt, welche Fotos fehlen ---------- */
+  const Checklists = {
+    // Liste, die zum Gerät des Einsatzes passt; eine Liste mit „kinds“ gilt nur für diese Einsatzarten
+    forJob(job, pack) {
+      const all = pack.checklists || [];
+      if (job.checklist && job.checklist.id) { const cur = all.find((c) => c.id === job.checklist.id); if (cur) return cur; }
+      const list = all.filter((c) => (c.for || []).includes(job.asset.component));
+      return list.find((c) => (c.kinds || []).includes(job.kind)) || list.find((c) => !c.kinds) || null;
+    },
+    // Punkte mit Foto-Pflicht, die abgehakt (in Ordnung oder Mangel) sind, aber noch kein Foto haben
+    missingPhotos(job, pack) {
+      if (!job.checklist) return [];
+      const cl = (pack.checklists || []).find((c) => c.id === job.checklist.id); if (!cl) return [];
+      return cl.items.filter((x) => { const v = job.checklist.items[x.id] || {}; return x.photo && (v.s === "ok" || v.s === "bad") && !(v.photos || []).length; });
+    },
+  };
 
   /* ---------- Sprache: claude.ai-Diktat, Browser-Spracherkennung oder Tastatur ---------- */
   const Speech = {
@@ -391,5 +480,5 @@
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  window.Core = { Store, extract, normalize, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum };
+  window.Core = { Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum };
 })();

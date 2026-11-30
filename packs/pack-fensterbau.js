@@ -20,12 +20,14 @@ window.PACK = {
     job: "Einsatz",
     jobs: "Einsätze",
     customer: "Kunde",
+    toCustomer: "an den Kunden",
     asset: "Element",
     assetPhotoHint: "Etikett im Flügelfalz fotografieren",
     company: "Ihr Fensterbaubetrieb",
     assetPhoto: "Etikett",
     history: "Frühere Einsätze an diesem Element",
     place: "Raum",
+    places: "Räume",
   },
 
   examples: {
@@ -136,7 +138,7 @@ window.PACK = {
         { id: "beschlag", label: "Beschläge geschmiert und eingestellt" },
         { id: "dichtung", label: "Dichtungen gereinigt und gepflegt" },
         { id: "entwaesserung", label: "Entwässerungsschlitze frei" },
-        { id: "schliess", label: "Schließteile geprüft" },
+        { id: "schliess", label: "Schließteile geprüft", photo: true },
         { id: "fuge", label: "Anschlussfugen dicht" },
         { id: "feuchte", label: "Raumfeuchte", unit: "%", measure: "feuchte" },
         { id: "funktion", label: "Funktionsprüfung Drehen und Kippen" },
@@ -157,4 +159,28 @@ window.PACK = {
       heads: { defects: "Festgestellte Mängel am Element" },
       confirm: "Die Mängel wurden mir gezeigt und erklärt." },
   ],
+
+  // Etikett im Flügelfalz vorlesen (gleiches Format wie das Typenschild im SHK-Pack)
+  plate: {
+    hint: "Etikett im Flügelfalz fotografieren und vorlesen: Hersteller, Profil, Baujahr, Auftragsnummer.",
+    example: "Internorm KF 410, Baujahr 2016, Auftragsnummer 4711 0815, Uw 0,8",
+    typeWords: ["profil", "serie", "modell"],
+    makers: [
+      { label: "Internorm", syn: ["internorm"] }, { label: "Josko", syn: ["josko"] }, { label: "Actual", syn: ["actual"] }, { label: "Gaulhofer", syn: ["gaulhofer"] },
+      { label: "Katzbeck", syn: ["katzbeck"] }, { label: "Schüco", syn: ["schüco", "schueco"] }, { label: "Velux", syn: ["velux"] }, { label: "Roto", syn: ["roto"] },
+    ],
+    fields: [
+      { key: "maker", label: "Hersteller" },
+      { key: "type", label: "Profil" },
+      { key: "year", label: "Baujahr", pattern: "(?:^|[^a-zäöüß])(?:baujahr|bj\\.?)\\s*:?\\s*((?:19|20)\\d{2})" },
+      { key: "serial", label: "Auftragsnummer", compact: true, pattern: "(?:^|[^a-zäöüß])(?:auftragsnummer|auftrags-?nr\\.?|kommissionsnummer)\\s*:?\\s*([a-z]{0,4}\\d[\\da-z./-]*(?:\\s+\\d[\\da-z./-]*)*)" },
+      { key: "uw", label: "Uw-Wert", unit: "W/m²K", pattern: "(?:^|[^a-zäöüß])uw(?:-?wert)?\\s*:?\\s*(\\d+(?:[.,]\\d+)?)" },
+    ],
+  },
+
+  customerMail: {
+    subject: "{report} vom {date}",
+    body: "Guten Tag,\n\nanbei die Unterlagen zu unserem Einsatz am {date}: {docs}.{open}\n\nMit freundlichen Grüßen\n{tech}\n{company}",
+    open: "\n\nNoch offen: {list}.",
+  },
 };
