@@ -128,9 +128,9 @@ main {
   border: 0; background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px;
   border-left: 6px solid var(--line);
 }
-.job.k-stoerung { border-left-color: var(--bad); }
-.job.k-wartung { border-left-color: var(--water); }
-.job.k-reparatur { border-left-color: var(--accent); }
+.job.t-bad { border-left-color: var(--bad); }
+.job.t-water { border-left-color: var(--water); }
+.job.t-accent { border-left-color: var(--accent); }
 .job .time { grid-row: span 3; font-family: var(--f-head); font-weight: 700; font-size: 1.35rem; }
 .job .who { font-weight: 700; font-size: 1.1rem; }
 .job .where { color: var(--muted); font-size: .95rem; }
@@ -154,10 +154,11 @@ main {
 .links a svg { width: 20px; height: 20px; }
 
 /* Zeitstempel ankommen / fertig */
-.clock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.clock .btn { flex-direction: column; gap: 0; min-height: 76px; font-size: 1rem; }
+.clock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.clock .btn { flex-direction: column; gap: 0; min-height: 76px; font-size: .92rem; padding: 0 6px; }
 .clock .btn b { font-size: 1.4rem; }
 .clock .btn.set { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.clock .btn.set[disabled] { opacity: 1; }
 
 /* Kacheln */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
@@ -183,8 +184,10 @@ main {
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .photos .ph { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--surface-2); max-width: 100%; }
 .photos .ph img { width: 100%; height: 100%; object-fit: cover; }
-.photos .ph button { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
-.photos .ph button svg { width: 20px; height: 20px; }
+.photos .phbtn { position: absolute; inset: 0; border: 0; padding: 0; background: none; width: 100%; height: 100%; }
+.photos .ph button.del { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
+.photos .ph button.del svg { width: 20px; height: 20px; }
+.badge { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 8px; background: #e3120b; color: #fff; font-size: .72rem; font-weight: 700; }
 .addphoto { aspect-ratio: 1; border-radius: 12px; border: 2px dashed var(--line); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 700; color: var(--accent); max-width: 100%; }
 .addphoto svg { width: 34px; height: 34px; }
 .hint { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--water-soft); color: var(--water); font-size: .92rem; font-weight: 600; }
@@ -273,3 +276,35 @@ input.field:focus { border-color: var(--water); outline: none; }
 .empty-state { text-align: center; padding: 28px 12px; color: var(--muted); }
 .banner { background: var(--warn-soft); border-radius: 12px; padding: 10px 14px; font-size: .9rem; }
 .pack-note { font-size: .8rem; color: var(--muted); text-align: center; }
+
+/* ---------- Ausbaustufe 2 ---------- */
+.thumbbtn { position: relative; border: 0; padding: 0; background: none; flex: none; border-radius: 10px; }
+.thumbbtn img { display: block; }
+.pills { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.audios { display: flex; flex-direction: column; gap: 6px; }
+.audio { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 12px; padding: 4px 4px 4px 12px; min-width: 0; }
+.audio audio { flex: 1; min-width: 0; height: 40px; }
+.audio .small { display: inline-flex; align-items: center; gap: 4px; }
+.openlist { display: flex; flex-direction: column; gap: 8px; }
+.openitem { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; width: 100%; border: 2px solid var(--accent-soft); border-left: 6px solid var(--accent);
+  background: var(--surface); border-radius: var(--r); padding: 12px 14px; }
+.openitem .who { font-weight: 700; }
+.openitem .what { color: var(--muted); font-size: .95rem; overflow-wrap: anywhere; }
+.openitem .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+details.history summary { list-style: none; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+details.history summary::-webkit-details-marker { display: none; }
+details.history summary h3::after { content: " ▾"; }
+details.history[open] summary h3::after { content: " ▴"; }
+.hist { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 10px; align-items: baseline; padding-top: 8px; border-top: 1px solid var(--line); }
+.hist div { grid-column: 1 / -1; font-size: .95rem; }
+.overlay { position: fixed; inset: 0; z-index: 70; background: #05090c; color: #fff; display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.ov-top { display: flex; align-items: center; gap: 8px; padding-block: 6px; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+.ov-top .iconbtn { color: #fff; }
+.ov-top .toggle { background: #1b2730; border-color: #33434f; color: #fff; }
+.ov-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.ov-stage canvas { display: block; touch-action: none; border-radius: 8px; max-width: none; }
+.ov-stage img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); max-width: none; object-fit: contain; }
+.ov-bar { display: flex; flex-direction: column; gap: 10px; padding-block: 10px 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.ov-bar .toggle { background: #1b2730; border-color: #33434f; color: #fff; }
+.ov-bar .toggle[aria-pressed="true"] { background: #e3120b; border-color: #e3120b; color: #fff; }

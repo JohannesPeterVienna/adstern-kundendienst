@@ -16,20 +16,28 @@ window.PACK = {
     asset: "Anlage",
     assetPhotoHint: "Typenschild fotografieren",
     company: "Ihr Installateurbetrieb",
+    assetPhoto: "Typenschild",
+    history: "Frühere Einsätze an dieser Anlage",
+  },
+
+  // Beispielsätze für Platzhalter und Hinweise
+  examples: {
+    capture: "z. B. „Therme Störung F28, Zündelektrode verschlissen, zwei Stück bestellen, Anlagendruck 1,2 bar, morgen Vormittag wiederkommen“",
+    checklist: "Messwerte einsprechen, z. B. „Anlagendruck 1,6 bar, CO 12 ppm“",
   },
 
   jobKinds: [
-    { id: "stoerung", label: "Störung", report: "Störungsbericht" },
-    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll" },
-    { id: "reparatur", label: "Reparatur", report: "Servicebericht" },
+    { id: "stoerung", label: "Störung", report: "Störungsbericht", tone: "bad", firstEntry: "befund" },
+    { id: "wartung", label: "Wartung", report: "Wartungsprotokoll", tone: "water", firstEntry: "messung" },
+    { id: "reparatur", label: "Reparatur", report: "Servicebericht", tone: "accent", firstEntry: "befund" },
   ],
 
   entryTypes: [
     { id: "befund", label: "Befund", sub: "Störung, Fehlercode", icon: "alert", photoHint: "Display mit Fehlercode und Typenschild fotografieren", route: [] },
     { id: "arbeit", label: "Arbeit", sub: "erledigt, getauscht", icon: "wrench", photoHint: "Vorher und nachher fotografieren", route: [] },
-    { id: "material", label: "Material", sub: "bestellen, verbaut", icon: "box", photoHint: "Altteil oder Typenschild fotografieren", route: ["lager"] },
+    { id: "material", label: "Material", sub: "bestellen, verbaut", icon: "box", photoHint: "Altteil oder Typenschild fotografieren", route: ["lager"], materialMode: true, defaultStatus: "offen" },
     { id: "messung", label: "Messwerte", sub: "Druck, Abgas, °C", icon: "gauge", photoHint: "Messgerät oder Ausdruck fotografieren", route: [] },
-    { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", icon: "calendar", photoHint: "", route: ["buero"] },
+    { id: "folge", label: "Folgetermin", sub: "Angebot, Rückruf", icon: "calendar", photoHint: "", route: ["buero"], defaultStatus: "offen" },
   ],
 
   recipients: [
