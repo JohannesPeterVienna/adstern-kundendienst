@@ -51,13 +51,32 @@
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
     arrow: '<path d="M5 19L19 5M9 5h10v10"/>',
+    more: '<circle cx="5" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.9" fill="currentColor" stroke="none"/>',
+    q: '<path d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7M12 18h.01"/>',
+    // Marker-Symbole (welches zu welchem Einsatz gehört, legt das Pack fest)
+    flame: '<path fill="currentColor" stroke="none" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/>',
+    drop: '<path fill="currentColor" stroke="none" d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/>',
+    snow: '<path stroke-width="2.6" d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/>',
   };
   const ic = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[n] || "") + "</svg>";
+  const ics = (n, px) => ic(n).replace("<svg", '<svg width="' + px + '" height="' + px + '"');
+
+  /* ---------- Marke, Gewerk-Marker, Einsatzart ---------- */
+  const brandName = () => (P.brand && P.brand.parts ? P.brand.parts.join("") : P.name);
+  const wordmark = () => P.brand && P.brand.parts
+    ? '<span class="wordmark"><span class="a">' + esc(P.brand.parts[0]) + '</span><span class="b">' + esc(P.brand.parts.slice(1).join("")) + "</span></span>"
+    : '<span class="wordmark">' + esc(P.name) + "</span>";
+  const tradeById = (id) => (P.trades || []).find((t) => t.id === id) || null;
+  const tradeOf = (j) => tradeById(j.trade) || tradeById((P.components.find((c) => c.id === j.asset.component) || {}).trade);
+  const mkStyle = (tr) => (tr ? ' style="--mk:var(--' + esc(tr.marker) + ')"' : "");
+  const mkIcon = (tr) => (tr ? '<span class="mk" role="img" aria-label="' + esc(tr.label) + '">' + ic(tr.icon) + "</span>" : "");
+  // Fehler-Art (tone "bad"): Magenta und immer mit Warndreieck, nie Farbe allein
+  const kindPill = (k) => '<span class="pill' + (k.tone ? " " + esc(k.tone) : "") + '">' + (k.tone === "bad" ? ic("alert") : "") + esc(k.label) + "</span>";
 
   /* ---------- Zustand ---------- */
   const S = {
     jobs: [], outbox: [], learned: {},
-    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: true },
+    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: true, theme: "auto" },
     view: "today", jobId: null, draft: null, sheet: null, toast: null,
     listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null, markup: null, importData: null,
   };
@@ -151,10 +170,10 @@
   }
   function syncPill() {
     const waiting = S.outbox.filter((m) => m.state !== "übergeben").length;
-    let cls = "ok", txt = "Alles übergeben";
-    if (waiting) { cls = S.online ? "attn" : "wait"; txt = (S.online ? "" : "Offline · ") + waiting + " im Postausgang"; }
-    else if (!S.online) { cls = "wait"; txt = "Offline · gespeichert"; }
-    return '<button class="sync ' + cls + '" data-a="outbox" aria-label="Postausgang öffnen"><span class="dot"></span>' + esc(txt) + "</button>";
+    let cls = "ok", txt = "", label = "Alles übergeben";
+    if (waiting) { cls = S.online ? "attn" : "wait"; txt = (S.online ? "" : "Offline · ") + waiting; label = (S.online ? "" : "Offline · ") + waiting + " im Postausgang"; }
+    else if (!S.online) { cls = "wait"; txt = "Offline"; label = "Offline · alles am Gerät gespeichert"; }
+    return '<button class="sync ' + cls + '" data-a="outbox" title="' + esc(label) + '" aria-label="' + esc(label) + ', Postausgang öffnen"><span class="dot"></span>' + ics("tray", 20) + (txt ? '<span class="num">' + esc(txt) + "</span>" : "") + "</button>";
   }
 
   function entryText(e) {
@@ -175,26 +194,27 @@
   function vToday() {
     const jobs = S.jobs.slice().sort((a, b) => (a.scheduled || "").localeCompare(b.scheduled || ""));
     const next = jobs.find((j) => j.arrivedAt && !j.closedAt) || jobs.find((j) => !j.closedAt);
+    const done = jobs.filter((j) => j.closedAt).length;
+    // Tagesplan als Zeitleiste: Uhrzeit links, Strich und Symbol in der Gewerk-Farbe aus dem Pack
     const list = jobs.map((j) => {
-      const k = kindOf(j.kind);
-      const st = j.closedAt ? '<span class="pill ok">' + ic("check") + "abgeschlossen</span>" : j.arrivedAt ? '<span class="pill accent">vor Ort seit ' + tFmt(j.arrivedAt) + "</span>" : "";
+      const k = kindOf(j.kind), tr = tradeOf(j);
+      const st = j.closedAt ? '<span class="pill ok">' + ic("check") + "fertig</span>" : j.arrivedAt ? '<span class="pill water">vor Ort seit ' + tFmt(j.arrivedAt) + "</span>" : "";
       const open = j.entries.filter((e) => e.status === "offen").length;
-      return '<button class="job t-' + esc(k.tone || "accent") + (j.closedAt ? " done" : "") + '" data-a="open" data-id="' + esc(j.id) + '">' +
-        '<span class="time num">' + tFmt(j.scheduled) + "</span>" +
-        '<span class="who">' + esc(j.customer.name) + "</span>" +
+      return '<span class="h num' + (j === next ? " now" : "") + '">' + tFmt(j.scheduled) + "</span>" +
+        '<button class="job' + (j.closedAt ? " done" : "") + (j === next ? " next" : "") + '"' + mkStyle(tr) + ' data-a="open" data-id="' + esc(j.id) + '">' +
+        '<span class="who">' + mkIcon(tr) + esc(j.customer.name) + "</span>" +
         '<span class="where">' + esc(j.customer.address) + "</span>" +
-        '<span class="what"><span class="pill ' + esc(k.tone || "accent") + '">' + esc(k.label) + "</span>" +
-        '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + open + " offen</span>" : "") + (j.demo ? '<span class="pill">Beispiel</span>' : "") + "</span>" +
+        '<span class="what">' + kindPill(k) + '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + open + " offen</span>" : "") + "</span>" +
         "</button>";
     }).join("");
     return {
-      top: '<div class="title"><h1>Heute</h1><div class="sub">' + esc(dFmt(new Date().toISOString())) + "</div></div>" + syncPill() +
-        '<button class="iconbtn" data-a="settings" aria-label="Einstellungen">' + ic("gear") + "</button>",
-      main: openList() + '<section class="section"><div class="section-head"><h3>' + esc(P.labels.jobs) + " · " + jobs.length + "</h3></div>" +
-        (list || '<div class="empty-state">Keine Einsätze für heute.</div>') + "</section>" +
+      top: '<div class="title"><h1>' + esc(dFmt(new Date().toISOString())) + '</h1><div class="sub">' + jobs.length + " " + esc(jobs.length === 1 ? P.labels.job : P.labels.jobs) + (done ? " · " + done + " fertig" : "") + (S.online ? "" : " · Offline, alles gespeichert") + "</div></div>",
+      main: (list ? '<section class="day" aria-label="Tagesplan">' + list + "</section>" : '<div class="empty-state">Keine Einsätze für heute.</div>') +
+        openList() +
         '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(P.labels.job) + " anlegen</button>" +
-        '<p class="pack-note">Pack: ' + esc(P.name) + " · v" + esc(P.version) + "</p>",
-      dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("camera") + "Erfassen · " + esc(next.customer.name) + "</button>" : "",
+        (jobs.some((j) => j.demo) ? '<p class="small muted" style="margin:0;text-align:center">Beispiel-Einsätze zum Ausprobieren. Unter „Mehr“ lassen sie sich neu laden.</p>' : ""),
+      dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("mic") + "Erfassen · " + esc(next.customer.name) + "</button>" : "",
+      tabs: "today",
     };
   }
 
@@ -206,9 +226,10 @@
     return '<section class="section"><div class="section-head"><h3>Offen · ' + items.length + '</h3></div><div class="openlist">' +
       items.map(({ j, e }) => {
         const fu = e.fields.find((f) => f.key === "folge");
+        const tr = tradeOf(j);
         const what = e.materials.length ? e.materials.map((m) => fmtQty(m.qty) + " " + m.unit + " " + m.label).join(", ") : (e.text || typeOf(e.type).label);
-        return '<button class="openitem" data-a="open" data-id="' + esc(j.id) + '"><span class="who">' + esc(j.customer.name) + '</span><span class="what">' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + " · " + esc(what.length > 70 ? what.slice(0, 68) + "…" : what) + "</span>" +
-          '<span class="meta">' + (fu ? '<span class="pill water">' + ic("calendar").replace("<svg", '<svg width="14" height="14"') + esc(fu.value) + "</span>" : "") +
+        return '<button class="openitem" data-a="open" data-id="' + esc(j.id) + '"' + mkStyle(tr) + '><span class="who">' + mkIcon(tr) + esc(j.customer.name) + '</span><span class="what">' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + " · " + esc(what.length > 70 ? what.slice(0, 68) + "…" : what) + "</span>" +
+          '<span class="meta">' + (fu ? '<span class="pill water">' + ics("calendar", 14) + esc(fu.value) + "</span>" : "") +
           e.route.map((r) => '<span class="pill">' + esc(recip(r).label) + "</span>").join("") + '<span class="small muted num">seit ' + esc(dShortOrTime(e.at)) + "</span></span></button>";
       }).join("") + "</div></section>";
   }
@@ -219,11 +240,11 @@
     return '<article class="entry"><div class="head"><b>' + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + '</b><span class="small muted num">' + tFmt(e.at) + (e.by ? " · " + esc(e.by) : "") + "</span></div>" +
       (e.photos.length ? '<div class="thumbs">' + e.photos.map((p, pi) => '<button class="thumbbtn" data-a="viewphoto" data-j="' + esc(j.id) + '" data-e="' + ri + '" data-p="' + pi + '" aria-label="Foto ansehen"><img alt="Foto" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + "</button>").join("") + "</div>" : "") +
       '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
-      e.materials.map((m) => '<span class="chip-ro">' + ic("box").replace("<svg", '<svg width="14" height="14"') + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
+      e.materials.map((m) => '<span class="chip-ro">' + ics("box", 14) + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
       (e.text ? '<div class="text">„' + esc(e.text.trim()) + "“</div>" : "") +
       audioList(e.audio) +
-      '<div class="head"><span class="pills">' + (e.status === "offen" ? '<span class="pill accent">offen</span>' : '<span class="pill ok">erledigt</span>') +
-      e.route.map((r) => '<span class="pill water">' + ic("send").replace("<svg", '<svg width="14" height="14"') + esc(recip(r).label) + "</span>").join("") + "</span>" +
+      '<div class="head"><span class="pills">' + (e.status === "offen" ? '<span class="pill warn">' + ic("clock") + "offen</span>" : '<span class="pill ok">' + ic("check") + "erledigt</span>") +
+      e.route.map((r) => '<span class="pill water">' + ic("send") + esc(recip(r).label) + "</span>").join("") + "</span>" +
       (opts.locked ? "" : '<button class="btn ghost" style="min-height:44px" data-a="delentry" data-i="' + ri + '" aria-label="Eintrag löschen">' + ic("trash") + "</button>") + "</div>" +
       (log.length > 1 ? '<div class="small muted">Verlauf: ' + log.map((l) => esc(l.s) + " " + esc(dShortOrTime(l.at)) + (l.by ? " (" + esc(l.by) + ")" : "")).join(" → ") + "</div>" : "") +
       (e.status === "offen" ? '<button class="btn" data-a="resolve" data-j="' + esc(j.id) + '" data-i="' + ri + '">' + ic("check") + "Als erledigt melden</button>" : "") +
@@ -238,7 +259,7 @@
     if (!past.length) return "";
     past.sort((a, b) => b.date.localeCompare(a.date));
     return '<details class="card history"' + (past.length <= 2 ? " open" : "") + '><summary><h3>' + esc(P.labels.history) + " · " + past.length + "</h3></summary>" +
-      past.map((h) => '<div class="hist"><span class="small num muted">' + esc(dShort(h.date)) + '</span><span class="pill">' + esc(kindOf(h.kind).label) + "</span><div>" + esc(h.text) + "</div></div>").join("") + "</details>";
+      past.map((h) => '<div class="hist"><span class="small num muted">' + esc(dShort(h.date)) + "</span>" + kindPill(kindOf(h.kind)) + "<div>" + esc(h.text) + "</div></div>").join("") + "</details>";
   }
 
   /* ---------- Bildschirm: Einsatz ---------- */
@@ -249,12 +270,13 @@
     const clDone = j.checklist ? Object.values(j.checklist.items).filter((x) => x.s).length : 0;
     const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(j.customer.address);
     const entries = j.entries.slice().reverse().map((e, idx) => entryCard(j, e, j.entries.length - 1 - idx, { locked: !!j.closedAt })).join("");
+    const tr = tradeOf(j);
     return {
       top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
       main:
-        '<section class="card"><dl class="kv"><dt>Adresse</dt><dd>' + esc(j.customer.address) + "</dd><dt>Telefon</dt><dd class=\"num\">" + esc(j.customer.phone || "–") + "</dd><dt>Anliegen</dt><dd>" + esc(j.issue || "–") + "</dd></dl>" +
+        '<section class="card"><div class="pills">' + kindPill(k) + (j.closedAt ? '<span class="pill ok">' + ic("check") + "fertig</span>" : "") + '</div><dl class="kv"><dt>Adresse</dt><dd>' + esc(j.customer.address) + "</dd><dt>Telefon</dt><dd class=\"num\">" + esc(j.customer.phone || "–") + "</dd><dt>Anliegen</dt><dd>" + esc(j.issue || "–") + "</dd></dl>" +
         '<div class="links"><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + ic("pin") + "Route</a>" + (j.customer.phone ? '<a href="tel:' + esc(j.customer.phone.replace(/\s/g, "")) + '">' + ic("phone") + "Anrufen</a>" : "") + "</div></section>" +
-        '<section class="card"><div class="section-head"><h3>' + esc(P.labels.asset) + "</h3></div>" +
+        '<section class="card"><div class="section-head"><h3>' + esc(P.labels.asset) + "</h3>" + (tr ? '<span class="trade"' + mkStyle(tr) + ">" + ic(tr.icon) + esc(tr.label) + "</span>" : "") + "</div>" +
         '<dl class="kv"><dt>Gerät</dt><dd>' + esc(j.asset.label) + "</dd><dt>Typ</dt><dd>" + esc(j.asset.maker || "–") + "</dd><dt>Baujahr</dt><dd class=\"num\">" + esc(j.asset.year || "–") + "</dd></dl>" +
         (j.asset.photo ? '<div class="thumbs"><img alt="' + esc(P.labels.assetPhoto) + '" src="' + j.asset.photo.data + '"></div>' : "") +
         (j.closedAt ? "" : '<button class="btn" data-a="assetphoto">' + ic("camera") + (j.asset.photo ? esc(P.labels.assetPhoto) + " neu fotografieren" : esc(P.labels.assetPhotoHint)) + "</button>") + "</section>" +
@@ -272,37 +294,44 @@
         '<div class="timeline">' + (entries || '<div class="empty-state">Noch nichts erfasst. Foto machen, draufreden, fertig.</div>') + "</div></section>",
       dock: j.closedAt
         ? '<button class="btn water xl" data-a="pdf">' + ic("file") + "Bericht als PDF</button>"
-        : '<button class="btn primary xl" data-a="capture" data-id="' + esc(j.id) + '">' + ic("camera") + "Erfassen</button>" +
+        : '<button class="btn primary xl" data-a="capture" data-id="' + esc(j.id) + '">' + ic("mic") + "Erfassen</button>" +
           '<button class="btn water xl" style="flex:.7" data-a="finish">' + ic("pen") + "Abschluss</button>",
     };
+  }
+  // Sprechtaste: rundes Mikrofon, die ganze Fläche drumherum reagiert (Handschuhe)
+  function talkBtn(target, idle, compact) {
+    return '<button class="talk' + (compact ? " compact" : "") + '" data-talk="' + target + '" data-idle="' + esc(idle) + '"><span class="ring">' + ic("mic") + '</span><span class="tl">' + esc(idle) + "</span></button>";
   }
 
   /* ---------- Bildschirm: Erfassen ---------- */
   function vCapture() {
     const d = S.draft, j = job(); const t = typeOf(d.type);
-    const talkIdle = Speech.available() ? "Halten und reden · oder einmal tippen" : "Tippen, dann Mikrofon der Tastatur nutzen";
+    const talkIdle = Speech.available() ? "Halten und sprechen · oder einmal tippen" : "Tippen, dann das Mikrofon der Tastatur nutzen";
     return {
-      top: '<button class="iconbtn" data-a="backjob" aria-label="Abbrechen">' + ic("x") + '</button><div class="title"><h1>Erfassen</h1><div class="sub">' + esc(j.customer.name) + "</div></div>" + syncPill(),
+      top: '<button class="iconbtn" data-a="backjob" aria-label="Abbrechen">' + ic("x") + '</button><div class="title"><h1>Erfassen</h1><div class="sub">' + esc(j.customer.name) + " · " + esc(t.label) + "</div></div>" + syncPill(),
       main:
         '<section class="toggles" aria-label="Art des Eintrags">' + P.entryTypes.map((x) => '<button class="toggle" data-a="settype" data-type="' + esc(x.id) + '" aria-pressed="' + (x.id === d.type) + '">' + ic(x.icon) + esc(x.label) + "</button>").join("") + "</section>" +
-        (t.photoHint ? '<div class="hint">' + ic("info") + "<span>" + esc(t.photoHint) + "</span></div>" : "") +
-        '<section class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' markieren"><img alt="" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") +
-        '<button class="addphoto" data-a="photo">' + ic("camera") + "Foto</button></section>" +
-        (d.photos.length ? '<p class="small muted" style="margin:-6px 0 0">Foto antippen, um etwas einzukreisen oder einen Pfeil zu setzen.</p>' : "") +
-        '<button class="talk" data-talk="draft" data-idle="' + esc(talkIdle) + '">' + ic("mic") + '<span>Sprechen</span><small class="tl">' + esc(talkIdle) + "</small></button>" +
+        talkBtn("draft", talkIdle) +
         '<div class="partial" id="partial" aria-live="polite"></div>' +
         audioList(d.audio, "delaudio") +
-        '<label class="small muted" for="say">Gesagter Text · kann korrigiert werden</label>' +
-        '<textarea class="say" id="say" data-bind="draft.text" placeholder="' + esc(P.examples.capture) + '">' + esc(d.text) + "</textarea>",
-      dock: '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length || (d.audio || []).length ? "" : " disabled") + ">" + ic("check") + "Weiter: Prüfen</button>",
+        '<label class="lbl" for="say">Erkannt · kann korrigiert werden</label>' +
+        '<textarea class="say" id="say" data-bind="draft.text" placeholder="' + esc(P.examples.capture) + '">' + esc(d.text) + "</textarea>" +
+        '<section class="section"><h3>Fotos · ' + d.photos.length + "</h3>" +
+        (t.photoHint ? '<div class="hint">' + ic("info") + "<span>" + esc(t.photoHint) + "</span></div>" : "") +
+        (d.photos.length ? '<div class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="Foto ' + (i + 1) + ' markieren"><img alt="" src="' + p.data + '">' + (p.marked ? '<span class="badge">markiert</span>' : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="Foto entfernen">' + ic("x") + "</button></div>").join("") + "</div>" +
+          '<p class="small muted" style="margin:0">Foto antippen, um etwas einzukreisen oder einen Pfeil zu setzen.</p>' : "") + "</section>",
+      dock: '<button class="btn water xl" style="flex:.75" data-a="photo">' + ic("camera") + "Foto</button>" +
+        '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length || (d.audio || []).length ? "" : " disabled") + ">Weiter" + ic("chev") + "</button>",
     };
   }
 
   /* ---------- Bildschirm: Prüfen & Zuordnen ---------- */
   function vReview() {
     const d = S.draft, r = d.rev, j = job();
+    // grün = passt, gelb = bitte nachsehen; antippen ändert das Feld
     const chip = (a, attrs, lab, val, sure, empty) =>
-      '<button class="chip' + (sure ? "" : " unsure") + (empty ? " empty" : "") + '" data-a="' + a + '" ' + attrs + '><span class="lab">' + esc(lab) + '</span><span class="val">' + val + "</span>" + ic("pen") + "</button>";
+      '<button class="chip' + (sure ? "" : " unsure") + (empty ? " empty" : "") + '" data-a="' + a + '" ' + attrs + '><span class="tx"><span class="lab">' + esc(lab) + '</span><span class="val">' + val + "</span></span>" +
+      '<span class="ck" aria-label="' + (empty ? "fehlt" : sure ? "passt" : "bitte prüfen") + '">' + ic(empty ? "plus" : sure ? "check" : "q") + "</span></button>";
     const chips = [];
     chips.push(chip("sheet", 'data-kind="type"', "Art", esc(typeOf(d.type).label), true));
     chips.push(chip("sheet", 'data-kind="component"', "Bauteil", r.component ? esc(r.component.label) : "antippen zum Wählen", !r.component || r.component.sure, !r.component));
@@ -321,7 +350,8 @@
         '<section class="section"><h3>Weiterleiten an</h3><div class="toggles">' +
         P.recipients.map((x) => '<button class="toggle" data-a="route" data-r="' + esc(x.id) + '" aria-pressed="' + r.route.includes(x.id) + '">' + ic("send") + esc(x.label) + "</button>").join("") + "</div></section>" +
         (d.text || (d.audio || []).length ? '<section class="card"><h3>Original-Sprachnotiz</h3>' + (d.text ? '<div class="text muted" style="font-style:italic">„' + esc(d.text.trim()) + "“</div>" : "") + audioList(d.audio) + "</section>" : ""),
-      dock: '<button class="btn primary xl" data-a="saveentry">' + ic(r.route.length ? "send" : "check") + (r.route.length ? "Speichern & senden" : "Speichern") + "</button>",
+      dock: '<button class="btn xl" style="flex:.6" data-a="backcapture">' + ic("pen") + "Ändern</button>" +
+        '<button class="btn primary xl" data-a="saveentry">' + ic(r.route.length ? "send" : "check") + (r.route.length ? "Passt · senden" : "Passt") + "</button>",
     };
   }
 
@@ -330,7 +360,7 @@
     const d = S.draft, r = d && d.rev;
     let title = "", body = "";
     const opt = (a, attrs, label, cur) => '<button class="opt' + (cur ? " cur" : "") + '" data-a="' + a + '" ' + attrs + ">" + esc(label) + "</button>";
-    const talk = Speech.available() ? '<button class="talk" style="min-height:84px" data-talk="field" data-idle="Nur dieses Feld neu einsprechen">' + ic("mic") + '<small class="tl">Nur dieses Feld neu einsprechen</small></button><div class="partial" id="partial"></div>' : "";
+    const talk = Speech.available() ? talkBtn("field", "Nur dieses Feld neu einsprechen", true) + '<div class="partial" id="partial"></div>' : "";
     if (sh.kind === "type") {
       title = "Art des Eintrags";
       body = '<div class="opts">' + P.entryTypes.map((t) => opt("pick", 'data-v="' + esc(t.id) + '"', t.label, t.id === d.type)).join("") + "</div>";
@@ -391,12 +421,12 @@
       top: '<button class="iconbtn" data-a="backjob" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>' + esc(cl.label) + '</h1><div class="sub">' + esc(j.customer.name) + " · " + done + " von " + cl.items.length + "</div></div>" + syncPill(),
       main:
         '<div class="progress" aria-hidden="true"><i style="width:' + Math.round(done / cl.items.length * 100) + '%"></i></div>' +
-        (Speech.available() ? '<button class="talk" style="min-height:96px" data-talk="check" data-idle="' + esc(P.examples.checklist) + '">' + ic("mic") + '<small class="tl">' + esc(P.examples.checklist) + '</small></button><div class="partial" id="partial"></div>' : "") +
+        (Speech.available() ? talkBtn("check", P.examples.checklist, true) + '<div class="partial" id="partial"></div>' : "") +
         cl.items.map((x) => {
           const v = it[x.id] || {};
           return '<div class="check"><div class="q">' + esc(x.label) + "</div>" +
             (x.unit ? '<div class="valrow"><input class="field num" inputmode="decimal" data-bind="check" data-item="' + esc(x.id) + '" value="' + esc(v.v || "") + '" aria-label="' + esc(x.label) + '" placeholder="Wert"><span class="unit">' + esc(x.unit) + "</span></div>" : "") +
-            '<div class="tri">' + [["ok", "In Ordnung"], ["bad", "Mangel"], ["na", "entfällt"]].map(([s, l]) => '<button class="' + s + '" data-a="checkset" data-item="' + esc(x.id) + '" data-s="' + s + '" aria-pressed="' + (v.s === s) + '">' + l + "</button>").join("") + "</div></div>";
+            '<div class="tri">' + [["ok", "In Ordnung"], ["bad", "Mangel"], ["na", "entfällt"]].map(([s, l]) => '<button class="' + s + '" data-a="checkset" data-item="' + esc(x.id) + '" data-s="' + s + '" aria-pressed="' + (v.s === s) + '">' + (s === "bad" ? ic("alert") : "") + l + "</button>").join("") + "</div></div>";
         }).join(""),
       dock: '<button class="btn primary xl" data-a="backjob">' + ic("check") + "Fertig</button>",
     };
@@ -428,14 +458,15 @@
         "<dt>Angekommen</dt><dd class=\"num\">" + tFmt(j.arrivedAt) + "</dd><dt>Arbeit fertig</dt><dd class=\"num\">" + tFmt(j.leftAt || (j.arrivedAt ? new Date().toISOString() : null)) + "</dd>" +
         "<dt>Arbeitszeit</dt><dd class=\"num\"><b>" + dur(j.arrivedAt, j.leftAt || new Date().toISOString()) + "</b></dd>" +
         "<dt>Einträge</dt><dd>" + j.entries.length + " · Fotos " + j.entries.reduce((s, e) => s + e.photos.length, 0) + "</dd>" +
-        (cl ? "<dt>Checkliste</dt><dd>" + Object.values(j.checklist.items).filter((x) => x.s).length + " von " + cl.items.length + (bad.length ? ' · <span class="pill bad">' + bad.length + " Mangel</span>" : "") + "</dd>" : "") +
+        (cl ? "<dt>Checkliste</dt><dd>" + Object.values(j.checklist.items).filter((x) => x.s).length + " von " + cl.items.length + (bad.length ? ' · <span class="pill bad">' + ic("alert") + bad.length + " Mangel</span>" : "") + "</dd>" : "") +
+        "<dt>Bericht an</dt><dd>" + esc(recip("buero").label) + " · über den Postausgang</dd>" +
         "</dl>" + (j.arrivedAt ? "" : '<div class="banner">Ankunftszeit fehlt. Oben im Einsatz „Angekommen“ antippen.</div>') + "</section>" +
-        (mats.length ? '<section class="card"><h3>Material</h3><dl class="kv">' + mats.map((m) => '<dt class="num">' + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</dt><dd>" + esc(m.label) + (m.open ? ' <span class="pill accent">zu bestellen</span>' : "") + "</dd>").join("") + "</dl></section>" : "") +
+        (mats.length ? '<section class="card"><h3>Material</h3><dl class="kv">' + mats.map((m) => '<dt class="num">' + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</dt><dd>" + esc(m.label) + (m.open ? ' <span class="pill warn">zu bestellen</span>' : "") + "</dd>").join("") + "</dl></section>" : "") +
         (open.length ? '<section class="card"><h3>Noch offen</h3>' + open.map((e) => "<div>• " + esc(typeOf(e.type).label) + (e.component ? " · " + esc(e.component.label) : "") + (e.fields.find((f) => f.key === "folge") ? " · Folgetermin " + esc(e.fields.find((f) => f.key === "folge").value) : "") + "</div>").join("") + "</section>" : "") +
         '<section class="section"><h3>Unterschrift ' + esc(P.labels.customer) + '</h3><input class="field" id="signer" data-bind="signer" placeholder="Name in Blockschrift" value="' + esc(j.signer || "") + '">' +
         '<div class="sig" id="sigbox">' + (j.signature ? '<img alt="Unterschrift" src="' + j.signature + '">' : '<canvas id="sigpad"></canvas><div class="lbl">Hier mit dem Finger unterschreiben</div>') + "</div>" +
         '<div class="row"><button class="btn" data-a="sigclear">' + ic("x") + "Unterschrift löschen</button></div></section>",
-      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + "Abschließen & ans Büro</button>",
+      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + "Bericht senden</button>",
     };
   }
   function aggregateMaterials(j) {
@@ -457,20 +488,24 @@
       (m.attach ? '<button class="btn" data-a="pdf" data-job="' + esc(m.attach) + '">' + ic("file") + "PDF</button>" : "") +
       (m.state === "übergeben" ? "" : '<button class="btn ghost" data-a="markdone" data-id="' + esc(m.id) + '">' + ic("check") + "Ist erledigt</button>") + "</div></article>").join("");
     return {
-      top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Postausgang</h1><div class="sub">' + (S.online ? "Online" : "Offline · alles ist am Gerät gespeichert") + "</div></div>",
-      main: '<div class="hint">' + ic("info") + "<span>Prototyp: Es gibt noch keinen Server. Nachrichten an Büro und Lager gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen stehen in den Einstellungen.</span></div>" +
+      top: '<div class="title"><h1>Postausgang</h1><div class="sub">' + (S.online ? "Online" : "Offline · alles ist am Gerät gespeichert") + "</div></div>",
+      main: '<div class="hint">' + ic("info") + "<span>Prototyp: Es gibt noch keinen Server. Nachrichten an Büro und Lager gehen per Teilen (Mail, WhatsApp, Outlook) oder werden kopiert. Die Adressen stehen unter „Mehr“.</span></div>" +
         (items || '<div class="empty-state">Der Postausgang ist leer.</div>'),
       dock: "",
+      tabs: "outbox",
     };
   }
 
   /* ---------- Bildschirm: Einstellungen ---------- */
   function vSettings() {
     const s = S.settings;
-    const inp = (k, l, t, ph) => '<label class="section"><span class="small muted">' + esc(l) + '</span><input class="field" type="' + (t || "text") + '" data-bind="settings.' + k + '" value="' + esc(s[k] || "") + '" placeholder="' + esc(ph || "") + '"></label>';
+    const inp = (k, l, t, ph) => '<label class="section"><span class="lbl">' + esc(l) + '</span><input class="field" type="' + (t || "text") + '" data-bind="settings.' + k + '" value="' + esc(s[k] || "") + '" placeholder="' + esc(ph || "") + '"></label>';
+    const themes = [["auto", "Wie am Handy"], ["light", "Hell"], ["dark", "Keller (dunkel)"], ["sun", "Sonne"]];
     return {
-      top: '<button class="iconbtn" data-a="home" aria-label="Zurück">' + ic("back") + '</button><div class="title"><h1>Einstellungen</h1></div>',
-      main: '<section class="card">' + inp("company", "Betrieb (steht auf dem Bericht)") + inp("tech", "Monteur", "text", "Vor- und Nachname") +
+      top: '<div class="title"><h1>Mehr</h1><div class="sub">Einstellungen, Sicherung, Anzeige</div></div>',
+      main: '<section class="card"><h3>Anzeige</h3><div class="seg">' + themes.map(([id, l]) => '<button class="toggle" data-a="theme" data-t="' + id + '" aria-pressed="' + ((s.theme || "auto") === id) + '">' + esc(l) + "</button>").join("") + "</div>" +
+        '<p class="small muted" style="margin:0">Keller schont im dunklen Heizraum Augen und Akku. Sonne ist für draußen, mit schwarzen Rahmen und kräftiger Schrift.</p></section>' +
+        '<section class="card"><h3>Ihr Betrieb</h3>' + inp("company", "Name (steht auf dem Bericht)") + inp("tech", "Monteur", "text", "Vor- und Nachname") +
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
         '<section class="card"><h3>Gerät</h3><dl class="kv"><dt>Speicher</dt><dd>' + esc(Store.kind) + "</dd><dt>Sprache</dt><dd>" +
         esc({ dictation: "claude.ai-Diktat", webspeech: "Spracherkennung des Browsers", none: "Mikrofon der Tastatur" }[Speech.kind]) +
@@ -484,8 +519,10 @@
           : '<button class="btn ghost" data-a="import1">' + ic("tray") + "Sicherung einspielen</button>") + "</section>" +
         '<section class="card"><h3>Daten</h3>' + (S.confirmReset
           ? '<p>Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?</p><div class="row"><button class="btn" data-a="reset0">Abbrechen</button><button class="btn primary" data-a="reset2">Ja, alles löschen</button></div>'
-          : '<button class="btn" data-a="reset1">' + ic("trash") + "Beispieldaten neu laden</button>") + "</section>",
+          : '<button class="btn" data-a="reset1">' + ic("trash") + "Beispieldaten neu laden</button>") + "</section>" +
+        '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · Prototyp · Pack v" + esc(P.version) + "</span></div>",
       dock: "",
+      tabs: "more",
     };
   }
 
@@ -495,12 +532,13 @@
     return {
       top: '<button class="iconbtn" data-a="home" aria-label="Abbrechen">' + ic("x") + '</button><div class="title"><h1>' + esc(P.labels.job) + " anlegen</h1></div>",
       main: '<section class="section"><h3>Art</h3><div class="toggles">' + P.jobKinds.map((k) => '<button class="toggle" data-a="njkind" data-k="' + esc(k.id) + '" aria-pressed="' + (n.kind === k.id) + '">' + esc(k.label) + "</button>").join("") + "</div></section>" +
-        '<label class="section"><span class="small muted">' + esc(P.labels.customer) + '</span><input class="field" data-bind="nj.name" value="' + esc(n.name) + '" placeholder="Name"></label>' +
-        '<label class="section"><span class="small muted">Adresse</span><input class="field" data-bind="nj.address" value="' + esc(n.address) + '" placeholder="Straße Nr/Tür, PLZ Ort"></label>' +
-        '<label class="section"><span class="small muted">Telefon</span><input class="field" type="tel" data-bind="nj.phone" value="' + esc(n.phone) + '"></label>' +
-        '<section class="section"><h3>' + esc(P.labels.asset) + '</h3><div class="opts">' + P.components.slice(0, 8).map((c) => '<button class="opt' + (n.component === c.id ? " cur" : "") + '" data-a="njcomp" data-v="' + esc(c.id) + '">' + esc(c.label) + "</button>").join("") + "</div>" +
+        '<label class="section"><span class="lbl">' + esc(P.labels.customer) + '</span><input class="field" data-bind="nj.name" value="' + esc(n.name) + '" placeholder="Name"></label>' +
+        '<label class="section"><span class="lbl">Adresse</span><input class="field" data-bind="nj.address" value="' + esc(n.address) + '" placeholder="Straße Nr/Tür, PLZ Ort"></label>' +
+        '<label class="section"><span class="lbl">Telefon</span><input class="field" type="tel" data-bind="nj.phone" value="' + esc(n.phone) + '"></label>' +
+        ((P.trades || []).length ? '<section class="section"><h3>Gewerk</h3><div class="toggles">' + P.trades.map((t) => '<button class="toggle" data-a="njtrade" data-t="' + esc(t.id) + '" aria-pressed="' + (n.trade === t.id) + '"' + mkStyle(t) + ">" + mkIcon(t) + esc(t.label) + "</button>").join("") + "</div></section>" : "") +
+        '<section class="section"><h3>' + esc(P.labels.asset) + '</h3><div class="opts">' + P.components.filter((c) => !n.trade || !c.trade || c.trade === n.trade).map((c) => '<button class="opt' + (n.component === c.id ? " cur" : "") + '" data-a="njcomp" data-v="' + esc(c.id) + '">' + esc(c.label) + "</button>").join("") + "</div>" +
         '<input class="field" data-bind="nj.maker" value="' + esc(n.maker) + '" placeholder="Hersteller / Typ (optional)"></section>' +
-        '<section class="section"><h3>Anliegen</h3>' + (Speech.available() ? '<button class="talk" style="min-height:84px" data-talk="issue" data-idle="Anliegen einsprechen">' + ic("mic") + '<small class="tl">Anliegen einsprechen</small></button><div class="partial" id="partial"></div>' : "") +
+        '<section class="section"><h3>Anliegen</h3>' + (Speech.available() ? talkBtn("issue", "Anliegen einsprechen", true) + '<div class="partial" id="partial"></div>' : "") +
         '<textarea class="say" id="nj-issue" data-bind="nj.issue" placeholder="Was hat der Kunde gemeldet?">' + esc(n.issue) + "</textarea></section>",
       dock: '<button class="btn primary xl" data-a="njsave">' + ic("check") + esc(P.labels.job) + " speichern</button>",
     };
@@ -510,10 +548,34 @@
   const views = { today: vToday, job: vJob, capture: vCapture, review: vReview, checklist: vChecklist, finish: vFinish, outbox: vOutbox, settings: vSettings, newjob: vNewJob };
   function render() {
     const v = (views[S.view] || vToday)();
-    $app.innerHTML = '<header class="top">' + v.top + "</header><main>" + v.main + "</main>" + (v.dock ? '<div class="dock">' + v.dock + "</div>" : "") + vSheet() + vMarkup() + vViewer() + '<div id="toastbox"></div>';
-    renderToast(); paintTalk();
+    $app.className = (v.dock ? "has-dock" : "") + (v.tabs ? " has-tabs" : "");
+    $app.innerHTML = '<header class="top">' + v.top + "</header><main>" + v.main + "</main>" +
+      (v.dock || v.tabs ? '<div class="bottom">' + (v.dock ? '<div class="dock">' + v.dock + "</div>" : "") + (v.tabs ? tabBar(v.tabs) : "") + "</div>" : "") +
+      vSheet() + vMarkup() + vViewer() + '<div id="toastbox"></div>';
+    renderToast(); paintTalk(); markScrolled();
     if (S.view === "finish") initSig();
     if (S.markup) initMarkup();
+  }
+  // Leiste unten auf den Hauptseiten: Heute · Postausgang · Mehr
+  function tabBar(cur) {
+    const waiting = S.outbox.filter((m) => m.state !== "übergeben").length;
+    const tab = (id, action, icon, label, count) => '<button data-a="' + action + '"' + (cur === id ? ' aria-current="page"' : "") + ">" + ic(icon) + "<span>" + label + "</span>" +
+      (count ? '<i class="count num" aria-label="' + count + ' warten">' + count + "</i>" : "") + "</button>";
+    return '<nav class="tabs" aria-label="Bereiche">' + tab("today", "home", "calendar", "Heute") + tab("outbox", "outbox", "tray", "Postausgang", waiting) + tab("more", "settings", "more", "Mehr") + "</nav>";
+  }
+  // Kopfzeile bekommt erst beim Scrollen eine Linie
+  function markScrolled() { const t = $app.querySelector(".top"); if (t) t.classList.toggle("scrolled", window.scrollY > 4); }
+  window.addEventListener("scroll", markScrolled, { passive: true });
+  // Anzeige: Hell, Keller (dunkel), Sonne oder wie am Handy
+  let themeSet = false;
+  function applyTheme() {
+    const t = S.settings.theme || "auto", root = document.documentElement;
+    if (t === "auto") { if (themeSet) { root.removeAttribute("data-theme"); themeSet = false; } }
+    else { root.setAttribute("data-theme", t); themeSet = true; }
+    let m = document.getElementById("tc");
+    if (t === "auto") { if (m) m.remove(); return; }
+    if (!m) { m = document.createElement("meta"); m.name = "theme-color"; m.id = "tc"; document.head.prepend(m); }
+    m.content = getComputedStyle(root).getPropertyValue("--bg").trim() || "#ffffff";
   }
   function renderToast() {
     const b = document.getElementById("toastbox"); if (!b) return;
@@ -670,17 +732,21 @@
     const W = 210, M = 16, CW = W - 2 * M; let y = M;
     const k = kindOf(j.kind);
     const need = (h) => { if (y + h > 297 - M) { doc.addPage(); y = M; } };
+    const INK = "#14181f", MUTED = "#535b68";
+    const css = getComputedStyle(document.documentElement);
+    const brandA = css.getPropertyValue("--brand-a").trim() || INK, brandB = css.getPropertyValue("--brand-b").trim() || MUTED;
     const txt = (s, size, bold, color) => {
-      doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size || 10); doc.setTextColor(color || "#10202b");
+      doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size || 10); doc.setTextColor(color || INK);
       const lines = doc.splitTextToSize(String(s), CW); need(lines.length * (size || 10) * 0.42 + 1);
       doc.text(lines, M, y + (size || 10) * 0.35); y += lines.length * (size || 10) * 0.42 + 1.5;
     };
-    const rule = () => { need(4); doc.setDrawColor("#c9d3d9"); doc.line(M, y, W - M, y); y += 4; };
-    const kv = (pairs) => pairs.forEach(([a, b]) => { need(6); doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor("#566875"); doc.text(a, M, y + 3.5); doc.setTextColor("#10202b"); const l = doc.splitTextToSize(String(b), CW - 45); doc.text(l, M + 45, y + 3.5); y += l.length * 4.3 + 1.2; });
+    const rule = () => { need(4); doc.setDrawColor("#d5dae2"); doc.line(M, y, W - M, y); y += 4; };
+    const kv = (pairs) => pairs.forEach(([a, b]) => { need(6); doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(MUTED); doc.text(a, M, y + 3.5); doc.setTextColor(INK); const l = doc.splitTextToSize(String(b), CW - 45); doc.text(l, M + 45, y + 3.5); y += l.length * 4.3 + 1.2; });
 
-    doc.setFillColor("#a9481f"); doc.rect(0, 0, W, 4, "F");
-    y = 12; txt(S.settings.company || P.labels.company, 10, true, "#566875");
-    txt(k.report, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · Monteur: " + S.settings.tech : ""), 10, false, "#566875"); rule();
+    // Kopfleiste in den zwei Markenfarben
+    doc.setFillColor(brandA); doc.rect(0, 0, W * 0.62, 4, "F"); doc.setFillColor(brandB); doc.rect(W * 0.62, 0, W * 0.38, 4, "F");
+    y = 12; txt(S.settings.company || P.labels.company, 10, true, MUTED);
+    txt(k.report, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · Monteur: " + S.settings.tech : ""), 10, false, MUTED); rule();
     kv([[P.labels.customer, j.customer.name], ["Adresse", j.customer.address], ["Telefon", j.customer.phone || "–"], [P.labels.asset, j.asset.label + (j.asset.maker ? " · " + j.asset.maker : "") + (j.asset.year ? " · Bj. " + j.asset.year : "")], ["Anliegen", j.issue || "–"],
       ...(j.departedAt ? [["Losgefahren", tFmt(j.departedAt)], ["Fahrzeit", dur(j.departedAt, j.arrivedAt)]] : []),
       ["Angekommen", tFmt(j.arrivedAt)], ["Arbeit fertig", tFmt(j.leftAt)], ["Arbeitszeit", dur(j.arrivedAt, j.leftAt)]]);
@@ -690,12 +756,12 @@
       need(12); txt(tFmt(e.at) + "  " + typeOf(e.type).label + (e.component ? " · " + e.component.label : "") + "  [" + (e.status === "offen" ? "offen" : "erledigt") + "]", 10.5, true);
       e.fields.forEach((f) => txt("    " + f.label + ": " + f.value + (f.unit ? " " + f.unit : ""), 10));
       e.materials.forEach((m) => txt("    Material: " + fmtQty(m.qty) + " " + m.unit + " " + m.label, 10));
-      if (e.text) txt("    „" + e.text.trim() + "“", 9.5, false, "#566875");
-      if ((e.audio || []).length) txt("    Sprachaufnahme liegt vor (" + e.audio.map((a) => mmss(a.ms)).join(", ") + ")", 9, false, "#566875");
-      if ((e.log || []).length > 1) txt("    Verlauf: " + e.log.map((l) => l.s + " " + dShort(l.at) + " " + tFmt(l.at)).join(", dann "), 9, false, "#566875");
+      if (e.text) txt("    „" + e.text.trim() + "“", 9.5, false, MUTED);
+      if ((e.audio || []).length) txt("    Sprachaufnahme liegt vor (" + e.audio.map((a) => mmss(a.ms)).join(", ") + ")", 9, false, MUTED);
+      if ((e.log || []).length > 1) txt("    Verlauf: " + e.log.map((l) => l.s + " " + dShort(l.at) + " " + tFmt(l.at)).join(", dann "), 9, false, MUTED);
       y += 1.5;
     });
-    if (!j.entries.length) txt("Keine Einträge.", 10, false, "#566875");
+    if (!j.entries.length) txt("Keine Einträge.", 10, false, MUTED);
     const mats = aggregateMaterials(j);
     if (mats.length) { rule(); txt("Material", 13, true); mats.forEach((m) => txt(fmtQty(m.qty) + " " + m.unit + "   " + m.label + (m.open ? "  (zu bestellen)" : ""), 10)); }
     if (j.checklist) {
@@ -705,10 +771,10 @@
     }
     const photos = []; j.entries.forEach((e) => e.photos.forEach((p) => photos.push(p))); if (j.asset.photo) photos.unshift(j.asset.photo);
     if (photos.length) {
-      rule(); txt("Fotos", 13, true);
       const cols = 3, gap = 4, pw = (CW - gap * (cols - 1)) / cols;
       const fitH = (p) => Math.min(70, pw * (p.h / p.w));
       const rowH = (start) => Math.max(...photos.slice(start - (start % cols), start - (start % cols) + cols).map(fitH));
+      need(4 + 8 + rowH(0) + gap); rule(); txt("Fotos", 13, true);
       photos.forEach((p, i) => {
         // Seitenverhältnis behalten: in ein Feld pw x 70 mm einpassen
         const boxH = 70, ratio = p.h / p.w;
@@ -722,10 +788,10 @@
     rule(); need(48); txt("Unterschrift " + P.labels.customer, 11, true);
     if (j.signature) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) {} y += 31; }
     else y += 20;
-    doc.setDrawColor("#10202b"); doc.line(M, y, M + 80, y); y += 4;
-    txt((j.signer || "") + (j.signedAt ? " · " + dShort(j.signedAt) + " " + tFmt(j.signedAt) : ""), 9.5, false, "#566875");
+    doc.setDrawColor(INK); doc.line(M, y, M + 80, y); y += 4;
+    txt((j.signer || "") + (j.signedAt ? " · " + dShort(j.signedAt) + " " + tFmt(j.signedAt) : ""), 9.5, false, MUTED);
     const n = doc.getNumberOfPages();
-    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor("#566875"); doc.text("Erstellt mit Feld-App · Seite " + i + "/" + n, M, 297 - 8); }
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(MUTED); doc.text("Erstellt mit " + brandName() + " · Seite " + i + "/" + n, M, 297 - 8); }
     return doc.output("blob");
   }
   function pdfName(j) { return (kindOf(j.kind).report + "_" + j.customer.name + "_" + dShort(j.arrivedAt || j.scheduled)).replace(/[^\wäöüÄÖÜß.-]+/g, "_") + ".pdf"; }
@@ -911,13 +977,23 @@
     reset1: () => { S.confirmReset = true; render(); },
     reset0: () => { S.confirmReset = false; render(); },
     reset2: async () => { S.jobs = seed(); S.outbox = []; S.learned = {}; S.confirmReset = false; await save(); go("today"); toast("Beispieldaten geladen"); },
-    newjob: () => go("newjob", { newJob: { kind: "stoerung", name: "", address: "", phone: "", component: P.components[0].id, maker: "", issue: "" } }),
+    newjob: () => {
+      const tr = (P.trades || [])[0] || null;
+      const c = P.components.find((x) => !tr || x.trade === tr.id) || P.components[0];
+      go("newjob", { newJob: { kind: P.jobKinds[0].id, trade: tr ? tr.id : null, name: "", address: "", phone: "", component: c.id, maker: "", issue: "" } });
+    },
     njkind: (el) => { S.newJob.kind = el.dataset.k; render(); },
+    njtrade: (el) => {
+      S.newJob.trade = el.dataset.t;
+      const c = P.components.find((x) => x.trade === el.dataset.t); if (c) S.newJob.component = c.id;
+      render();
+    },
+    theme: (el) => { S.settings.theme = el.dataset.t; save(); applyTheme(); render(); },
     njcomp: (el) => { S.newJob.component = el.dataset.v; render(); },
     njsave: () => {
       const n = S.newJob; if (!n.name.trim()) { toast("Bitte den Namen des Kunden eintragen."); return; }
       const c = comp(n.component);
-      const j = { id: uid(), kind: n.kind, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
+      const j = { id: uid(), kind: n.kind, trade: n.trade || c.trade || null, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
       S.jobs.push(j); save(); go("job", { jobId: j.id, newJob: null });
     },
   };
@@ -978,9 +1054,11 @@
     S.outbox = await Store.get("outbox", []);
     S.learned = await Store.get("learned", {});
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
-    // Beispiel-Einsätze aus einer älteren Version um neue Beispielfelder ergänzen
+    applyTheme();
+    // Beispiel-Einsätze aus einer älteren Version um neue Beispielfelder und -einsätze ergänzen
     const fresh = window.DEMO_JOBS();
     S.jobs.forEach((j) => { const f = j.demo && fresh.find((x) => x.id === j.id); if (f && !j.asset.history && f.asset.history) j.asset.history = f.asset.history; });
+    if (S.jobs.some((j) => j.demo)) fresh.forEach((f) => { if (!S.jobs.some((j) => j.id === f.id)) S.jobs.push(Object.assign({ entries: [] }, f)); });
     // Beispiel-Einsätze auf heute ziehen, damit „Heute“ nie leer ist
     const today = new Date().toDateString();
     S.jobs.forEach((j) => { if (j.demo && !j.arrivedAt && new Date(j.scheduled).toDateString() !== today) { const d = new Date(j.scheduled), n = new Date(); n.setHours(d.getHours(), d.getMinutes(), 0, 0); j.scheduled = n.toISOString(); } });

@@ -4,9 +4,9 @@ src = pathlib.Path(__file__).parent / "docs"
 out = pathlib.Path(__file__).parent / "dist"; out.mkdir(exist_ok=True)
 css = (src / "styles.css").read_text()
 js = "\n".join((src / f).read_text() for f in ["pack-shk.js", "demo.js", "core.js", "app.js"]).replace("</script", "<\\/script")
-html = f"""<title>Kundendienst Feld-App</title>
+html = f"""<title>Vorlauf Kundendienst</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
 {css}
 </style>

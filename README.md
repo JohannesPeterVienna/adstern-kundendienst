@@ -1,10 +1,19 @@
-# Kundendienst · Feld-App (Prototyp)
+# Vorlauf · Kundendienst (Prototyp)
 
 Mobile Feld-App für den SHK-Kundendienst: Foto + Sprache statt Tippen, offline am Gerät gespeichert,
 Bericht mit Kundenunterschrift als PDF, Weitergabe an Büro und Lager über den Postausgang.
 
+## Aussehen „Vorlauf“
+- Rot (Vorlauf) nur für die Marke und die Haupt-Aktion (Erfassen, Passt, Bericht senden), Blau (Rücklauf) für zweite Aktionen.
+- Störungen und Mängel sind Magenta und haben immer ein Warndreieck.
+- Haupt-Aktion als breiter Knopf unten (72 px, auch mit Handschuhen), darunter die Leiste Heute · Postausgang · Mehr.
+- Gewerk-Marker am Einsatz (Strich links + Symbol): Heizung/Warmwasser rot, Sanitär/Kaltwasser blau, Klima/Kälte türkis.
+  Die Zuordnung liefert das SHK-Pack (`trades`, `trade` je Bauteil), der Kern kennt nur die Farbe.
+- Anzeige unter „Mehr“: Hell, Keller (dunkel), Sonne (starker Kontrast) oder wie am Handy.
+- Schriften: Instrument Sans (Titel), Public Sans (Text). Icon: `docs/icon.svg`, PNG-Größen daneben.
+
 ## Was die App kann
-- **Heute:** Einsätze des Tages und alle offenen Punkte (Material bestellen, Folgetermine) über alle Einsätze.
+- **Heute:** Tagesplan als Zeitleiste mit Gewerk-Markern und alle offenen Punkte (Material bestellen, Folgetermine) über alle Einsätze.
 - **Einsatz:** Kunde, Route, Anruf, Anlage mit Typenschild-Foto, frühere Einsätze an derselben Anlage,
   Zeiten „Losgefahren“, „Angekommen“, „Arbeit fertig“ (Fahrzeit und Arbeitszeit).
 - **Erfassen:** Fotos (antippen zum Einkreisen oder Pfeil setzen, das Original bleibt erhalten),
@@ -14,12 +23,13 @@ Bericht mit Kundenunterschrift als PDF, Weitergabe an Büro und Lager über den 
 - **Checklisten** je Gerät (Wartung), Messwerte in einem Satz einsprechen.
 - **Abschluss:** Unterschrift, PDF-Bericht, Nachricht ans Büro im Postausgang. Offene Punkte später
   „als erledigt melden“, der Verlauf bleibt sichtbar.
-- **Einstellungen:** Sicherung speichern und einspielen (JSON), Materialliste als CSV für das Büro.
+- **Mehr:** Anzeige (Hell, Keller, Sonne), Betrieb und E-Mail-Adressen, Sicherung speichern und einspielen (JSON), Materialliste als CSV für das Büro.
 
 ## Aufbau
 - `docs/core.js` – Universal-Kern: Speicher (IndexedDB), Erkennung Sprache → Felder, Sprach-Adapter, Aufnahme, Fotos. Kein SHK-Wort.
-- `docs/pack-shk.js` – SHK-Pack als reine Konfiguration: Einsatzarten, Eintragstypen, Bauteile, Artikel, Messwerte, Störcodes, Wartungschecklisten, Beispielsätze.
-- `docs/app.js` – Bildschirme: Heute, Einsatz, Erfassen, Prüfen, Checkliste, Abschluss, Postausgang, Einstellungen.
+- `docs/pack-shk.js` – SHK-Pack als reine Konfiguration: Marke, Gewerke, Einsatzarten, Eintragstypen, Bauteile, Artikel, Messwerte, Störcodes, Wartungschecklisten, Beispielsätze.
+- `docs/app.js` – Bildschirme: Heute, Einsatz, Erfassen, Prüfen, Checkliste, Abschluss, Postausgang, Mehr.
+- `docs/styles.css` – Design-Tokens „Vorlauf“ (Hell, Keller, Sonne) und alle Bausteine.
 - `docs/sw.js`, `manifest.webmanifest` – installierbar und offline (Service Worker).
 - `build.py` – baut `dist/kundendienst.html` (eine Datei, für claude.ai).
 
