@@ -26,11 +26,13 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - Lauf 2 (Stand cfe1a5e): Codex 9 Blocker, DeepSeek 5 Blocker, Gemini nicht verfügbar. Alle behoben oder begründet abgelehnt → `store/KONSORTIUM.md`.
 
 ## Was nach außen ging
-- Noch nichts an Apple oder Google. Keine Einreichung, kein Upload.
+- 30.11.2026 23:50 (Wien): App-Eintrag „Servicebericht für SHK“ in App Store Connect angelegt (Bundle ID at.adstern.servicebericht, SKU servicebericht-shk, Deutsch), nach Johannes' Ja auf der Karte.
+- 30.11.2026 23:52: iOS-Build 1.0.0 (1) zu App Store Connect/TestFlight hochgeladen (Stand 6f259c0). Keine Einreichung zur Prüfung.
+- Android: AAB 1.0.0 (1) signiert mit Upload-Schlüssel `_schluessel/servicebericht/upload.jks` (SHA-256 BB:5E:6B:…:E6:E2), liegt in `_builds/servicebericht/`; Manifest nur INTERNET, RECORD_AUDIO. Noch nicht bei Google (App fehlt in der Play Console).
 
 ## Worauf gewartet wird
-- Johannes: Ja zum Merge von PR #5 und #6 nach main (dann sind Datenschutz- und Support-URL über GitHub Pages live).
-- Johannes: App-Eintrag in der Play Console und in App Store Connect anlegen (Erklärungen sind rechtsverbindlich), falls das nicht über die bestehenden Werkzeuge geht.
+- Johannes: getipptes „Ja, PR #5 und #6 nach main“ (Karten-Klick reicht der Sicherung nicht); dann sind Datenschutz- und Support-URL live.
+- Johannes: App in der Play Console anlegen (Richtlinien-Erklärungen sind rechtsverbindlich). Danach lädt Claude das AAB in den internen Test.
 - Apple-Regel „nur eine neue App in Prüfung“: Lipödem / Kaution prüfen, bevor bei Apple eingereicht wird (TestFlight-Upload ist davon nicht betroffen).
 
 ## Nächster Schritt
