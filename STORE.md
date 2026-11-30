@@ -8,7 +8,7 @@ siehe Pack `brand` und `design/store-auftritt.html` im Projekt.
 | Ordner | `android/` | `ios/` |
 | App-Name | `values/strings.xml` (Deutsch „Servicebericht“), `values-en/` („Flowret“) | `Info.plist`, `de.lproj/` und `en.lproj/InfoPlist.strings` |
 | Kennung | `applicationId` in `android/app/build.gradle` | Bundle Identifier in Xcode |
-| Rechte | Kamera, Mikrofon (AndroidManifest) | Kamera, Mikrofon, Spracherkennung, Fotos (Info.plist) |
+| Rechte | Mikrofon (AndroidManifest); Fotos über die Kamera-App des Systems, keine eigene Kameraberechtigung | Kamera, Mikrofon, Spracherkennung, Fotos (Info.plist) |
 
 **Kennung (Bundle ID / applicationId):** `at.adstern.servicebericht` (Schema der AdStern-Apps), gleich in
 `capacitor.config.json`, `android/app/build.gradle` und im Xcode-Projekt. Sie lässt sich nach dem ersten Hochladen nie mehr ändern.

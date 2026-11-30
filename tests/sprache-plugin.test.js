@@ -1,0 +1,94 @@
+// Sprachadapter gegen die Ereignisformate des Capgo-Plugins (8.6.0): Abschnitte über Sprechpausen, späte Antworten, Fehlercodes
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Core } = require("./load");
+
+function mockPlugin(platform) {
+  const L = {}; const calls = { start: 0, ptt: [] };
+  let perm = null;
+  const N = {
+    addListener: (n, f) => { L[n] = f; return { remove() {} }; },
+    available: async () => ({ available: true }),
+    requestPermissions: () => new Promise((r) => { perm = r; }),
+    start: async () => { calls.start++; },
+    stop: async () => {},
+    setPTTState: async (o) => { calls.ptt.push(o.held); },
+    isOnDeviceRecognitionAvailable: async () => ({ available: false }),
+  };
+  global.window.Capacitor = { isNativePlatform: () => true, getPlatform: () => platform, Plugins: { SpeechRecognition: N } };
+  global.navigator = { userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36" };
+  return { N, L, calls, grant: () => perm({ speechRecognition: "granted" }) };
+}
+async function setup(platform) {
+  const m = mockPlugin(platform);
+  const S = Object.assign(Object.create(Object.getPrototypeOf(Core.Speech)), Core.Speech, { kind: "none", _nat: null, _try: 0, _ond: null });
+  await S.init();
+  const out = { finals: [], states: [], errors: [] };
+  const h = { partial: () => {}, final: (t) => out.finals.push(t.trim()), state: (s) => out.states.push(s), error: (k) => out.errors.push(k) };
+  return Object.assign(m, { S, out, h });
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+test("Android, Neustart nach Pause: zwei Abschnitte kommen genau einmal an", async () => {
+  const { S, L, out, h, grant } = await setup("android");
+  S.start(h, "de-AT"); grant(); await tick();
+  L.listeningState({ status: "started", sessionId: 1 });
+  L.partialResults({ matches: ["Druck"] });
+  L.partialResults({ matches: ["Druck"], accumulated: "Druck", isRestarting: true }); // Neustart: accumulated enthält den Abschnitt schon
+  L.partialResults({ matches: ["Ventil"], accumulated: "Druck" });
+  L.partialResults({ matches: ["Ventil"], accumulatedText: "Druck Ventil" }); // Endergebnis
+  L.listeningState({ status: "stopped", sessionId: 1 });
+  assert.deepEqual(out.finals, ["Druck Ventil"]);
+});
+
+test("Android 13+, segmentierte Sitzung: Abschnitt fertig, dann weiter", async () => {
+  const { S, L, out, h, grant } = await setup("android");
+  S.start(h, "de-AT"); grant(); await tick();
+  L.listeningState({ status: "started", sessionId: 1 });
+  L.partialResults({ matches: ["Druck 1,5 bar"] });
+  L.partialResults({ accumulated: "Druck 1,5 bar" });
+  L.partialResults({ matches: ["F28"], accumulated: "Druck 1,5 bar" });
+  L.listeningState({ status: "stopped", sessionId: 1 });
+  assert.deepEqual(out.finals, ["Druck 1,5 bar F28"]);
+});
+
+test("Eingefrorener User-Agent (Android 10): sicherer Weg mit Neustart, kein keepListeningMs", async () => {
+  const { S, N, h, grant, calls } = await setup("android");
+  let opts = null; N.start = async (o) => { opts = o; };
+  S.start(h, "de-AT"); grant(); await tick();
+  assert.equal(opts.continuousPTT, true); assert.equal(opts.keepListeningMs, undefined); assert.deepEqual(calls.ptt, [true]);
+});
+
+test("Start A abgebrochen, Start B: die späte Berechtigung von A startet nichts", async () => {
+  const m = await setup("ios");
+  const { S, h, calls } = m;
+  S.start(h, "de-AT"); const grantA = m.grant;
+  S.stop();
+  // neuer Versuch mit eigener Berechtigungsanfrage
+  let permB; m.N.requestPermissions = () => new Promise((r) => { permB = r; });
+  S.start(h, "de-AT");
+  grantA(); await tick(); await tick();
+  assert.equal(calls.start, 0);
+  permB({ speechRecognition: "granted" }); await tick(); await tick(); await tick();
+  assert.equal(calls.start, 1);
+});
+
+test("iOS: Abbruch (kLSR 301) ist kein Fehler, 1110 heißt nichts gehört, 1700 nicht erlaubt", async () => {
+  let t = await setup("ios"); t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick();
+  t.L.listeningState({ status: "started", sessionId: 1 }); t.L.partialResults({ matches: ["Gasdruck"] });
+  t.L.error({ code: "kLSRErrorDomain_301" });
+  assert.deepEqual(t.out.errors, []); assert.deepEqual(t.out.finals, ["Gasdruck"]);
+  t = await setup("ios"); t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick();
+  t.L.error({ code: "kAFAssistantErrorDomain_1110" }); assert.deepEqual(t.out.errors, ["no_speech"]);
+  t = await setup("ios"); t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick();
+  t.L.error({ code: "kAFAssistantErrorDomain_1700" }); assert.deepEqual(t.out.errors, ["not_granted"]);
+});
+
+test("Kein „stopped“ vom Plugin: nach dem Stopp räumt der Adapter selbst auf", async () => {
+  const { S, L, out, h, grant } = await setup("ios");
+  S.start(h, "de-AT"); grant(); await tick(); await tick();
+  L.listeningState({ status: "started", sessionId: 7 }); L.partialResults({ matches: ["Anlagendruck 1,4 bar"] });
+  const real = setTimeout; global.setTimeout = (f) => real(f, 0);
+  try { S.stop(); await new Promise((r) => real(r, 5)); } finally { global.setTimeout = real; }
+  assert.deepEqual(out.finals, ["Anlagendruck 1,4 bar"]); assert.equal(out.states.at(-1), "idle");
+});

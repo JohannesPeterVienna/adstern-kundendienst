@@ -49,11 +49,31 @@
           await new Promise((res, rej) => {
             const tx = idb.transaction("kv", "readwrite");
             tx.objectStore("kv").put(value, key);
-            tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+            tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("abort"));
           });
           return true;
         }
         if (this.kind === "ls") { localStorage.setItem("feldapp:" + key, JSON.stringify(value)); return true; }
+      } catch (e) { return false; }
+      return false;
+    },
+    // Mehrere Schlüssel in einem Zug: in IndexedDB eine Transaktion (alles oder nichts), true erst nach dem Abschluss
+    async setMany(obj) {
+      Object.assign(mem, obj);
+      try {
+        if (idb) {
+          await new Promise((res, rej) => {
+            const tx = idb.transaction("kv", "readwrite"); const st = tx.objectStore("kv");
+            for (const k of Object.keys(obj)) st.put(obj[k], k);
+            tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("abort"));
+          });
+          return true;
+        }
+        if (this.kind === "ls") {
+          const old = {}; for (const k of Object.keys(obj)) old[k] = localStorage.getItem("feldapp:" + k);
+          try { for (const k of Object.keys(obj)) localStorage.setItem("feldapp:" + k, JSON.stringify(obj[k])); return true; }
+          catch (e) { for (const k of Object.keys(old)) { try { if (old[k] == null) localStorage.removeItem("feldapp:" + k); else localStorage.setItem("feldapp:" + k, old[k]); } catch (e2) { /* */ } } return false; }
+        }
       } catch (e) { return false; }
       return false;
     },
@@ -431,9 +451,14 @@
         if (N && (await N.available()).available) {
           this._nat = N; this.kind = "native";
           // Android 13+ hört mit keepListeningMs über Sprechpausen weiter: fertige Abschnitte kommen in „accumulated“, der laufende in matches
+          // Formate des Plugins: Schluss/erzwungen mit accumulatedText (ganzer Text), Neustart mit accumulated (enthält den Abschnitt schon),
+          // Abschnitt fertig nur accumulated, laufend accumulated (bisherige Abschnitte) + matches (laufender Abschnitt)
           N.addListener("partialResults", (e) => {
             if (!this._active) return;
-            const t = [e.accumulated || "", (e.matches || [])[0] || ""].filter(Boolean).join(" ").trim();
+            const cur = (e.matches || [])[0] || "";
+            const t = (e.accumulatedText != null ? e.accumulatedText
+              : e.isRestarting ? (e.accumulated || cur)
+              : [e.accumulated || "", cur].filter(Boolean).join(" ")).trim();
             if (!t && e.matches === undefined) return;
             this._last = t; this._handlers && this._handlers.partial(t);
           });
@@ -442,15 +467,17 @@
             if (e.status === "started") { this._sid = e.sessionId; if (this._active) h.state("listening"); }
             if (e.status === "stopped") {
               if (e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
-              if (!this._active) return;
-              this._active = false; const t = this._last; this._last = ""; h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped");
+              this._finish();
             }
           });
           // Fehlercodes genau zuordnen: Android liefert NO_MATCH/SPEECH_TIMEOUT/NETWORK_TIMEOUT…, iOS DOMAIN_CODE (z. B. KAFASSISTANTERRORDOMAIN_1110 = nichts gehört)
+          // iOS nach Apples Liste: 1110 nichts erkannt, 1700/201 nicht erlaubt bzw. Diktat aus, kLSR 301 abgebrochen (kein Fehler)
           N.addListener("error", (e) => {
             const h = this._handlers; if (!h || !this._active) return; const c = String((e && e.code) || "").toUpperCase();
-            const kind = /INSUFFICIENT_PERMISSIONS|PERMISSION|DENIED|NOT_?ALLOWED/.test(c) ? "not_granted"
-              : /^(NO_MATCH|SPEECH_TIMEOUT)$|^KAFASSISTANTERRORDOMAIN_(1110|203)$|^KLSRERRORDOMAIN_301$/.test(c) ? "no_speech"
+            if (e && e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
+            if (/^KLSRERRORDOMAIN_301$/.test(c)) { this._finish(); return; }
+            const kind = /INSUFFICIENT_PERMISSIONS|PERMISSION|DENIED|NOT_?ALLOWED|^KAFASSISTANTERRORDOMAIN_(1700|201)$|^KLSRERRORDOMAIN_201$/.test(c) ? "not_granted"
+              : /^(NO_MATCH|SPEECH_TIMEOUT)$|^KAFASSISTANTERRORDOMAIN_1110$/.test(c) ? "no_speech"
               : /^(AUDIO|RECOGNIZER_BUSY)$/.test(c) ? "audio_conflict"
               : /^(NETWORK|NETWORK_TIMEOUT|SERVER|SERVER_DISCONNECTED)$/.test(c) ? "network" : "upstream_error";
             const t = this._last; this._last = ""; this._active = false; // das folgende „stopped“ gehört zu diesem Fehler
@@ -464,6 +491,12 @@
       if (SR && !window.claude) this.kind = "webspeech";
     },
     available() { return this.kind !== "none"; },
+    // Sitzung beenden und den bis dahin erkannten Text abliefern (genau einmal)
+    _finish() {
+      clearTimeout(this._stopT); if (!this._active) return;
+      this._active = false; const h = this._handlers, t = this._last; this._last = "";
+      if (h) { h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
+    },
     // muss synchron aus einem Tipp heraus aufgerufen werden
     start(handlers, lang) {
       this._handlers = handlers;
@@ -473,31 +506,34 @@
       }
       if (this.kind === "native") {
         const N = this._nat; this._last = ""; this._active = true; this._sid = null; handlers.state("starting");
+        const my = this._try = (this._try || 0) + 1; const mine = () => this._active && my === this._try; // späte Antworten eines früheren Versuchs zählen nicht
         const opts = { language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 };
         const C = window.Capacitor, android = C && C.getPlatform && C.getPlatform() === "android";
         const av = android ? +((navigator.userAgent.match(/Android (\d+)/) || [])[1] || 0) : 0;
-        // Android 13+: segmentierte Sitzung bis zu 2 Minuten; ältere Android: neu starten, solange gesprochen wird
-        this._ptt = android && av > 0 && av < 13;
+        // Android 13+: segmentierte Sitzung bis zu 2 Minuten; sonst neu starten, solange gesprochen wird.
+        // Die Kennung im User-Agent ist oft auf „Android 10“ eingefroren: nur eine gemeldete 13+ gilt, alles andere nimmt den sicheren Weg
+        this._ptt = android && av < 13;
         if (android && !this._ptt) opts.keepListeningMs = 120000;
         if (this._ptt) opts.continuousPTT = true;
         N.requestPermissions().then((p) => {
-          if (p && p.speechRecognition && p.speechRecognition !== "granted") { this._active = false; handlers.error("not_granted"); return; }
-          if (!this._active) return; // schon wieder losgelassen
+          if (my !== this._try) return;
+          if (p && p.speechRecognition && p.speechRecognition !== "granted") { if (this._active) { this._active = false; handlers.error("not_granted"); } return; }
+          if (!mine()) return; // schon wieder losgelassen
           if (this._ptt && N.setPTTState) N.setPTTState({ held: true }).catch(() => {});
           // iPhone: wenn die Sprache auf dem Gerät erkannt werden kann, dort erkennen (kein Ton an Apple, geht auch ohne Netz)
           if (android || !N.isOnDeviceRecognitionAvailable) return N.start(opts);
           const key = opts.language;
           const ond = this._ond && key in this._ond ? Promise.resolve(this._ond[key])
-            : N.isOnDeviceRecognitionAvailable({ language: key, preferLegacyRecognizer: true }).then((r) => !!(r && r.available)).catch(() => false);
+            : N.isOnDeviceRecognitionAvailable({ language: key, preferLegacyRecognizer: true }).then((r) => !!(r && r.available)).catch(() => null);
           return ond.then((on) => {
-            (this._ond = this._ond || {})[key] = on;
-            if (!this._active) return;
+            if (on !== null) (this._ond = this._ond || {})[key] = on; // nur eine sichere Antwort merken
+            if (!mine()) return;
             if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = true; }
             return N.start(opts);
           });
         }).catch((err) => {
           // stop() während „Mikrofon startet…“ lehnt den Start ab: das ist kein Fehler
-          if (!this._active || /stopped before/i.test(String((err && err.message) || err))) return;
+          if (!mine() || /stopped before/i.test(String((err && err.message) || err))) return;
           this._active = false; handlers.error("upstream_error");
         });
         return;
@@ -526,11 +562,9 @@
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
       if (this.kind === "native" && this._nat) {
         if (this._ptt && this._nat.setPTTState) this._nat.setPTTState({ held: false }).catch(() => {});
-        if (this._active && this._sid == null) {
-          // noch nicht gestartet (Berechtigung oder Start läuft): selbst beenden, das Plugin meldet dann nichts mehr
-          this._active = false; const h = this._handlers, t = this._last; this._last = "";
-          if (h) { h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
-        }
+        if (this._active && this._sid == null) this._finish(); // noch nicht gestartet: selbst beenden, das Plugin meldet dann nichts mehr
+        // meldet das Plugin kein „stopped“, nach 3 s selbst aufräumen
+        else if (this._active) { clearTimeout(this._stopT); this._stopT = setTimeout(() => this._finish(), 3000); }
         return this._nat.stop().catch(() => {});
       }
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }

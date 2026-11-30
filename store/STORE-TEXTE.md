@@ -60,12 +60,12 @@ Servicebericht für SHK: Foto machen, sagen was du gemacht hast, Kunde unterschr
 
 Was die App kann:
 • Sprechen statt tippen: Tätigkeit, Material, Messwerte, Störcode und Arbeitszeit werden aus deiner Sprachnotiz erkannt
-• Du prüfst jedes Feld, bevor etwas rausgeht. Ein falsch verstandenes Wort korrigierst du einmal, die App merkt es sich
+• Du prüfst jedes Feld, bevor etwas rausgeht. Bauteil, Raum oder Artikel einmal richtig gewählt, merkt sich die App die Zuordnung
 • Unterschrift des Kunden direkt am Handy. Ist niemand da, schließt du mit Grund ohne Unterschrift ab
 • Bericht als PDF teilen, per E-Mail oder Messenger an Büro und Kunde. Der unterschriebene Bericht bleibt unverändert
 • Fotodokumentation: Typenschild, Schaden, fertige Arbeit, mit Kreis und Pfeil markiert
 • Fotos, Checklisten, Unterschrift und PDF funktionieren ohne Netz, auch im Heizraum und im Keller
-• Große Tasten, auch mit Handschuh. Hell-, Keller- und Sonnen-Modus
+• Große Tasten, Hell-, Keller- und Sonnen-Modus
 • Sicherung als Datei und Materialliste als CSV
 
 Welche Berichte:
@@ -84,7 +84,7 @@ Kein Konto und kein Server von uns: Einsätze, Fotos und Berichte bleiben auf de
 ### Screenshot-Texte (DE)
 1. Sprechen statt tippen. Der Bericht schreibt sich.
 2. Unterschrift am Handy, PDF ans Büro
-3. Keller-Modus: dunkel, große Tasten, auch mit Handschuh
+3. Keller-Modus: dunkel, große Tasten, klare Kontraste
 4. Wartungsprotokoll mit Checkliste und Messwerten
 5. Störcode erkannt: F28 steht im Bericht
 6. Du prüfst jedes Feld, bevor es rausgeht
@@ -140,12 +140,12 @@ Flowret is the job sheet app for plumbers, heating engineers and HVAC technician
 
 What it does:
 • Talk instead of typing: work done, parts, readings, fault code and labour time are picked out of your voice note
-• You check every field before anything goes out. Correct a misheard word once and the app remembers it
+• You check every field before anything goes out. Pick the right component, room or part once and the app remembers it
 • Customer signs on the phone. Nobody in? Sign off without a signature and give the reason
 • Share the job sheet as a PDF by email or messenger to the office and the customer. The signed job sheet stays exactly as signed
 • Photo records: data plate, fault, finished work, marked up with circles and arrows
 • Photos, checklists, signature and PDF work with no signal, in the plant room and the basement
-• Big buttons you can hit with gloves on. Light, dark and high-contrast sun mode
+• Big buttons. Light, dark and high-contrast sun mode
 • Backup file and parts list as CSV
 
 Which reports:
@@ -164,7 +164,7 @@ No account and no server of ours: jobs, photos and job sheets stay on your phone
 ### Screenshot texts (EN)
 1. Talk, don't type. The job sheet writes itself.
 2. Signed on site, PDF to the office
-3. Basement mode: dark, big buttons, gloves on
+3. Basement mode: dark, big buttons, high contrast
 4. Boiler service record with readings
 5. Fault code picked out: F28 on the job sheet
 6. You check every field before it goes out

@@ -2,7 +2,16 @@
   "appId": "at.adstern.servicebericht",
   "appName": "Servicebericht",
   "webDir": "docs",
-  "android": { "allowMixedContent": false },
-  "ios": { "contentInset": "never" },
-  "plugins": {}
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {},
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "hostname": "localhost"
+  }
 }

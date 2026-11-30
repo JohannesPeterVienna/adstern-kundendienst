@@ -10,6 +10,7 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - 30.11.2026, 22:54: Er hat längst ein Google-Play- und ein Apple-Developer-Konto; an seine bestehende Pipeline anschließen (adstern-steuerung).
 - 30.11.2026, 23:00: „Arbeite nun bitte intensiv weiter, autonom. Wenn du von meiner Seite irgendwelche Zugänge oder sonstige Dinge brauchst, gib Bescheid.“
 - Repo öffentlich (30.11.2026, statt GitHub Pro). Merges nach main nur nach seinem geschriebenen Ja.
+- 30.11.2026, 23:35: „Mach du das alles autonom. Erst wenn du ein Problem siehst, dann komm zu mir.“ (Antwort auf die Bitte um Merge-Ja und App-Einträge)
 
 ## Kennung und Versionen
 - Bundle ID / applicationId `at.adstern.servicebericht`; Version 1.0.0, Build 1.
@@ -22,7 +23,7 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
   - Gemini: **nicht verfügbar** (agy: Kontingent erschöpft, Rücksetzung ca. 4.12.2026)
   - Claude-Prüfer (Korrektheit): 8 Befunde
   - Konsolidierung und Erledigung: `store/KONSORTIUM.md`; umgesetzt in 6bae9c0.
-- Lauf 2 am neuen Stand: offen.
+- Lauf 2 (Stand cfe1a5e): Codex 9 Blocker, DeepSeek 5 Blocker, Gemini nicht verfügbar. Alle behoben oder begründet abgelehnt → `store/KONSORTIUM.md`.
 
 ## Was nach außen ging
 - Noch nichts an Apple oder Google. Keine Einreichung, kein Upload.

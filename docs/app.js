@@ -118,9 +118,7 @@
   // Speichert alles; liefert false, wenn ein Teil nicht dauerhaft gespeichert werden konnte (Speicher voll, nur Arbeitsspeicher)
   let saveWarned = 0;
   async function save() {
-    const r = [await Store.set("jobs", S.jobs), await Store.set("outbox", S.outbox),
-      await Store.set("learned", S.learned), await Store.set("settings", S.settings), await Store.set("usage", S.usage), await Store.set("ext", S.ext)];
-    const ok = r.every(Boolean);
+    const ok = await Store.setMany({ jobs: S.jobs, outbox: S.outbox, learned: S.learned, settings: S.settings, usage: S.usage, ext: S.ext });
     if (!ok && Date.now() - saveWarned > 60000) { saveWarned = Date.now(); toast(T("Speichern hat nicht geklappt. Ist der Speicher des Handys voll? Bitte unter „Mehr“ eine Sicherung speichern.")); }
     return ok;
   }
@@ -152,11 +150,16 @@
     AppP.addListener("pause", () => { stopListening(); save(); });
     AppP.addListener("backButton", () => {
       if (S.listen) { stopListening(); return; }
-      if (S.markup || S.viewer || S.sheet) { S.markup = null; S.viewer = null; S.sheet = null; render(); return; }
+      if (S.sheet) { A.closesheet(null); return; }
+      if (S.markup || S.viewer) { S.markup = null; S.viewer = null; render(); return; }
       const parent = { job: "today", capture: "job", review: "capture", checklist: "job", finish: "job", outbox: "today", settings: "today", newjob: "today" }[S.view];
       if (!parent) { AppP.minimizeApp(); return; }
       if (S.view === "capture" && S.draft && (S.draft.text.trim() || S.draft.photos.length || (S.draft.audio || []).length) && Date.now() - backArmed > 2500) {
         backArmed = Date.now(); toast(T("Eintrag noch nicht gespeichert. Nochmal Zurück verwirft ihn.")); return;
+      }
+      const nj = S.newJob;
+      if (S.view === "newjob" && nj && [nj.name, nj.address, nj.phone, nj.email, nj.maker, nj.issue].some((v) => (v || "").trim()) && Date.now() - backArmed > 2500) {
+        backArmed = Date.now(); toast(T("Einsatz noch nicht angelegt. Nochmal Zurück verwirft ihn.")); return;
       }
       backArmed = 0;
       if (parent === "job") { save(); go("job"); } else go(parent);
@@ -254,6 +257,13 @@
 
   /* ---------- Postausgang ---------- */
   // attach = Einsatz, dessen Berichte als PDF mitgehen; docs = welche Berichtsvorlagen
+  // Fingerabdruck dessen, was die Unterschrift bestätigt: ändert sich danach etwas, muss neu unterschrieben werden
+  function contentKey(j) {
+    const s = JSON.stringify([j.customer, j.asset, j.issue, j.kind, j.crew, j.checklist,
+      j.entries.map((e) => [e.id, e.type, e.text, e.component, e.place, e.fields, e.materials, e.status, (e.photos || []).length])]);
+    let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return s.length + ":" + h.toString(36);
+  }
   function queue(to, subject, body, jobId, attach, docs, extra) {
     S.outbox.unshift(Object.assign({ id: uid(), at: new Date().toISOString(), to, subject, body, jobId, attach: attach || null, docs: docs || null, state: "wartet" }, extra || {}));
   }
@@ -671,13 +681,20 @@
       dock: '<button class="btn primary xl" data-a="backjob">' + ic("check") + esc(T("Fertig")) + "</button>",
     };
   }
+  // Neuer Messwert: eine frühere Bewertung gilt nicht mehr, die Fachkraft bewertet neu
+  function setCheckVal(j, id, v) {
+    const old = j.checklist.items[id] || {};
+    const it = Object.assign({}, old, { v });
+    if (String(old.v == null ? "" : old.v).trim() !== String(v == null ? "" : v).trim()) delete it.s;
+    j.checklist.items[id] = it;
+  }
   function applyChecklistSpeech(text) {
     const j = job(); const cl = Checklists.forJob(j, P);
     const ex = extract(text, P, { learned: S.learned });
     let n = 0;
     cl.items.forEach((x) => {
       const f = x.measure && ex.fields.find((ff) => ff.key === x.measure);
-      if (f) { j.checklist.items[x.id] = Object.assign({}, j.checklist.items[x.id], { v: f.value }); n++; } // nur der Wert: „In Ordnung“ oder „Mangel“ wählt die Fachkraft selbst
+      if (f) { setCheckVal(j, x.id, f.value); n++; } // nur der Wert: „In Ordnung“ oder „Mangel“ wählt die Fachkraft selbst
     });
     save(); render();
     toast(n ? (n === 1 ? T("1 Wert eingetragen") : T("{n} Werte eingetragen", { n })) : T("Keinen Messwert erkannt. Bitte mit Einheit sagen, z. B. „1,6 bar“."));
@@ -824,8 +841,8 @@
           '<div class="row"><button class="btn" data-a="import0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="import2">' + esc(T("Ja, einspielen")) + "</button></div>"
           : '<button class="btn ghost" data-a="import1">' + ic("tray") + esc(T("Sicherung einspielen")) + "</button>") + "</section>" +
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset
-          ? "<p>" + esc(T("Alle Einsätze, Einträge und Fotos auf diesem Gerät löschen und Beispiele neu laden?")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
-          : '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Beispieldaten neu laden")) + "</button>") + "</section>" +
+          ? "<p>" + esc(T("Alle Einsätze, Einträge, Fotos, eigenen Listen, gelernten Wörter und Einstellungen auf diesem Gerät löschen und Beispiele neu laden? Sprache und Anzeige bleiben.")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
+          : '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Alles löschen")) + "</button>") + "</section>" +
         legalCard() +
         '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · Pack v" + esc(P.version) + "</span></div>",
       dock: "",
@@ -1031,7 +1048,7 @@
     c.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pos(e); g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke(); last = p; dirty = true; });
     const end = () => {
       if (!drawing) return; drawing = false;
-      if (dirty) { const j = job(); j.signature = c.toDataURL("image/png"); j.signedAt = new Date().toISOString(); save(); }
+      if (dirty) { const j = job(); j.signature = c.toDataURL("image/png"); j.signedAt = new Date().toISOString(); j.sigFor = contentKey(j); save(); }
     };
     c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
   }
@@ -1094,12 +1111,22 @@
       if (!obj(j) || typeof j.id !== "string" || !obj(j.customer) || !Array.isArray(j.entries)) return false;
       if (!["name", "address", "phone", "email"].every((k) => str(j.customer[k]))) return false;
       if (!(j.signature == null || MEDIA.test(j.signature))) return false;
-      if (j.asset != null && (!obj(j.asset) || !media(j.asset.photo))) return false;
+      if (!obj(j.asset) || typeof j.asset.label !== "string" || !media(j.asset.photo)) return false;
+      if (!["issue", "kind", "trade", "scheduled", "arrivedAt", "leftAt", "departedAt", "closedAt", "signer", "absentReason", "sigFor"].every((k) => str(j[k]))) return false;
+      if (j.crew != null && !(Array.isArray(j.crew) && j.crew.every(obj))) return false;
       if (j.checklist != null && (!obj(j.checklist) || !obj(j.checklist.items || {}) || !Object.values(j.checklist.items || {}).every((v) => obj(v) && medias(v.photos)))) return false;
       if (j.frozen != null && (!obj(j.frozen) || !Object.values(j.frozen).every((f) => obj(f) && typeof f.name === "string" && /^data:application\/pdf;[^,]*base64,[A-Za-z0-9+/=]+$/.test(f.data || "")))) return false;
-      for (const e of j.entries) if (!obj(e) || !str(e.text) || !medias(e.photos) || !medias(e.audio) || !(e.fields == null || Array.isArray(e.fields))) return false;
+      for (const e of j.entries) {
+        if (!obj(e) || typeof e.id !== "string" || typeof e.type !== "string" || typeof e.at !== "string" || !str(e.text) || !str(e.status) || !medias(e.photos) || !medias(e.audio)) return false;
+        if (!(e.fields == null || (Array.isArray(e.fields) && e.fields.every((f) => obj(f) && typeof f.key === "string")))) return false;
+        if (!(e.materials == null || (Array.isArray(e.materials) && e.materials.every((m) => obj(m) && typeof m.label === "string")))) return false;
+        if (!(e.route == null || Array.isArray(e.route)) || !(e.log == null || Array.isArray(e.log))) return false;
+      }
     }
-    return d.outbox == null || d.outbox.every((m) => obj(m) && str(m.subject) && str(m.body));
+    const ids = new Set(d.jobs.map((j) => j.id)); if (ids.size !== d.jobs.length) return false;
+    const st = d.settings || {};
+    if (!["company", "tech", "officeEmail", "stockEmail", "lang", "testCond"].every((k) => str(st[k])) || !(st.theme == null || ["auto", "light", "dark", "sun"].includes(st.theme)) || !(st.recordAudio == null || typeof st.recordAudio === "boolean")) return false;
+    return d.outbox == null || d.outbox.every((m) => obj(m) && typeof m.id === "string" && str(m.subject) && str(m.body) && str(m.to) && str(m.attach) && (m.docs == null || Array.isArray(m.docs)));
   }
   // Liste eines anderen Handys dazunehmen: Neues anhängen (gleiche Bezeichnung = gleicher Eintrag), Favoriten vereinen
   function mergeExt(x) {
@@ -1128,9 +1155,17 @@
     const N = nativeShare();
     if (!N) return navigator.share(d);
     const files = [];
-    for (const f of d.files || []) files.push((await N.Filesystem.writeFile({ path: f.name, data: await b64(f), directory: "CACHE" })).uri);
+    if ((d.files || []).length) await clearFiles(false);
+    const dir = "teilen/" + uid();
+    for (const f of d.files || []) files.push((await N.Filesystem.writeFile({ path: dir + "/" + f.name, data: await b64(f), directory: "CACHE", recursive: true })).uri);
     try { await N.Share.share(Object.assign({ title: d.title, text: d.text, dialogTitle: d.title }, files.length ? { files } : {})); }
     catch (e) { const a = new Error(e && e.message); a.name = /cancel/i.test(String(e && e.message)) ? "AbortError" : "Error"; throw a; }
+  }
+  // Kopien, die nur zum Teilen angelegt wurden, und (Android) Originale der Kamera-App wieder entfernen. Fehler sind hier egal
+  async function clearFiles(all) {
+    const N = isNative() && window.Capacitor.Plugins.Filesystem; if (!N) return;
+    try { await N.rmdir({ path: "teilen", directory: "CACHE", recursive: true }); } catch (e) { /* nichts da */ }
+    if (all || window.Capacitor.getPlatform() === "android") { try { await N.rmdir({ path: "Pictures", directory: "EXTERNAL", recursive: true }); } catch (e) { /* nichts da */ } }
   }
   function canShare() { return !window.claude && (!!navigator.share || !!nativeShare()); }
   async function copy(text) {
@@ -1163,6 +1198,7 @@
     }
     const blob = makePdf(j, t); return blob ? { blob, name: pdfName(j, t) } : null;
   }
+  let sigFail = false;
   function makePdf(j, tpl, asUri) {
     tpl = tpl || Reports.forJob(j, P)[0];
     const J = window.jspdf && window.jspdf.jsPDF;
@@ -1328,7 +1364,7 @@
         if (tpl.confirm) txt(tpl.confirm, 9.5, false, MUTED);
         txt(T("Unterschrift {who}", { who: P.labels.customer }), 11, true);
         if (j.absent && !j.signature) { txt(T("{who} nicht anwesend – ohne Bestätigung.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }), 10.5, true); if (j.absentReason) txt(T("Grund") + ": " + j.absentReason, 9.5, false, MUTED); return; }
-        if (j.signature) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) {} y += 31; }
+        if (j.signature) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) { sigFail = true; } y += 31; }
         else y += 20;
         doc.setDrawColor(INK); doc.line(M, y, M + 80, y); y += 4;
         txt((j.signer || "") + (j.signedAt ? " · " + dShort(j.signedAt) + " " + tFmt(j.signedAt) : ""), 9.5, false, MUTED);
@@ -1389,8 +1425,13 @@
     },
     backcapture: () => go("capture"),
     review: () => {
-      const d = S.draft, ex = readDraft(d);
-      d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
+      const d = S.draft;
+      // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen
+      if (!(d.rev && d.revFor === d.text + "\u0000" + d.type)) {
+        const ex = readDraft(d);
+        d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
+        d.revFor = d.text + "\u0000" + d.type;
+      }
       go("review");
     },
     sheet: (el) => {
@@ -1414,6 +1455,7 @@
         S.draft.type = el.dataset.v;
         const ex = readDraft(S.draft);
         Object.assign(r, { fields: ex.fields, status: ex.status, route: ex.route });
+        S.draft.revFor = S.draft.text + "\u0000" + S.draft.type;
       }
       if (sh.kind === "component") {
         const c = comp(el.dataset.v);
@@ -1470,13 +1512,15 @@
     route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
     saveentry: () => {
       const d = S.draft, r = d.rev, j = job();
+      if (S.closing) return;
+      const outBefore = S.outbox.slice(), firstArrive = !j.arrivedAt;
       const miss = missingReq(d);
       if (miss.length) {
         const lab = (k) => (k === "material" ? T("Material") : fieldDef(k).label);
         toast(T("Bitte noch eintragen: {x}", { x: miss.map(lab).join(", ") })); render(); return;
       }
       const now = new Date().toISOString();
-      const metrics = d.m ? { ms: Date.now() - d.m.t0, taps: d.m.taps, cond: S.settings.testCond || "normal", theme: S.settings.theme || "auto" } : null;
+      const metrics = d.m && !isNative() ? { ms: Date.now() - d.m.t0, taps: d.m.taps, cond: S.settings.testCond || "normal", theme: S.settings.theme || "auto" } : null;
       const e = { id: uid(), at: now, by: S.settings.tech || "", type: d.type, photos: d.photos, audio: d.audio || [], text: d.text, component: r.component, place: r.place || null, fields: fieldOrder(typeOf(d.type), r.fields), materials: r.materials, status: r.status, route: r.route.slice(), log: [{ at: now, s: r.status, by: S.settings.tech || "" }], metrics };
       j.entries.push(e);
       countUse("component", r.component && r.component.id); countUse("place", r.place && r.place.id);
@@ -1488,8 +1532,19 @@
         if (to === "lager" && e.materials.length) body = T("Bitte bestellen / herrichten für {x}:", { x: j.customer.name }) + "\n" + e.materials.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label).join("\n") + "\n\n" + jobHead(j) + (e.text ? "\n\n" + T("Notiz {x}", { x: leadRole() }) + ": " + quote(e.text.trim()) : "");
         queue(to, subj, body, j.id);
       });
-      S.draft = null; save(); go("job");
-      toast(r.route.length ? T("Gespeichert") + " · " + T("{n} im Postausgang", { n: r.route.length }) : T("Gespeichert"));
+      S.closing = true;
+      save().then((ok) => {
+        S.closing = false;
+        if (!ok) {
+          // nichts übernehmen: Eintrag und Nachrichten wieder heraus, der Entwurf bleibt offen
+          const i = j.entries.indexOf(e); if (i >= 0) j.entries.splice(i, 1);
+          S.outbox = outBefore;
+          if (firstArrive) j.arrivedAt = null;
+          render(); toast(T("Nicht gespeichert. Ist der Speicher des Handys voll? Der Eintrag bleibt offen.")); return;
+        }
+        S.draft = null; go("job");
+        toast(r.route.length ? T("Gespeichert") + " · " + T("{n} im Postausgang", { n: r.route.length }) : T("Gespeichert"));
+      });
     },
     delentry: (el) => {
       const j = job(), i = +el.dataset.i; const [e] = j.entries.splice(i, 1); save(); render();
@@ -1561,6 +1616,12 @@
       S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; S.usage = d.usage || {}; Object.assign(S.settings, d.settings || {});
       if (d.ext) { S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, d.ext); applyExt(); }
       S.importData = null;
+      // Store-Fassungen bewahren keinen Originalton auf: Tonaufnahmen aus einer Web-Sicherung werden nicht übernommen
+      if (isNative()) S.jobs.forEach((j) => j.entries.forEach((e) => { e.audio = []; }));
+      // Probelauf: jede Ansicht muss sich mit dem neuen Bestand aufbauen lassen, sonst bleibt der alte
+      const keepJob = S.jobId;
+      try { vToday(); vOutbox(); for (const j of S.jobs) { S.jobId = j.id; vJob(); } S.jobId = keepJob; }
+      catch (e) { S.jobId = keepJob; Object.assign(S, old); applyExt(); render(); toast(T("Diese Datei ist keine gültige Sicherung dieser App.")); return; }
       // klappt das Speichern nicht, bleibt der bisherige Bestand
       if (!(await save())) { Object.assign(S, old); applyExt(); await save(); render(); toast(T("Sicherung konnte nicht gespeichert werden. Der bisherige Stand bleibt.")); return; }
       go("today"); toast(T("Sicherung eingespielt"));
@@ -1582,25 +1643,40 @@
       undoFn = () => { v.photos.splice(i, 0, p); save(); render(); }; toast(T("Foto entfernt"), true);
     },
     finish: () => go("finish"),
-    sigclear: () => { const j = job(); j.signature = null; j.signedAt = null; save(); render(); },
+    sigclear: () => { const j = job(); j.signature = null; j.signedAt = null; j.sigFor = null; save(); render(); },
     absent: () => { const j = job(); j.absent = !j.absent; save(); render(); },
     pdf: async (el) => {
       const j = el.dataset.job ? S.jobs.find((x) => x.id === el.dataset.job) : job(); if (!j) return;
       const tpl = tplById(el.dataset.doc) || Reports.forJob(j, P)[0];
       const f = pdfFile(j, tpl); if (f) await deliverFile(f.blob, f.name, Reports.title(j, P, tpl) + " " + j.customer.name);
     },
-    close: () => {
+    close: async () => {
       const j = job();
+      if (S.closing) return;
       const lack = Checklists.missingPhotos(j, P);
       if (lack.length) { toast(T("Pflicht-Foto fehlt: {x}. Bitte in der Checkliste nachholen.", { x: quote(lack[0].label) })); return; }
       if (toCust(j) && !validEmail(j.customer.email)) { toast(T("E-Mail-Adresse für den Bericht {to} fehlt oder stimmt nicht.", { to: P.labels.toCustomer || T("an {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) })); return; }
       if (j.absent && !(j.absentReason || "").trim()) { toast(T("Bitte einen Grund eintragen, warum ohne Unterschrift abgeschlossen wird.")); return; }
       if (!j.signature && !j.absent) { toast(T("Bitte zuerst unterschreiben lassen.")); return; }
+      if (j.signature && !j.absent && j.sigFor !== contentKey(j)) {
+        j.signature = null; j.signedAt = null; j.sigFor = null; render();
+        toast(T("Seit der Unterschrift wurde der Bericht geändert. Bitte nochmal unterschreiben lassen.")); return;
+      }
+      // Vorher-Stand, falls Erzeugen oder Speichern scheitert: dann bleibt alles, wie es war
+      const before = { signature: j.signature, signedAt: j.signedAt, leftAt: j.leftAt, closedAt: j.closedAt, frozen: j.frozen, outbox: S.outbox.slice() };
+      const undoClose = () => { Object.assign(j, { signature: before.signature, signedAt: before.signedAt, leftAt: before.leftAt, closedAt: before.closedAt, frozen: before.frozen }); S.outbox = before.outbox; };
       if (j.absent) { j.signature = null; j.signedAt = null; }
       if (!j.leftAt) j.leftAt = new Date().toISOString();
       j.closedAt = new Date().toISOString();
-      const mats = aggregateMaterials(j.entries); const k = kindOf(j.kind);
       const docs = Reports.forJob(j, P);
+      // Die unterschriebenen Berichte werden jetzt einmal erzeugt und unverändert aufbewahrt: spätere Änderungen an Name, Betrieb oder Sprache ändern sie nicht mehr
+      const frozen = {}; sigFail = false;
+      for (const t of docs) { const uri = makePdf(j, t, true); if (!uri) break; frozen[t.id] = { name: pdfName(j, t), data: uri }; }
+      if (Object.keys(frozen).length !== docs.length || sigFail) {
+        undoClose(); render(); toast(sigFail ? T("Die Unterschrift ließ sich nicht in den Bericht übernehmen. Bitte nochmal unterschreiben lassen.") : T("Der Bericht konnte nicht erzeugt werden. Es ist noch nichts abgeschlossen.")); return;
+      }
+      j.frozen = frozen;
+      const mats = aggregateMaterials(j.entries); const k = kindOf(j.kind);
       const crew = Times.crew(j, P.crewRoles);
       const crewTxt = crew.length > 1 || crew.some((p) => p.min != null) ? "\n" + T("Personal") + ": " + crew.map((p) => ((p.id === "me" ? S.settings.tech : p.name) || roleLabel(p.role)) + " (" + roleLabel(p.role) + ") " + fmtMin(Times.person(p, j, j.leftAt))).join(", ") : "";
       const extra = docs.filter((t) => t.types).map((t) => Reports.title(j, P, t) + ": " + docSummary(j, t));
@@ -1613,12 +1689,12 @@
       queue("buero", k.report + ": " + j.customer.name + " · " + T("zur Verrechnung"), body, j.id, j.id, docs.map((t) => t.id));
       const cust = toCust(j);
       if (cust) queueCustomer(j, k, docs);
-      // Die unterschriebenen Berichte werden jetzt einmal erzeugt und unverändert aufbewahrt: spätere Änderungen an Name, Betrieb oder Sprache ändern sie nicht mehr
-      j.frozen = {}; docs.forEach((t) => { const uri = makePdf(j, t, true); if (uri) j.frozen[t.id] = { name: pdfName(j, t), data: uri }; });
-      save().then((ok) => {
-        go("job");
-        if (ok) toast(T("{x} liegt im Postausgang", { x: k.report }) + (cust ? " · " + T("für Büro und {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) : ""));
-      });
+      S.closing = true;
+      const ok = await save();
+      S.closing = false;
+      if (!ok) { undoClose(); render(); toast(T("Abschluss nicht gespeichert. Ist der Speicher des Handys voll? Es ist noch nichts abgeschlossen.")); return; }
+      go("job");
+      toast(T("{x} liegt im Postausgang", { x: k.report }) + (cust ? " · " + T("für Büro und {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) : ""));
     },
     tocust: () => { const j = job(); j.toCustomer = !toCust(j); save(); render(); },
     sendmsg: async (el) => {
@@ -1634,8 +1710,8 @@
             const j = S.jobs.find((x) => x.id === m.attach);
             const want = j ? msgDocs(m, j) : [];
             const files = want.map((t) => { const f = pdfFile(j, t); return f && new File([f.blob], f.name, { type: "application/pdf" }); }).filter(Boolean);
-            // fehlt ein Anhang, bleibt die Nachricht offen statt „übergeben“
-            if (files.length < want.length || (files.length && !(nativeShare() || (navigator.canShare && navigator.canShare({ files }))))) {
+            // fehlt ein Anhang (oder der Einsatz dazu), bleibt die Nachricht offen statt „übergeben“
+            if (!j || !want.length || (m.docs && want.length < m.docs.length) || files.length < want.length || (files.length && !(nativeShare() || (navigator.canShare && navigator.canShare({ files }))))) {
               toast(T("Die PDF-Anhänge lassen sich hier nicht mitgeben. Bitte die Berichte im Einsatz einzeln als PDF speichern.")); copy(full); return;
             }
             if (files.length) share.files = files;
@@ -1676,7 +1752,13 @@
     extimport: () => { importInput.click(); },
     reset1: () => { S.confirmReset = true; render(); },
     reset0: () => { S.confirmReset = false; render(); },
-    reset2: async () => { S.jobs = seed(); S.outbox = []; S.learned = {}; S.usage = {}; S.confirmReset = false; await save(); go("today"); toast(T("Beispieldaten geladen")); },
+    reset2: async () => {
+      S.jobs = seed(); S.outbox = []; S.learned = {}; S.usage = {}; S.confirmReset = false;
+      S.ext = { articles: [], places: [], fav: { article: [], place: [] } }; applyExt();
+      S.settings = Object.assign(S.settings, { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, speechInfo: false });
+      await clearFiles(true);
+      const ok = await save(); go("today"); toast(ok ? T("Alles gelöscht, Beispieldaten geladen") : T("Speichern hat nicht geklappt. Ist der Speicher des Handys voll? Bitte unter „Mehr“ eine Sicherung speichern."));
+    },
     newjob: () => {
       const tr = (P.trades || [])[0] || null;
       const c = P.components.find((x) => !tr || x.trade === tr.id) || P.components[0];
@@ -1757,7 +1839,7 @@
     else if (b === "signer") { job().signer = el.value; save(); }
     else if (b === "absentReason") { job().absentReason = el.value; save(); }
     else if (b === "crewname") { const j = job(); const p = j.crew && j.crew[+el.dataset.i]; if (p) { p.name = el.value; save(); } }
-    else if (b === "check") { const j = job(); const id = el.dataset.item; j.checklist.items[id] = Object.assign({}, j.checklist.items[id], { v: el.value }); save(); }
+    else if (b === "check") { const j = job(); const id = el.dataset.item; const had = (j.checklist.items[id] || {}).s; setCheckVal(j, id, el.value); save(); if (had && !j.checklist.items[id].s) { render(); const n = document.querySelector('[data-bind="check"][data-item="' + CSS.escape(id) + '"]'); if (n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) { /* number */ } } } }
     else if (b === "plate.text" && S.plate) {
       // Tastatur-Diktat: Felder gleich mitfüllen, ohne neu zu zeichnen (sonst springt der Cursor)
       S.plate.text = el.value; recognizePlate();
@@ -1865,6 +1947,8 @@
   (async function boot() {
     render();
     await Store.init();
+    // Speicher als dauerhaft anmelden, damit das System ihn bei Platzmangel nicht still räumt
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* */ }
     S.jobs = await Store.get("jobs", null) || seed();
     S.outbox = await Store.get("outbox", []);
     S.learned = await Store.get("learned", {});
@@ -1890,6 +1974,7 @@
     await Speech.init();
     render();
     nativeBack();
+    clearFiles(false);
     // nicht in der App aus dem Store: dort kommt jede neue Version mit dem Update, ein Cache würde die alte zeigen
     if ("serviceWorker" in navigator && !window.claude && location.protocol === "https:" && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
