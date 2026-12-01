@@ -1,4 +1,4 @@
-// Konsortium Lauf 5e–5l: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
+// Konsortium Lauf 5e–5m: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
@@ -41,5 +41,14 @@ test("Feldkorrektur: Wert und Einheit gehören zusammen", () => {
   assert.equal(say("werkstoff", null, "Für Leitung zehn Rohrwerkstoff PE 100").value, "PE 100");
   assert.deepEqual(say("druckabfall", "bar", "Druckabfall 15"), { value: "15", unit: null });
   assert.deepEqual(say("pruefdruck", "bar", "Prüfdruck 3 bar oder 4 bar"), { value: null, unit: null });
+  // Lauf 5m: Abschnitt endet am nächsten Feldnamen auch ohne eigenen Feldnamen; Sekunden zählen nicht; Parsertreffer überstimmt die Regel nicht
+  assert.equal(sayAny("vorlauf", "°C", "55, Rücklauf 42 Grad").value, "55");
+  assert.deepEqual(say("pruefdruck", "bar", "2, der Druckabfall liegt bei 15 Millibar"), { value: "2", unit: null });
+  assert.equal(say("pruefdruck", "bar", "Prüfdruck nach zehn Sekunden noch nicht abgelesen").value, null);
+  assert.equal(sayAny("vorlauf", "°C", "Vorlauf an Heizkreis 2 beträgt 55 Grad").value, "55");
+  assert.equal(sayAny("vorlauf", "°C", "Vorlauf 50 oder 55").value, null);
+  assert.equal(sayAny("zeit", "Std.", "Zeit heute 2, Personen 3").value, "2");
+  assert.equal(say("medium", null, "Prüfmedium Wasser mit Glykol").value, "Wasser mit Glykol");
+  assert.equal(say("medium", null, "Prüfmedium Stickstoff").value, "Inertgas");
   assert.match(String(say("medium", null, "Prüfmedium Glykol").value), /Glykol/);
 });

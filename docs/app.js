@@ -751,32 +751,36 @@
     bar: ["bar"], mbar: ["mbar", "millibar"], "Std.": ["std", "stunde", "stunden", "hours", "hour"], h: ["std", "stunde", "stunden", "hours", "hour"], kW: ["kw", "kilowatt"], l: ["liter", "litre", "litres"] };
   const unitWords = (d) => d ? [].concat(UNIT_WORDS[d.unit] || (d.unit ? [d.unit.toLowerCase()] : []), ...(d.altUnits || []).map((u) => u.words || [u.unit.toLowerCase()])) : [];
   // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit. null = unklar (Feld bleibt zur Prüfung offen)
+  const TIME_WORDS = ["s", "sek", "sekunde", "sekunden", "second", "seconds", "min", "minute", "minuten", "minutes", "std", "stunde", "stunden", "hour", "hours", "uhr", "tag", "tage", "tagen", "day", "days", "jahr", "jahre", "jahren", "year", "years"];
+  const labelAt = (t, l) => { const m = l ? t.match(new RegExp("(^|[^\\p{L}])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u")) : null; return m ? m.index + m[1].length : -1; };
   function fieldFromSpeech(f, text, ex) {
     const same = ex.fields.find((x) => x.key === f.key);
     const md = (P.measures || []).find((x) => x.key === f.key) || FIELD_DEFS[f.key];
-    const sameRes = same && { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
-    if (same && (!md || (!md.unit && !FIELD_DEFS[f.key]))) return sameRes;
-    const lab = md && md.label ? md.label.toLowerCase() : "";
-    // Text- und Auswahlfeld ohne Katalogtreffer: gesagter Wert vollständig („PE 100“), ohne den Feldnamen davor (im Originaltext gesucht)
+    const lab = String(f.label || (md && md.label) || "").toLowerCase();
+    // Text- und Auswahlfeld: gesagter Wert ohne den Feldnamen davor (im Originaltext gesucht). Ein Katalogwert gilt nur,
+    // wenn er den ganzen gesagten Wert abdeckt (Synonym → Katalogwert); Zusätze („<Wert> mit <Zusatz>“) bleiben als Text
     if (!md || (!md.unit && !FIELD_DEFS[f.key])) {
-      const o = String(text), at = lab ? o.toLowerCase().indexOf(lab) : -1;
-      const v = at >= 0 ? o.slice(at + lab.length).replace(/^[\s:,.\-–]+/, "").trim() : o.trim();
-      return { value: v || o.trim(), unit: null };
+      const o = String(text).trim(), at = labelAt(o.toLowerCase(), lab);
+      const v = (at >= 0 ? o.slice(at + lab.length) : o).replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[.\s]+$/, "").trim();
+      if (same) {
+        const opt = ((md && md.options) || []).find((x) => x.value === same.value), w = v.toLowerCase();
+        if (!v || w === String(same.value).toLowerCase() || (opt && (opt.syn || []).includes(w))) return { value: same.value, unit: null };
+      }
+      return { value: v || o, unit: null };
     }
-    // Zahlenfeld: Zahlen nach dem Feldnamen bis zum nächsten anderen Feldnamen (ohne Feldnamen: im ganzen Satz).
-    // Eine Zahl mit eigener Einheit („55 Grad“) gilt; sonst eine Zahl ohne Einheit; Zahlen mit fremder Einheit („nach 10 Minuten“) zählen nicht.
-    // Mehrere gleichwertige Zahlen oder keine: unklar
-    let t = String(normalize(text, P)).toLowerCase(); const at = lab ? t.indexOf(lab) : -1;
-    if (at >= 0) {
-      t = t.slice(at + lab.length);
-      for (const x of P.measures || []) { const i = x.key !== f.key && x.label ? t.indexOf(x.label.toLowerCase()) : -1; if (i >= 0) t = t.slice(0, i); }
-    }
-    const own = unitWords(md), all = [].concat(...Object.values(UNIT_WORDS), ...(P.measures || []).map(unitWords));
+    // Zahlenfeld: nur der Abschnitt dieses Feldes zählt – nach dem eigenen Feldnamen (falls gesagt) bis zum nächsten anderen
+    // Feldnamen. Darin gilt eine Zahl mit eigener Einheit („55 Grad“), sonst eine Zahl ohne Einheit; Zahlen mit fremder Einheit
+    // („nach 10 Minuten“, „42 Grad“ im bar-Feld) zählen nicht. Mehrere gleichwertige Zahlen oder keine: unklar (Feld bleibt offen).
+    // Keine Zahl, aber Parsertreffer (z. B. Nullwert ohne Ziffer): der Treffer gilt
+    let t = String(normalize(text, P)).toLowerCase(); const at = labelAt(t, lab);
+    if (at >= 0) t = t.slice(at + lab.length);
+    const others = (P.measures || []).filter((x) => x.key !== f.key).map((x) => x.label).concat(Object.keys(FIELD_DEFS).filter((k) => k !== f.key).map((k) => FIELD_DEFS[k].label));
+    for (const l of others) { const i = labelAt(t, String(l || "").toLowerCase()); if (i >= 0) t = t.slice(0, i); }
+    const own = unitWords(md), all = [].concat(...Object.values(UNIT_WORDS), ...(P.measures || []).map(unitWords), TIME_WORDS).filter((w) => !own.includes(w));
     const nums = [...t.matchAll(/(\d+(?:[.,]\d+)?)(?:\s*(%|°c|\p{L}+))?/gu)];
-    const strong = nums.filter((m) => m[2] && own.includes(m[2])), plain = nums.filter((m) => !m[2] || !all.includes(m[2]));
-    // Parsertreffer gilt, außer es wurden zwei Werte mit eigener Einheit gesagt („3 bar oder 4 bar“)
-    if (same) return strong.length > 1 ? { value: null, unit: null } : sameRes;
+    const strong = nums.filter((m) => m[2] && own.includes(m[2])), plain = nums.filter((m) => !m[2] || (!own.includes(m[2]) && !all.includes(m[2])));
     const pick = strong.length ? strong : plain;
+    if (!nums.length && same) return { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
     if (pick.length !== 1) return { value: null, unit: null };
     return { value: fmtNum(toNum(pick[0][1])), unit: md.unit ? spokenUnit(f.key, pick[0][1] + " " + (pick[0][2] || "")) : null };
   }
@@ -787,7 +791,7 @@
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
-      sh.heard = true; const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; }
+      sh.heard = true; const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { const vis = document.getElementById("fv"); if (vis) f.value = vis.value.trim(); f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; }
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;

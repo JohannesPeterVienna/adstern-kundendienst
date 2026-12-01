@@ -286,3 +286,17 @@ Die Feldkorrektur per Sprache ist jetzt nach einer einzigen Regel aufgebaut stat
 | 5l.3 | NEU | „×“ während des Diktats mit unklarem Schlusswert verliert die getippte Korrektur | auch Schließen sichert den sichtbaren Wert vor dem Diktatstopp |
 | 5l.4 | ALT | „Prüfdruck 3 bar oder 4 bar“ bestätigt 3 bar | zwei Werte mit eigener Einheit = unklar. Test |
 | 5l.5 | NEU | „Für Leitung zehn Rohrwerkstoff PE 100“ ergibt „f PE 100“ | Feldname wird im Originaltext gesucht. Test |
+
+### Lauf 5m – zwölfte Nachprüfung an frischer Kopie, Stand 8b8580b (01.12.2026)
+Codex: 85/85 Tests, die fünf 5l-Fälle bestätigt behoben, „FREIGABE: nein“ (drei Blocker, drei SOLLTE). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5m/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5m.1 | NEU | „55, Rücklauf 42 Grad“ im Feld Vorlauf ergibt 42; „2, der Druckabfall liegt bei 15 Millibar“ im Prüfdruck ergibt 15 mbar | Abschnitt endet immer am nächsten anderen Feldnamen (Wortgrenzen), auch ohne eigenen Feldnamen; dazu zählen die Kernfelder Zeit/Personen |
+| 5m.2 | NEU | „Prüfdruck nach zehn Sekunden noch nicht abgelesen“ ergibt 10 bar | Zeitwörter (Sekunden, Minuten, Stunden, Tage, Jahre …) gelten immer als fremde Einheit → unklar |
+| 5m.3 | ALT | getippte Korrektur geht beim Loslassen der Sprechtaste mit unklarem Schlusswert verloren | bei unklarem Schlusswert bleibt immer der sichtbare Eingabewert, unabhängig vom Weg (Loslassen, Übernehmen, ×) |
+| 5m.4 | ALT | Parsertreffer überstimmt die Feldregel („Vorlauf an Heizkreis 2 beträgt 55 Grad“ → 2) | die Feldregel entscheidet; der Parsertreffer gilt nur, wenn der Abschnitt keine Zahl enthält |
+| 5m.5 | NEU | „Zeit heute 2, Personen 3“ bleibt unklar | durch 5m.1 behoben |
+| 5m.6 | ALT | „Prüfmedium Wasser mit Glykol“ ergibt nur „Wasser“ | Katalogwert nur, wenn er den ganzen gesagten Wert abdeckt; sonst bleibt der volle Text |
+
+Alle Fälle aus 5m als Tests in `tests/feld-einheit.test.js`.
