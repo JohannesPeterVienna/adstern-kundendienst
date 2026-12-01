@@ -614,6 +614,15 @@
     return list.slice().sort((a, b) => rank(a.k || a.key) - rank(b.k || b.key));
   }
   // Gesagtes lesen, passend zur Art des Eintrags
+  // Beim erneuten Einlesen (Text ergänzt, Art geändert) bleiben in der Prüfung korrigierte oder von Hand ergänzte Felder erhalten:
+  // base merkt sich, was das Einlesen ergab; weicht das Feld davon ab, hat der Nutzer es geändert (von Hand ergänzt: base null)
+  const fieldSig = (f) => f.value + "\u0000" + f.unit + "\u0000" + !!f.sure;
+  function stampBase(fs) { fs.forEach((f) => { f.base = fieldSig(f); }); return fs; }
+  function keepEdited(old, fresh) {
+    const out = stampBase(fresh).slice(); // ohne base (undefined): Entwurf aus älterer Version, folgt dem Text
+    (old || []).forEach((o) => { if (o.base === undefined || o.base === fieldSig(o)) return; const i = out.findIndex((n) => n.key === o.key); if (i >= 0) out[i] = o; else out.push(o); });
+    return out;
+  }
   function readDraft(d) {
     const j = job(), t = typeOf(d.type);
     const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
@@ -1673,7 +1682,7 @@
       // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen
       if (!(d.rev && d.revFor === d.text + "\u0000" + d.type)) {
         const ex = readDraft(d);
-        d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
+        d.rev = { component: ex.component, place: ex.place, fields: keepEdited(d.rev && d.rev.fields, ex.fields), materials: ex.materials, status: ex.status, route: ex.route };
         d.revFor = d.text + "\u0000" + d.type;
       }
       go("review");
@@ -1701,7 +1710,7 @@
         // andere Art: Felder, Status und Weiterleitung hängen an der Art und werden neu gelesen; Bauteil, Raum, Material bleiben
         S.draft.type = el.dataset.v;
         const ex = readDraft(S.draft);
-        Object.assign(r, { fields: ex.fields, status: ex.status, route: ex.route });
+        Object.assign(r, { fields: keepEdited(r.fields, ex.fields), status: ex.status, route: ex.route });
         S.draft.revFor = S.draft.text + "\u0000" + S.draft.type;
       }
       if (sh.kind === "component") {
@@ -1744,7 +1753,7 @@
     addfield: (el) => {
       const key = el.dataset.k;
       const m = fieldDef(key);
-      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "" });
+      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "", base: null });
       S.sheet = { kind: "field", i: S.draft.rev.fields.length - 1 }; render();
       // Tastatur nur, wenn es keine Auswahl zum Antippen gibt
       if (!m.options && !m.presets) setTimeout(() => { const i = document.getElementById("fv"); if (i) i.focus(); }, 50);

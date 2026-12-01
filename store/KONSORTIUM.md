@@ -450,3 +450,15 @@ Codex: 87/87 Tests, die drei 5v-Befunde bestätigt behoben, 240 zusätzliche Pr�
 | 5w.6 | ALT (Codex, SOLLTE) | „EA und A9“ im Störcodefeld bleibt vollständig, aber als sicher markiert | zurückgestellt auf Build 5: der ganze Wortlaut bleibt erhalten (kein Datenverlust), nur die Prüfmarkierung fehlt |
 
 87/87 Tests, Browser-Abläufe `flow10`, `flow7`, `flow11` ohne Fehler.
+
+### Lauf 5x – dreiundzwanzigste Nachprüfung an frischer Kopie, Stand 42f367d (01.12.2026)
+Codex: 87/87 Tests, 5w.1–5w.3 bestätigt behoben, 5w.4–5w.6 als begründet zurückgestellt akzeptiert, 240 zusätzliche Messfeld-Fälle ohne falsche Übernahme, „FREIGABE: nein“ (ein Blocker ALT). Gemini 3.5 Flash (EU): „FREIGABE: NEIN“ (ein Blocker, ein SOLLTE, ein KANN). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5x/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5x.1 | ALT (Codex, Blocker) | bestätigte Feldkorrektur (Vorlauf 55 → 52 °C) springt auf 55 zurück, wenn danach die Art geändert oder der Text ergänzt wird (erneutes Einlesen) | beim Einlesen merkt sich jedes Feld, was der Text ergab (`base`). Beim erneuten Einlesen bleiben Felder, die in der Prüfung geändert oder von Hand ergänzt wurden; alle anderen folgen dem neuen Text, neue Felder kommen dazu. Browser-Ablauf `flow12`: vor dem Fix rot (55), danach grün (52 bleibt nach Artwechsel und ergänztem Text; neuer „Rücklauf 40“ erscheint) |
+| 5x.2 | Gemini (Blocker) | ein Geräusch während des offenen Felds überschreibe die getippte Eingabe mit dem alten Wert | begründet abgelehnt: ohne eindeutigen Wert übernimmt der Sprachzweig zuerst den sichtbaren (getippten) Wert ins Feld und schreibt genau diesen zurück (app.js, Zweig `nv.value == null`); nur ein Diktat, das genau aus einem Wert besteht, ersetzt die Eingabe – das ist gewollt |
+| 5x.3 | Gemini (SOLLTE) | „zwei komma fünf bar“ bleibe offen | abgelehnt: die eigene Einheit des Felds ist erlaubt; `normalize` ergibt „2,5 bar“, die Regel übernimmt 2,5 (Testfälle mit „1,5 bar“) |
+| 5x.4 | Gemini (KANN) | iOS 26: `releaseLocales()` im Fehlerpfad von `start()` | zurückgestellt (nur Ressourcenfreigabe, kein Fehlverhalten), Gerätetest steht aus |
+
+87/87 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
