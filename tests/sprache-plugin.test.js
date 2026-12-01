@@ -92,3 +92,26 @@ test("Kein „stopped“ vom Plugin: nach dem Stopp räumt der Adapter selbst au
   try { S.stop(); await new Promise((r) => real(r, 5)); } finally { global.setTimeout = real; }
   assert.deepEqual(out.finals, ["Anlagendruck 1,4 bar"]); assert.equal(out.states.at(-1), "idle");
 });
+
+test("Alter Versuch A (Stopp, dann Fehler) beendet das neue Diktat B nicht; altes „stopped“ zählt nicht; leeres Endergebnis löscht nichts", async () => {
+  const m = await setup("ios");
+  const { S, L, out, h } = m;
+  const real = setTimeout; global.setTimeout = (f) => real(f, 5);
+  try {
+    S.start(h, "de-AT"); m.grant(); await tick(); await tick();
+    L.listeningState({ status: "started", sessionId: 1 }); L.partialResults({ matches: ["Druck"] });
+    S.stop(); // A: Aufräum-Timer läuft
+    L.error({ code: "NETWORK", sessionId: 1 });
+    assert.deepEqual(out.finals, ["Druck"]); assert.deepEqual(out.errors, ["network"]);
+    let permB; m.N.requestPermissions = () => new Promise((r) => { permB = r; });
+    S.start(h, "de-AT"); permB({ speechRecognition: "granted" }); await tick(); await tick(); await tick();
+    L.listeningState({ status: "stopped", sessionId: 1 }); // spätes „stopped“ von A
+    L.listeningState({ status: "started", sessionId: 2 }); L.partialResults({ matches: ["Ventil"] });
+    L.partialResults({ matches: [] }); // leeres Endergebnis
+    await new Promise((r) => real(r, 30));
+    assert.deepEqual(out.finals, ["Druck"]); // B ist noch nicht beendet
+    assert.notEqual(out.states.at(-1), "idle");
+    L.listeningState({ status: "stopped", sessionId: 2 });
+    assert.deepEqual(out.finals, ["Druck", "Ventil"]);
+  } finally { global.setTimeout = real; }
+});

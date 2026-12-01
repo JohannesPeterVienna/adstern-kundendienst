@@ -21,9 +21,18 @@
   }
   const Store = {
     kind: "ram",
+    // readFail: ein vorhandener Speicher ließ sich nicht lesen -> die App darf dann nichts überschreiben
+    readFail: false, lsLeft: false,
     async init() {
       idb = await openIdb();
-      if (idb) { this.kind = "idb"; return; }
+      // ein vorübergehender Fehler beim Öffnen soll nicht still auf einen zweiten Speicher ausweichen
+      if (!idb) { await new Promise((r) => setTimeout(r, 400)); idb = await openIdb(); }
+      if (idb) {
+        this.kind = "idb";
+        // Reste aus einem früheren Ausweichen auf localStorage: die App übernimmt sie beim Start
+        try { this.lsLeft = localStorage.getItem("feldapp:jobs") != null; } catch (e) { /* */ }
+        return;
+      }
       try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); this.kind = "ls"; } catch (e) { this.kind = "ram"; }
     },
     async get(key, fallback) {
@@ -39,11 +48,14 @@
           const s = localStorage.getItem("feldapp:" + key);
           return s == null ? fallback : JSON.parse(s);
         }
-      } catch (e) { /* weiter mit RAM */ }
+      } catch (e) { this.readFail = true; return fallback; }
       return key in mem ? mem[key] : fallback;
     },
+    // Ausweich-Reste aus localStorage lesen und nach der Übernahme entfernen
+    lsGet(key) { try { const s = localStorage.getItem("feldapp:" + key); return s == null ? null : JSON.parse(s); } catch (e) { return null; } },
+    lsClear() { try { ["jobs", "outbox", "learned", "settings", "usage", "ext"].forEach((k) => localStorage.removeItem("feldapp:" + k)); } catch (e) { /* */ } },
     async set(key, value) {
-      mem[key] = value;
+      if (this.kind === "ram") { mem[key] = value; return false; }
       try {
         if (idb) {
           await new Promise((res, rej) => {
@@ -51,27 +63,28 @@
             tx.objectStore("kv").put(value, key);
             tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("abort"));
           });
-          return true;
+          mem[key] = value; return true;
         }
-        if (this.kind === "ls") { localStorage.setItem("feldapp:" + key, JSON.stringify(value)); return true; }
+        if (this.kind === "ls") { localStorage.setItem("feldapp:" + key, JSON.stringify(value)); mem[key] = value; return true; }
       } catch (e) { return false; }
       return false;
     },
     // Mehrere Schlüssel in einem Zug: in IndexedDB eine Transaktion (alles oder nichts), true erst nach dem Abschluss
     async setMany(obj) {
-      Object.assign(mem, obj);
+      if (this.kind === "ram") { Object.assign(mem, obj); return false; }
       try {
         if (idb) {
           await new Promise((res, rej) => {
             const tx = idb.transaction("kv", "readwrite"); const st = tx.objectStore("kv");
-            for (const k of Object.keys(obj)) st.put(obj[k], k);
             tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("abort"));
+            // wirft ein put (z. B. Wert nicht speicherbar), wird auch das bereits Eingereihte verworfen
+            try { for (const k of Object.keys(obj)) st.put(obj[k], k); } catch (e) { try { tx.abort(); } catch (e2) { /* */ } rej(e); }
           });
-          return true;
+          Object.assign(mem, obj); return true;
         }
         if (this.kind === "ls") {
           const old = {}; for (const k of Object.keys(obj)) old[k] = localStorage.getItem("feldapp:" + k);
-          try { for (const k of Object.keys(obj)) localStorage.setItem("feldapp:" + k, JSON.stringify(obj[k])); return true; }
+          try { for (const k of Object.keys(obj)) localStorage.setItem("feldapp:" + k, JSON.stringify(obj[k])); Object.assign(mem, obj); return true; }
           catch (e) { for (const k of Object.keys(old)) { try { if (old[k] == null) localStorage.removeItem("feldapp:" + k); else localStorage.setItem("feldapp:" + k, old[k]); } catch (e2) { /* */ } } return false; }
         }
       } catch (e) { return false; }
@@ -459,14 +472,15 @@
             const t = (e.accumulatedText != null ? e.accumulatedText
               : e.isRestarting ? (e.accumulated || cur)
               : [e.accumulated || "", cur].filter(Boolean).join(" ")).trim();
-            if (!t && e.matches === undefined) return;
+            if (!t) return; // ein leeres Endergebnis löscht den zuletzt erkannten Text nicht
             this._last = t; this._handlers && this._handlers.partial(t);
           });
           N.addListener("listeningState", (e) => {
             const h = this._handlers; if (!h) return;
-            if (e.status === "started") { this._sid = e.sessionId; if (this._active) h.state("listening"); }
+            if (e.status === "started") { if (e.sessionId != null && e.sessionId === this._oldSid) return; this._sid = e.sessionId; if (this._active) h.state("listening"); }
             if (e.status === "stopped") {
               if (e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
+              if (e.sessionId != null && this._sid == null && e.sessionId === this._oldSid) return; // „stopped“ des vorigen Versuchs
               this._finish();
             }
           });
@@ -475,6 +489,8 @@
           N.addListener("error", (e) => {
             const h = this._handlers; if (!h || !this._active) return; const c = String((e && e.code) || "").toUpperCase();
             if (e && e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
+            if (e && e.sessionId != null && this._sid == null && e.sessionId === this._oldSid) return;
+            clearTimeout(this._stopT);
             if (/^KLSRERRORDOMAIN_301$/.test(c)) { this._finish(); return; }
             const kind = /INSUFFICIENT_PERMISSIONS|PERMISSION|DENIED|NOT_?ALLOWED|^KAFASSISTANTERRORDOMAIN_(1700|201)$|^KLSRERRORDOMAIN_201$/.test(c) ? "not_granted"
               : /^(NO_MATCH|SPEECH_TIMEOUT)$|^KAFASSISTANTERRORDOMAIN_1110$/.test(c) ? "no_speech"
@@ -505,7 +521,8 @@
         return;
       }
       if (this.kind === "native") {
-        const N = this._nat; this._last = ""; this._active = true; this._sid = null; handlers.state("starting");
+        clearTimeout(this._stopT); // ein Aufräum-Timer des vorigen Versuchs darf diesen nicht beenden
+        const N = this._nat; this._last = ""; this._active = true; if (this._sid != null) this._oldSid = this._sid; this._sid = null; handlers.state("starting");
         const my = this._try = (this._try || 0) + 1; const mine = () => this._active && my === this._try; // späte Antworten eines früheren Versuchs zählen nicht
         const opts = { language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 };
         const C = window.Capacitor, android = C && C.getPlatform && C.getPlatform() === "android";
@@ -564,7 +581,7 @@
         if (this._ptt && this._nat.setPTTState) this._nat.setPTTState({ held: false }).catch(() => {});
         if (this._active && this._sid == null) this._finish(); // noch nicht gestartet: selbst beenden, das Plugin meldet dann nichts mehr
         // meldet das Plugin kein „stopped“, nach 3 s selbst aufräumen
-        else if (this._active) { clearTimeout(this._stopT); this._stopT = setTimeout(() => this._finish(), 3000); }
+        else if (this._active) { clearTimeout(this._stopT); const my = this._try; this._stopT = setTimeout(() => { if (my === this._try) this._finish(); }, 3000); }
         return this._nat.stop().catch(() => {});
       }
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }

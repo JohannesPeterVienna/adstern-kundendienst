@@ -117,7 +117,11 @@
   const job = () => S.jobs.find((j) => j.id === S.jobId);
   // Speichert alles; liefert false, wenn ein Teil nicht dauerhaft gespeichert werden konnte (Speicher voll, nur Arbeitsspeicher)
   let saveWarned = 0;
-  async function save() {
+  async function save(force) {
+    // während eines Abschlusses speichert nur der Abschluss selbst (sonst landete ein halber Abschluss im Speicher)
+    if (S.closing && !force) return false;
+    // ließ sich der vorhandene Bestand beim Start nicht lesen, wird nichts überschrieben (sonst ersetzten Beispiele die echten Einsätze)
+    if (Store.readFail) { toast(T("Die gespeicherten Einsätze ließen sich nicht lesen. Bitte die App neu starten. Bis dahin wird nichts überschrieben.")); return false; }
     const ok = await Store.setMany({ jobs: S.jobs, outbox: S.outbox, learned: S.learned, settings: S.settings, usage: S.usage, ext: S.ext });
     if (!ok && Date.now() - saveWarned > 60000) { saveWarned = Date.now(); toast(T("Speichern hat nicht geklappt. Ist der Speicher des Handys voll? Bitte unter „Mehr“ eine Sicherung speichern.")); }
     return ok;
@@ -147,7 +151,7 @@
   function nativeBack() {
     const AppP = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (!AppP) return;
-    AppP.addListener("pause", () => { stopListening(); save(); });
+    AppP.addListener("pause", () => { stopListening(); save(); saveWork(); });
     AppP.addListener("backButton", () => {
       if (S.listen) { stopListening(); return; }
       if (S.sheet) { A.closesheet(null); return; }
@@ -165,6 +169,19 @@
       if (parent === "job") { save(); go("job"); } else go(parent);
     });
   }
+  // Angefangene Eingabe (Eintrag oder neuer Einsatz) beim Wechsel in den Hintergrund sichern: beendet das System die App, kommt sie beim nächsten Start wieder
+  function saveWork() {
+    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.jobId, draft: Object.assign({}, S.draft, { rev: null }) }
+      : S.newJob && S.view === "newjob" ? { at: Date.now(), newJob: S.newJob } : null;
+    return Store.set("work", w);
+  }
+  async function restoreWork() {
+    const w = await Store.get("work", null);
+    if (!w || Date.now() - w.at > 3 * 864e5) return;
+    if (w.draft && S.jobs.some((j) => j.id === w.jobId && !j.closedAt)) { go("capture", { jobId: w.jobId, draft: w.draft }); toast(T("Der angefangene Eintrag ist wieder da.")); }
+    else if (w.newJob) { go("newjob", { newJob: w.newJob }); toast(T("Der angefangene Einsatz ist wieder da.")); }
+    Store.set("work", null);
+  }
   const isNative = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
   function go(view, extra) { Object.assign(S, { view, sheet: null, markup: null, viewer: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
 
@@ -175,6 +192,8 @@
   }
 
   /* ---------- Sprache ---------- */
+  // „Weiter“ während des Diktats: erst den letzten erkannten Text abwarten, dann prüfen
+  function afterListen() { if (S.reviewAfter) { S.reviewAfter = false; if (S.view === "capture" && S.draft) setTimeout(() => A.review(), 0); } }
   function startListening(target) {
     if (!Speech.available()) return false;
     S.listen = { target, t0: Date.now(), state: "starting" };
@@ -191,7 +210,7 @@
         S.listen.state = st;
         if (st === "idle") {
           buzz(12);
-          S.listen = null; S.partial = ""; ended();
+          S.listen = null; S.partial = ""; ended(); afterListen();
           if (reason === "not_granted") toast(T("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen."));
           else if (reason === "unavailable") { Speech.kind = "none"; toast(T("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen.")); }
         }
@@ -199,7 +218,7 @@
       },
       error: (code) => {
         if (!S.listen) return;
-        S.listen = null; S.partial = ""; paintTalk(); ended();
+        S.listen = null; S.partial = ""; paintTalk(); ended(); afterListen();
         if (code === "audio_conflict" && withAudio) { S.settings.recordAudio = false; save(); toast(T("Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen.")); }
         else if (code === "no_speech") toast(T("Nichts gehört. Taste halten und deutlich reden."));
         else if (code === "not_granted") toast(T("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen."));
@@ -259,7 +278,8 @@
   // attach = Einsatz, dessen Berichte als PDF mitgehen; docs = welche Berichtsvorlagen
   // Fingerabdruck dessen, was die Unterschrift bestätigt: ändert sich danach etwas, muss neu unterschrieben werden
   function contentKey(j) {
-    const s = JSON.stringify([j.customer, j.asset, j.issue, j.kind, j.crew, j.checklist,
+    // alles, was im PDF steht: Inhalt, Zeiten, Namen, Betrieb, Sprache
+    const s = JSON.stringify([j.customer, j.asset, j.issue, j.kind, j.crew, j.checklist, j.signer, j.arrivedAt, j.departedAt, j.leftAt, S.settings.company, S.settings.tech, P.lang,
       j.entries.map((e) => [e.id, e.type, e.text, e.component, e.place, e.fields, e.materials, e.status, (e.photos || []).map((p) => [p.data, p.marked]), (e.audio || []).length])]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
     return s.length + ":" + h.toString(36);
@@ -1048,7 +1068,7 @@
     c.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pos(e); g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke(); last = p; dirty = true; });
     const end = () => {
       if (!drawing) return; drawing = false;
-      if (dirty) { const j = job(); j.signature = c.toDataURL("image/png"); j.signedAt = new Date().toISOString(); j.sigFor = contentKey(j); save(); }
+      if (dirty) { const j = job(); if (!j.leftAt) j.leftAt = new Date().toISOString(); j.signature = c.toDataURL("image/png"); j.signedAt = new Date().toISOString(); j.sigFor = contentKey(j); save(); }
     };
     c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
   }
@@ -1102,28 +1122,38 @@
   function validBackup(d) {
     const str = (v) => v == null || typeof v === "string";
     const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
-    const media = (m) => m == null || (obj(m) && MEDIA.test(m.data || "") && (m.orig == null || MEDIA.test(m.orig)));
+    // Bilder nur als Bild, Ton nur als Ton
+    const isImg = (v) => MEDIA.test(v || "") && /^data:image\//.test(v), isAud = (v) => MEDIA.test(v || "") && /^data:audio\//.test(v);
+    const media = (m) => m == null || (obj(m) && isImg(m.data) && (m.orig == null || isImg(m.orig)));
     const medias = (l) => l == null || (Array.isArray(l) && l.length <= 500 && l.every(media));
+    const audios = (l) => l == null || (Array.isArray(l) && l.length <= 500 && l.every((a) => obj(a) && isAud(a.data)));
+    const labelled = (l) => l == null || (Array.isArray(l) && l.every((a) => obj(a) && typeof a.id === "string" && typeof a.label === "string" && str(a.unit)));
     if (!Array.isArray(d.jobs) || d.jobs.length > 5000) return false;
     if (d.outbox != null && !Array.isArray(d.outbox)) return false;
     for (const o of [d.learned, d.usage, d.settings, d.ext]) if (o != null && !obj(o)) return false;
     for (const j of d.jobs) {
       if (!obj(j) || typeof j.id !== "string" || !obj(j.customer) || !Array.isArray(j.entries)) return false;
       if (!["name", "address", "phone", "email"].every((k) => str(j.customer[k]))) return false;
-      if (!(j.signature == null || MEDIA.test(j.signature))) return false;
+      if (!(j.signature == null || isImg(j.signature))) return false;
       if (!obj(j.asset) || typeof j.asset.label !== "string" || !media(j.asset.photo)) return false;
       if (!["issue", "kind", "trade", "scheduled", "arrivedAt", "leftAt", "departedAt", "closedAt", "signer", "absentReason", "sigFor"].every((k) => str(j[k]))) return false;
       if (j.crew != null && !(Array.isArray(j.crew) && j.crew.every(obj))) return false;
       if (j.checklist != null && (!obj(j.checklist) || !obj(j.checklist.items || {}) || !Object.values(j.checklist.items || {}).every((v) => obj(v) && medias(v.photos)))) return false;
       if (j.frozen != null && (!obj(j.frozen) || !Object.values(j.frozen).every((f) => obj(f) && typeof f.name === "string" && /^data:application\/pdf;[^,]*base64,[A-Za-z0-9+/=]+$/.test(f.data || "") && f.data.split(",")[1].length % 4 === 0))) return false;
       for (const e of j.entries) {
-        if (!obj(e) || typeof e.id !== "string" || typeof e.type !== "string" || typeof e.at !== "string" || !str(e.text) || !str(e.status) || !medias(e.photos) || !medias(e.audio)) return false;
+        if (!obj(e) || typeof e.id !== "string" || typeof e.type !== "string" || typeof e.at !== "string" || !str(e.text) || !str(e.status) || !medias(e.photos) || !audios(e.audio)) return false;
         if (!(e.fields == null || (Array.isArray(e.fields) && e.fields.every((f) => obj(f) && typeof f.key === "string")))) return false;
         if (!(e.materials == null || (Array.isArray(e.materials) && e.materials.every((m) => obj(m) && typeof m.label === "string")))) return false;
         if (!(e.route == null || Array.isArray(e.route)) || !(e.log == null || Array.isArray(e.log))) return false;
       }
     }
     const ids = new Set(d.jobs.map((j) => j.id)); if (ids.size !== d.jobs.length) return false;
+    // Erweiterung (eigene Artikel und Räume) und Gelerntes: Form prüfen, sonst scheitert später die Erkennung
+    const x = d.ext || {};
+    if (!labelled(x.articles) || !labelled(x.places) || !(x.fav == null || (obj(x.fav) && Object.values(x.fav).every((v) => Array.isArray(v) && v.every((i) => typeof i === "string"))))) return false;
+    if (d.learned != null && !Object.values(d.learned).every((l) => obj(l) && typeof l.kind === "string" && typeof l.id === "string")) return false;
+    if (d.usage != null && !Object.values(d.usage).every(obj)) return false;
+    if (d.outbox != null && new Set(d.outbox.map((m) => m && m.id)).size !== d.outbox.length) return false;
     const st = d.settings || {};
     if (!["company", "tech", "officeEmail", "stockEmail", "lang", "testCond"].every((k) => str(st[k])) || !(st.theme == null || ["auto", "light", "dark", "sun"].includes(st.theme)) || !(st.recordAudio == null || typeof st.recordAudio === "boolean")) return false;
     return d.outbox == null || d.outbox.every((m) => obj(m) && typeof m.id === "string" && str(m.subject) && str(m.body) && str(m.to) && str(m.attach) && (m.docs == null || Array.isArray(m.docs)));
@@ -1147,6 +1177,38 @@
     inp.multiple = target === "draft"; photoWait = gallery ? 0 : Date.now(); inp.click();
   }
 
+  // Abschluss: PDFs einfrieren, Nachrichten einreihen, alles in einem Zug speichern; scheitert etwas, bleibt der Einsatz offen
+  async function closeJob(j, undoClose) {
+      if (j.absent) { j.signature = null; j.signedAt = null; }
+      if (!j.leftAt) j.leftAt = new Date().toISOString();
+      j.closedAt = new Date().toISOString();
+      const docs = Reports.forJob(j, P);
+      // Die unterschriebenen Berichte werden jetzt einmal erzeugt und unverändert aufbewahrt: spätere Änderungen an Name, Betrieb oder Sprache ändern sie nicht mehr
+      const frozen = {}; sigFail = false; imgFail = false;
+      try { for (const t of docs) { const uri = makePdf(j, t, true); if (!uri) break; frozen[t.id] = { name: pdfName(j, t), data: uri }; } }
+      catch (e) { /* z. B. zu wenig Arbeitsspeicher: dann gilt es als nicht erzeugt */ }
+      if (!docs.length || Object.keys(frozen).length !== docs.length || sigFail || imgFail) {
+        undoClose(); render(); toast(sigFail ? T("Die Unterschrift ließ sich nicht in den Bericht übernehmen. Bitte nochmal unterschreiben lassen.") : imgFail ? T("Ein Foto ließ sich nicht in den Bericht übernehmen. Bitte das Foto prüfen oder neu aufnehmen. Es ist noch nichts abgeschlossen.") : T("Der Bericht konnte nicht erzeugt werden. Es ist noch nichts abgeschlossen.")); return;
+      }
+      j.frozen = frozen;
+      const mats = aggregateMaterials(j.entries); const k = kindOf(j.kind);
+      const crew = Times.crew(j, P.crewRoles);
+      const crewTxt = crew.length > 1 || crew.some((p) => p.min != null) ? "\n" + T("Personal") + ": " + crew.map((p) => ((p.id === "me" ? S.settings.tech : p.name) || roleLabel(p.role)) + " (" + roleLabel(p.role) + ") " + fmtMin(Times.person(p, j, j.leftAt))).join(", ") : "";
+      const extra = docs.filter((t) => t.types).map((t) => Reports.title(j, P, t) + ": " + docSummary(j, t));
+      const body = jobHead(j) + "\n\n" + (j.departedAt ? T("Losgefahren") + " " + tFmt(j.departedAt) + " · " + T("Fahrzeit") + " " + dur(j.departedAt, j.arrivedAt) + "\n" : "") + T("Angekommen") + " " + tFmt(j.arrivedAt) + " · " + T("fertig") + " " + tFmt(j.leftAt) + " · " + T("Arbeitszeit") + " " + dur(j.arrivedAt, j.leftAt) + crewTxt +
+        (extra.length ? "\n\n" + extra.join("\n") : "") +
+        "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\n" + T("Material gesamt") + ":\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (" + T("zu bestellen") + ")" : "")).join("\n") : "") +
+        "\n\n" + (j.absent
+          ? T("Ohne Unterschrift ({who} nicht anwesend: {why}). Im Anhang als PDF: {docs}.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase(), why: (j.absentReason || "").trim(), docs: docs.map((t) => Reports.title(j, P, t)).join(", ") })
+          : T("Unterschrieben von {who} um {t}. Im Anhang als PDF: {docs}.", { who: j.signer || P.labels.customer, t: tFmt(j.signedAt), docs: docs.map((t) => Reports.title(j, P, t)).join(", ") }));
+      queue("buero", k.report + ": " + j.customer.name + " · " + T("zur Verrechnung"), body, j.id, j.id, docs.map((t) => t.id));
+      const cust = toCust(j);
+      if (cust) queueCustomer(j, k, docs);
+      const ok = await save(true);
+      if (!ok) { undoClose(); render(); toast(T("Abschluss nicht gespeichert. Ist der Speicher des Handys voll? Es ist noch nichts abgeschlossen.")); return; }
+      go("job");
+      toast(T("{x} liegt im Postausgang", { x: k.report }) + (cust ? " · " + T("für Büro und {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) : ""));
+  }
   /* ---------- Teilen, Kopieren, PDF ---------- */
   // App aus dem Store (Capacitor): Teilen über das Teilen-Menü des Handys, Dateien vorher in den Cache schreiben
   const nativeShare = () => { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Share && C.Plugins.Filesystem ? C.Plugins : null; };
@@ -1162,10 +1224,17 @@
     catch (e) { const a = new Error(e && e.message); a.name = /cancel/i.test(String(e && e.message)) ? "AbortError" : "Error"; throw a; }
   }
   // Kopien, die nur zum Teilen angelegt wurden, und (Android) Originale der Kamera-App wieder entfernen. Fehler sind hier egal
-  async function clearFiles(all) {
-    const N = isNative() && window.Capacitor.Plugins.Filesystem; if (!N) return;
-    try { await N.rmdir({ path: "teilen", directory: "CACHE", recursive: true }); } catch (e) { /* nichts da */ }
-    if (all || window.Capacitor.getPlatform() === "android") { try { await N.rmdir({ path: "Pictures", directory: "EXTERNAL", recursive: true }); } catch (e) { /* nichts da */ } }
+  // liefert false, wenn ein vorhandener Ordner nicht entfernt werden konnte
+  async function clearFiles() {
+    const N = isNative() && window.Capacitor.Plugins.Filesystem; if (!N) return true;
+    const rm = async (path, directory) => {
+      try { await N.stat({ path, directory }); } catch (e) { return true; } // nicht vorhanden
+      try { await N.rmdir({ path, directory, recursive: true }); return true; } catch (e) { return false; }
+    };
+    let ok = await rm("teilen", "CACHE");
+    // nur Android: Originale der Kamera-App im app-eigenen Bilderordner (auf iOS wäre EXTERNAL der Dokumente-Ordner)
+    if (window.Capacitor.getPlatform() === "android") ok = (await rm("Pictures", "EXTERNAL")) && ok;
+    return ok;
   }
   function canShare() { return !window.claude && (!!navigator.share || !!nativeShare()); }
   async function copy(text) {
@@ -1201,7 +1270,7 @@
     if (j.closedAt && j.frozen) return null;
     const blob = makePdf(j, t); return blob ? { blob, name: pdfName(j, t) } : null;
   }
-  let sigFail = false;
+  let sigFail = false, imgFail = false;
   function makePdf(j, tpl, asUri) {
     tpl = tpl || Reports.forJob(j, P)[0];
     const J = window.jspdf && window.jspdf.jsPDF;
@@ -1223,11 +1292,12 @@
     const brandA = css.getPropertyValue("--brand-a").trim() || INK, brandB = css.getPropertyValue("--brand-b").trim() || MUTED;
     const txt = (s, size, bold, color) => {
       doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size || 10); doc.setTextColor(color || INK);
-      const lines = doc.splitTextToSize(String(s), CW); need(lines.length * (size || 10) * 0.42 + 1);
-      doc.text(lines, M, y + (size || 10) * 0.35); y += lines.length * (size || 10) * 0.42 + 1.5;
+      // zeilenweise, damit auch ein sehr langer Absatz auf der nächsten Seite weitergeht statt unten abgeschnitten zu werden
+      const lines = doc.splitTextToSize(String(s), CW), lh = (size || 10) * 0.42;
+      lines.forEach((l) => { need(lh + 1); doc.text(l, M, y + (size || 10) * 0.35); y += lh; }); y += 1.5;
     };
     const rule = () => { need(4); doc.setDrawColor("#d5dae2"); doc.line(M, y, W - M, y); y += 4; };
-    const kv = (pairs) => pairs.forEach(([a, b]) => { need(6); doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(MUTED); doc.text(a, M, y + 3.5); doc.setTextColor(INK); const l = doc.splitTextToSize(String(b), CW - 45); doc.text(l, M + 45, y + 3.5); y += l.length * 4.3 + 1.2; });
+    const kv = (pairs) => pairs.forEach(([a, b]) => { need(6); doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(MUTED); doc.text(a, M, y + 3.5); doc.setTextColor(INK); doc.splitTextToSize(String(b), CW - 45).forEach((l, i) => { if (i) need(4.3); doc.setTextColor(INK); doc.text(l, M + 45, y + 3.5); y += 4.3; }); y += 1.2; });
     const h2 = (s) => { rule(); need(14); txt(s, 13, true); };
     // Belegfotos klein in einer Reihe (z. B. zu einem Checklisten-Punkt), Seitenverhältnis bleibt
     const imgRow = (list) => {
@@ -1237,7 +1307,7 @@
       list.forEach((p) => {
         const r = p.w && p.h ? p.h / p.w : 0.75; let w = BW, h = BW * r; if (h > BH) { h = BH; w = BH / r; }
         if (x + w > W - M) { y += BH + gap; x = M + 6; need(BH + gap); }
-        try { doc.addImage(p.data, "JPEG", x, y, w, h); } catch (e) { /* Bild überspringen */ }
+        try { doc.addImage(p.data, "JPEG", x, y, w, h); } catch (e) { imgFail = true; }
         x += w + gap;
       });
       y += BH + gap;
@@ -1336,7 +1406,7 @@
           const w = ratio * pw > boxH ? boxH / ratio : pw, h = w * ratio;
           if (i % cols === 0) need(rowH(i) + gap);
           const x = M + (i % cols) * (pw + gap) + (pw - w) / 2;
-          try { doc.addImage(p.data, "JPEG", x, y, w, h); } catch (e) { /* Bild überspringen */ }
+          try { doc.addImage(p.data, "JPEG", x, y, w, h); } catch (e) { imgFail = true; }
           if (i % cols === cols - 1 || i === photos.length - 1) y += rowH(i - (i % cols)) + gap;
         });
       },
@@ -1366,16 +1436,18 @@
         rule(); need(56);
         if (tpl.confirm) txt(tpl.confirm, 9.5, false, MUTED);
         txt(T("Unterschrift {who}", { who: P.labels.customer }), 11, true);
-        if (j.absent && !j.signature) { txt(T("{who} nicht anwesend – ohne Bestätigung.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }), 10.5, true); if (j.absentReason) txt(T("Grund") + ": " + j.absentReason, 9.5, false, MUTED); return; }
-        if (j.signature) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) { sigFail = true; } y += 31; }
+        if (j.absent) { txt(T("{who} nicht anwesend – ohne Bestätigung.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }), 10.5, true); if (j.absentReason) txt(T("Grund") + ": " + j.absentReason, 9.5, false, MUTED); return; }
+        // vor dem Abschluss nur eine Unterschrift, die genau zu diesem Inhalt gehört
+        const sigOk = j.signature && (j.closedAt || j.sigFor === contentKey(j));
+        if (sigOk) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) { sigFail = true; } y += 31; }
         else y += 20;
         doc.setDrawColor(INK); doc.line(M, y, M + 80, y); y += 4;
-        txt((j.signer || "") + (j.signedAt ? " · " + dShort(j.signedAt) + " " + tFmt(j.signedAt) : ""), 9.5, false, MUTED);
+        txt((j.signer || "") + (sigOk && j.signedAt ? " · " + dShort(j.signedAt) + " " + tFmt(j.signedAt) : ""), 9.5, false, MUTED);
       },
     };
     Reports.sections(j, P, tpl).forEach((id) => { if (sec[id]) sec[id](); });
     const n = doc.getNumberOfPages();
-    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(MUTED); doc.text(title + " · " + j.customer.name + " · " + T("Erstellt mit {x}", { x: brandName() }) + " · " + T("Seite {i}/{n}", { i, n }), M, 297 - 8); }
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(MUTED); doc.text((j.closedAt ? "" : T("ENTWURF – noch nicht abgeschlossen") + " · ") + title + " · " + j.customer.name + " · " + T("Erstellt mit {x}", { x: brandName() }) + " · " + T("Seite {i}/{n}", { i, n }), M, 297 - 8); }
     return asUri ? doc.output("datauristring") : doc.output("blob");
   }
   // Excel in Österreich/Deutschland erwartet „;“, im englischen Raum „,“
@@ -1396,7 +1468,7 @@
       const j = S.jobs.find((x) => x.id === (el.dataset.id || S.jobId));
       const type = el.dataset.type || kindOf(j.kind).firstEntry || P.entryTypes[0].id;
       // m = Feldtest-Messung: ab diesem Tipp bis „Passt“
-      go("capture", { jobId: j.id, draft: { type, photos: [], text: "", m: { t0: Date.now(), taps: 1 } } });
+      go("capture", { jobId: j.id, draft: Object.assign({ type, photos: [], text: "" }, isNative() ? {} : { m: { t0: Date.now(), taps: 1 } }) });
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
     photo: () => pickPhoto("draft"),
@@ -1429,6 +1501,7 @@
     backcapture: () => go("capture"),
     review: () => {
       const d = S.draft;
+      if (S.listen && S.listen.target === "draft") { S.reviewAfter = true; stopListening(); return; }
       // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen
       if (!(d.rev && d.revFor === d.text + "\u0000" + d.type)) {
         const ex = readDraft(d);
@@ -1516,14 +1589,16 @@
     saveentry: () => {
       const d = S.draft, r = d.rev, j = job();
       if (S.closing) return;
-      const outBefore = S.outbox.slice(), firstArrive = !j.arrivedAt;
+      // nach der Prüfung kam noch Text dazu (spätes Diktat): erst neu prüfen, sonst passen Text und Felder nicht zusammen
+      if (!r || d.revFor !== d.text + "\u0000" + d.type) { A.review(); toast(T("Der Text hat sich noch geändert. Bitte die Angaben nochmal prüfen.")); return; }
+      const outBefore = S.outbox.slice(), firstArrive = !j.arrivedAt, useBefore = JSON.stringify(S.usage);
       const miss = missingReq(d);
       if (miss.length) {
         const lab = (k) => (k === "material" ? T("Material") : fieldDef(k).label);
         toast(T("Bitte noch eintragen: {x}", { x: miss.map(lab).join(", ") })); render(); return;
       }
       const now = new Date().toISOString();
-      const metrics = d.m && !isNative() ? { ms: Date.now() - d.m.t0, taps: d.m.taps, cond: S.settings.testCond || "normal", theme: S.settings.theme || "auto" } : null;
+      const metrics = d.m ? { ms: Date.now() - d.m.t0, taps: d.m.taps, cond: S.settings.testCond || "normal", theme: S.settings.theme || "auto" } : null;
       const e = { id: uid(), at: now, by: S.settings.tech || "", type: d.type, photos: d.photos, audio: d.audio || [], text: d.text, component: r.component, place: r.place || null, fields: fieldOrder(typeOf(d.type), r.fields), materials: r.materials, status: r.status, route: r.route.slice(), log: [{ at: now, s: r.status, by: S.settings.tech || "" }], metrics };
       j.entries.push(e);
       countUse("component", r.component && r.component.id); countUse("place", r.place && r.place.id);
@@ -1536,12 +1611,12 @@
         queue(to, subj, body, j.id);
       });
       S.closing = true;
-      save().then((ok) => {
+      save(true).then((ok) => {
         S.closing = false;
         if (!ok) {
           // nichts übernehmen: Eintrag und Nachrichten wieder heraus, der Entwurf bleibt offen
           const i = j.entries.indexOf(e); if (i >= 0) j.entries.splice(i, 1);
-          S.outbox = outBefore;
+          S.outbox = outBefore; S.usage = JSON.parse(useBefore);
           if (firstArrive) j.arrivedAt = null;
           render(); toast(T("Nicht gespeichert. Ist der Speicher des Handys voll? Der Eintrag bleibt offen.")); return;
         }
@@ -1553,8 +1628,8 @@
       const j = job(), i = +el.dataset.i; const [e] = j.entries.splice(i, 1); save(); render();
       undoFn = () => { j.entries.splice(i, 0, e); save(); render(); }; toast(T("Eintrag gelöscht"), true);
     },
-    depart: () => { const j = job(); j.departedAt = new Date().toISOString(); save(); render(); },
-    arrive: () => { const j = job(); j.arrivedAt = new Date().toISOString(); save(); render(); },
+    depart: () => stamp("departedAt"),
+    arrive: () => stamp("arrivedAt"),
     resolve: (el) => setStatus(el.dataset.j, +el.dataset.i, "erledigt"),
     reopen: (el) => setStatus(el.dataset.j, +el.dataset.i, "offen"),
     eflt: (el) => { S.entryFilter = el.dataset.f; render(); },
@@ -1616,20 +1691,24 @@
     import2: async () => {
       const d = S.importData;
       const old = { jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, settings: Object.assign({}, S.settings), ext: S.ext };
-      S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; S.usage = d.usage || {}; Object.assign(S.settings, d.settings || {});
-      if (d.ext) { S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, d.ext); applyExt(); }
       S.importData = null;
-      // Store-Fassungen bewahren keinen Originalton auf: Tonaufnahmen aus einer Web-Sicherung werden nicht übernommen
-      if (isNative()) S.jobs.forEach((j) => j.entries.forEach((e) => { e.audio = []; }));
-      // Probelauf: jede Ansicht muss sich mit dem neuen Bestand aufbauen lassen, sonst bleibt der alte
+      // Probelauf: jede Ansicht muss sich mit dem neuen Bestand aufbauen lassen und die Erkennung laufen, sonst bleibt der alte
       const keepJob = S.jobId;
-      try { vToday(); vOutbox(); for (const j of S.jobs) { S.jobId = j.id; vJob(); } S.jobId = keepJob; }
+      try {
+        S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; S.usage = d.usage || {}; S.settings = Object.assign({}, old.settings, d.settings || {});
+        if (d.ext) S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, d.ext);
+        applyExt();
+        // Store-Fassungen bewahren keinen Originalton auf: Tonaufnahmen aus einer Web-Sicherung werden nicht übernommen
+        if (isNative()) S.jobs.forEach((j) => j.entries.forEach((e) => { e.audio = []; }));
+        Object.keys(S.learned).slice(0, 50).forEach((w) => extract(w + " 1,5", P, { learned: S.learned }));
+        vToday(); vOutbox(); vSettings(); for (const j of S.jobs) { S.jobId = j.id; vJob(); } S.jobId = keepJob;
+      }
       catch (e) { S.jobId = keepJob; Object.assign(S, old); applyExt(); render(); toast(T("Diese Datei ist keine gültige Sicherung dieser App.")); return; }
       // klappt das Speichern nicht, bleibt der bisherige Bestand
       if (!(await save())) { Object.assign(S, old); applyExt(); await save(); render(); toast(T("Sicherung konnte nicht gespeichert werden. Der bisherige Stand bleibt.")); return; }
       go("today"); toast(T("Sicherung eingespielt"));
     },
-    leave: () => { const j = job(); j.leftAt = new Date().toISOString(); save(); render(); },
+    leave: () => stamp("leftAt"),
     checklist: () => go("checklist"),
     checkset: (el) => {
       const j = job(); const id = el.dataset.item; const cur = j.checklist.items[id] || {};
@@ -1668,37 +1747,11 @@
       // Vorher-Stand, falls Erzeugen oder Speichern scheitert: dann bleibt alles, wie es war
       const before = { signature: j.signature, signedAt: j.signedAt, leftAt: j.leftAt, closedAt: j.closedAt, frozen: j.frozen, outbox: S.outbox.slice() };
       const undoClose = () => { Object.assign(j, { signature: before.signature, signedAt: before.signedAt, leftAt: before.leftAt, closedAt: before.closedAt, frozen: before.frozen }); S.outbox = before.outbox; };
-      if (j.absent) { j.signature = null; j.signedAt = null; }
-      if (!j.leftAt) j.leftAt = new Date().toISOString();
-      j.closedAt = new Date().toISOString();
-      const docs = Reports.forJob(j, P);
-      // Die unterschriebenen Berichte werden jetzt einmal erzeugt und unverändert aufbewahrt: spätere Änderungen an Name, Betrieb oder Sprache ändern sie nicht mehr
-      const frozen = {}; sigFail = false;
-      try { for (const t of docs) { const uri = makePdf(j, t, true); if (!uri) break; frozen[t.id] = { name: pdfName(j, t), data: uri }; } }
-      catch (e) { /* z. B. zu wenig Arbeitsspeicher: dann gilt es als nicht erzeugt */ }
-      if (!docs.length || Object.keys(frozen).length !== docs.length || sigFail) {
-        undoClose(); render(); toast(sigFail ? T("Die Unterschrift ließ sich nicht in den Bericht übernehmen. Bitte nochmal unterschreiben lassen.") : T("Der Bericht konnte nicht erzeugt werden. Es ist noch nichts abgeschlossen.")); return;
-      }
-      j.frozen = frozen;
-      const mats = aggregateMaterials(j.entries); const k = kindOf(j.kind);
-      const crew = Times.crew(j, P.crewRoles);
-      const crewTxt = crew.length > 1 || crew.some((p) => p.min != null) ? "\n" + T("Personal") + ": " + crew.map((p) => ((p.id === "me" ? S.settings.tech : p.name) || roleLabel(p.role)) + " (" + roleLabel(p.role) + ") " + fmtMin(Times.person(p, j, j.leftAt))).join(", ") : "";
-      const extra = docs.filter((t) => t.types).map((t) => Reports.title(j, P, t) + ": " + docSummary(j, t));
-      const body = jobHead(j) + "\n\n" + (j.departedAt ? T("Losgefahren") + " " + tFmt(j.departedAt) + " · " + T("Fahrzeit") + " " + dur(j.departedAt, j.arrivedAt) + "\n" : "") + T("Angekommen") + " " + tFmt(j.arrivedAt) + " · " + T("fertig") + " " + tFmt(j.leftAt) + " · " + T("Arbeitszeit") + " " + dur(j.arrivedAt, j.leftAt) + crewTxt +
-        (extra.length ? "\n\n" + extra.join("\n") : "") +
-        "\n\n" + j.entries.map(entryText).join("\n\n") + (mats.length ? "\n\n" + T("Material gesamt") + ":\n" + mats.map((m) => "• " + fmtQty(m.qty) + " " + m.unit + " " + m.label + (m.open ? " (" + T("zu bestellen") + ")" : "")).join("\n") : "") +
-        "\n\n" + (j.absent
-          ? T("Ohne Unterschrift ({who} nicht anwesend: {why}). Im Anhang als PDF: {docs}.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase(), why: (j.absentReason || "").trim(), docs: docs.map((t) => Reports.title(j, P, t)).join(", ") })
-          : T("Unterschrieben von {who} um {t}. Im Anhang als PDF: {docs}.", { who: j.signer || P.labels.customer, t: tFmt(j.signedAt), docs: docs.map((t) => Reports.title(j, P, t)).join(", ") }));
-      queue("buero", k.report + ": " + j.customer.name + " · " + T("zur Verrechnung"), body, j.id, j.id, docs.map((t) => t.id));
-      const cust = toCust(j);
-      if (cust) queueCustomer(j, k, docs);
+      // gesperrt ab hier: kein zweiter Abschluss, kein Zwischenspeichern eines halben Abschlusses (z. B. beim Wechsel in den Hintergrund)
       S.closing = true;
-      const ok = await save();
-      S.closing = false;
-      if (!ok) { undoClose(); render(); toast(T("Abschluss nicht gespeichert. Ist der Speicher des Handys voll? Es ist noch nichts abgeschlossen.")); return; }
-      go("job");
-      toast(T("{x} liegt im Postausgang", { x: k.report }) + (cust ? " · " + T("für Büro und {who}", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }) : ""));
+      try { await closeJob(j, undoClose); }
+      catch (e) { undoClose(); render(); toast(T("Der Bericht konnte nicht erzeugt werden. Es ist noch nichts abgeschlossen.")); }
+      finally { S.closing = false; }
     },
     tocust: () => { const j = job(); j.toCustomer = !toCust(j); save(); render(); },
     sendmsg: async (el) => {
@@ -1757,11 +1810,17 @@
     reset1: () => { S.confirmReset = true; render(); },
     reset0: () => { S.confirmReset = false; render(); },
     reset2: async () => {
-      S.jobs = seed(); S.outbox = []; S.learned = {}; S.usage = {}; S.confirmReset = false;
+      // erst speichern, dann Dateien löschen: scheitert das Speichern, bleibt alles, wie es war
+      const old = { jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, ext: S.ext, settings: S.settings };
+      S.confirmReset = false;
+      S.jobs = seed(); S.outbox = []; S.learned = {}; S.usage = {};
       S.ext = { articles: [], places: [], fav: { article: [], place: [] } }; applyExt();
-      S.settings = Object.assign(S.settings, { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, speechInfo: false });
-      await clearFiles(true);
-      const ok = await save(); go("today"); toast(ok ? T("Alles gelöscht, Beispieldaten geladen") : T("Speichern hat nicht geklappt. Ist der Speicher des Handys voll? Bitte unter „Mehr“ eine Sicherung speichern."));
+      // nur Sprache und Anzeige bleiben
+      S.settings = { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: old.settings.theme || "auto", testCond: "normal", lang: old.settings.lang };
+      if (!(await save())) { Object.assign(S, old); applyExt(); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
+      Object.assign(S, { draft: null, newJob: null, plate: null, importData: null, jobId: null, extNew: { article: "", articleUnit: "", place: "" } });
+      const filesOk = await clearFiles(true);
+      go("today"); toast(filesOk ? T("Alles gelöscht, Beispieldaten geladen") : T("Daten gelöscht. Einige Dateien zum Teilen ließen sich nicht entfernen; die App versucht es beim nächsten Start wieder."));
     },
     newjob: () => {
       const tr = (P.trades || [])[0] || null;
@@ -1781,9 +1840,22 @@
       const n = S.newJob; if (!n.name.trim()) { toast(T("Bitte den Namen des Kunden eintragen.")); return; }
       const c = comp(n.component);
       const j = { id: uid(), kind: n.kind, trade: n.trade || c.trade || null, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim(), email: (n.email || "").trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
-      S.jobs.push(j); save(); go("job", { jobId: j.id, newJob: null });
+      S.jobs.push(j);
+      save().then((ok) => {
+        if (!ok) { S.jobs.splice(S.jobs.indexOf(j), 1); render(); toast(T("Nicht gespeichert. Ist der Speicher des Handys voll? Die Eingaben bleiben stehen.")); return; }
+        go("job", { jobId: j.id, newJob: null });
+      });
     },
   };
+  // Zeitstempel: der erste Tipp setzt die Zeit; ist schon eine da, überschreibt erst ein zweiter Tipp (versehentliches Tippen ändert keine abrechenbare Zeit)
+  let stampArmed = null;
+  function stamp(k) {
+    const j = job(); const now = Date.now();
+    if (j[k] && !(stampArmed && stampArmed.k === k && stampArmed.id === j.id && now - stampArmed.t < 4000)) {
+      stampArmed = { k, id: j.id, t: now }; toast(T("Steht schon auf {t}. Nochmal tippen setzt die Zeit auf jetzt.", { t: tFmt(j[k]) })); return;
+    }
+    stampArmed = null; j[k] = new Date().toISOString(); save(); render();
+  }
   function curMat() { return S.sheet.kind === "material" ? S.draft.rev.materials[S.sheet.i] : S.sheet.tmp; }
   // Status eines Eintrags ändern; jeder Wechsel kommt mit Zeit und Name in den Verlauf
   function setStatus(jobId, i, s) {
@@ -1936,6 +2008,9 @@
   function usePack(l) {
     const np = PACKS[l]; if (!np) return;
     const oldCompany = P.labels.company;
+    // unberührt = genau wie das Beispiel der bisherigen Sprache (ohne Termin); alles andere bleibt, wie es ist
+    const oldFresh = demoJobs(), plain = (j) => JSON.stringify(Object.assign({}, j, { scheduled: null, entries: (j.entries || []).length }));
+    const untouched = (j) => { const o = oldFresh.find((x) => x.id === j.id); return !!o && plain(j) === plain(Object.assign({ entries: [] }, o)); };
     P = np; baseOf(P);
     window.I18N.set(l); window.Core.setLang(l); window.I18N.remember(l);
     S.settings.lang = l;
@@ -1944,7 +2019,7 @@
     // Beispiel-Einsätze, an denen noch nichts gemacht wurde, in der neuen Sprache
     const fresh = demoJobs();
     S.jobs = S.jobs.map((j) => {
-      const f = j.demo && !j.entries.length && !j.arrivedAt && !j.closedAt && fresh.find((x) => x.id === j.id);
+      const f = j.demo && !j.entries.length && !j.arrivedAt && !j.closedAt && untouched(j) && fresh.find((x) => x.id === j.id);
       return f ? Object.assign({ entries: [] }, f, { scheduled: j.scheduled }) : j;
     });
   }
@@ -1959,6 +2034,16 @@
     S.usage = await Store.get("usage", {});
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
     S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, await Store.get("ext", {}));
+    if (Store.readFail) toast(T("Die gespeicherten Einsätze ließen sich nicht lesen. Bitte die App neu starten. Bis dahin wird nichts überschrieben."));
+    // Einsätze und Nachrichten, die bei einem früheren Speicherproblem nur im Browser-Speicher landeten, übernehmen
+    if (Store.lsLeft && !Store.readFail) {
+      const lj = Store.lsGet("jobs"), lo = Store.lsGet("outbox");
+      let n = 0;
+      if (Array.isArray(lj)) lj.forEach((j) => { if (j && j.id && !j.demo && !S.jobs.some((x) => x.id === j.id)) { S.jobs.push(j); n++; } });
+      if (Array.isArray(lo)) lo.forEach((m) => { if (m && m.id && !S.outbox.some((x) => x.id === m.id)) S.outbox.push(m); });
+      if (await save()) Store.lsClear();
+      if (n) toast(T("{n} Einsätze aus dem Ausweichspeicher übernommen.", { n }));
+    }
     applyExt();
     applyTheme();
     // Beispiel-Einsätze aus einer älteren Version um neue Beispielfelder und -einsätze ergänzen
@@ -1978,7 +2063,8 @@
     await Speech.init();
     render();
     nativeBack();
-    clearFiles(false);
+    if (isNative()) await restoreWork();
+    clearFiles();
     // nicht in der App aus dem Store: dort kommt jede neue Version mit dem Update, ein Cache würde die alte zeigen
     if ("serviceWorker" in navigator && !window.claude && location.protocol === "https:" && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
