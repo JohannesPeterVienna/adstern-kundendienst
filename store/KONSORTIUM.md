@@ -333,3 +333,18 @@ Codex: 85/85 Tests, die neun 5n-Fälle bestätigt behoben, „FREIGABE: nein“ 
 | 5o.6 | ALT | „eine Stunde dreißig Minuten“ ergibt 60 min | Zahlwörter 13–19 und Zehner bis 100 im Pack ergänzt |
 
 Alle Fälle als Tests (85/85), Browser-Abläufe ohne Fehler.
+
+### Lauf 5p – fünfzehnte Nachprüfung an frischer Kopie, Stand c99259e (01.12.2026)
+Codex: 85/85 Tests, die sechs 5o-Fälle bestätigt behoben, „FREIGABE: nein“ (zwei Blocker NEU, vier SOLLTE). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5p/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5p.1 | NEU | „55, Rücklauf 42 Grad, nach zehn Minuten 40 Grad“ im Vorlauf ergibt 40 | Abschnittsgrenzen werden im vollständigen Text bestimmt (andere Feldnamen und erkannte Feldangaben), erst dann werden Zahlen bewertet |
+| 5p.2 | NEU | „Jetzt dicht, vorher undicht …“ setzt Status auf offen | Status aus gesprochenem Katalogwert nur, wenn keine gegenteilige Auswahl im selben Satz vorkommt |
+| 5p.3 | NEU | Textfeldgrenzen („… am Rücklauf von Heizkreis zwei“ abgeschnitten; „Wasser, Druckverlust 15 Millibar“ zu lang) | Ortsangaben („am/an/im … <Feldwort>“) sind keine Grenze; erkannte Feldwörter (Synonyme) sind Grenzen |
+| 5p.4 | NEU | „Prüfdruck am Vorlauf sechs bar“ bleibt unklar | durch Ortsangaben-Regel behoben |
+| 5p.5 | ALT | „eine Stunde fünfundvierzig Minuten“ = 60 min; „30 oder 45 Minuten“ = 30 | zusammengesetzte Zahlwörter 21–99 im Pack; zwei Dauern mit eigener Einheit = unklar |
+| 5p.6 | ALT | „Kein messbarer Druckabfall …“ ergibt 6 bar | Nullangaben mit „messbar/spürbar“ ergänzt |
+| 5p.7 | ALT | „Arbeitszeit eine Stunde, Prüfdauer eine halbe Stunde“ | zurückgestellt: Zuordnung von zwei Dauern in einem Satz ist eine Parser-Erweiterung; der Prüfschritt zeigt den Wert vor dem Speichern |
+
+Tests 85/85 (alle Fälle außer 5p.2 und 5p.7 als Testfälle; 5p.2 im Browser-Ablauf), Browser-Abläufe ohne Fehler.

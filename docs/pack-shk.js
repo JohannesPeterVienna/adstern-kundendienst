@@ -177,7 +177,7 @@ window.PACK = {
       { value: "Inertgas", syn: ["inertgas", "stickstoff", "formiergas"] },
     ] },
     { key: "druckabfall", label: "Druckabfall", unit: "bar", types: ["druckprobe"], pattern: "(?:druckabfall|abfall|druckverlust)\\D{0,12}?(\\d+(?:[.,]\\d+)?)\\s*(?:m?bar|millibar)?",
-      altUnits: [{ unit: "mbar", words: ["mbar", "millibar"] }], zero: ["kein druckabfall", "keinen druckabfall", "ohne druckabfall", "kein abfall", "druck gehalten", "druck hält", "hält den druck"] },
+      altUnits: [{ unit: "mbar", words: ["mbar", "millibar"] }], zero: ["kein messbarer druckabfall", "keinen messbaren druckabfall", "kein spürbarer druckabfall", "kein druckabfall", "keinen druckabfall", "ohne druckabfall", "kein abfall", "druck gehalten", "druck hält", "hält den druck"] },
     { key: "pruefdruck", label: "Prüfdruck", unit: "bar", types: ["druckprobe"], pattern: "(\\d+(?:[.,]\\d+)?)\\s*(?:m?bar|millibar)", altUnits: [{ unit: "mbar", words: ["mbar", "millibar"] }] },
     { key: "pruefzeit", label: "Prüfdauer", unit: "min", types: ["druckprobe"], kind: "duration" },
     { key: "ergebnis", label: "Ergebnis", types: ["druckprobe"], options: [
@@ -212,7 +212,10 @@ window.PACK = {
     parts: ["vormittag", "nachmittag", "früh", "abend", "mittag"],
   },
 
-  numberWords: { "ein": 1, "eine": 1, "einen": 1, "eins": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16, "siebzehn": 17, "achtzehn": 18, "neunzehn": 19, "zwanzig": 20, "dreißig": 30, "dreissig": 30, "vierzig": 40, "fünfzig": 50, "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90, "hundert": 100 },
+  numberWords: { "ein": 1, "eine": 1, "einen": 1, "eins": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16, "siebzehn": 17, "achtzehn": 18, "neunzehn": 19, "zwanzig": 20, "dreißig": 30, "dreissig": 30, "vierzig": 40, "fünfzig": 50, "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90, "hundert": 100,
+    // zusammengesetzt: einundzwanzig … neunundneunzig
+    ...Object.fromEntries([["ein", 1], ["zwei", 2], ["drei", 3], ["vier", 4], ["fünf", 5], ["sechs", 6], ["sieben", 7], ["acht", 8], ["neun", 9]].flatMap(([e, n]) =>
+      [["zwanzig", 20], ["dreißig", 30], ["dreissig", 30], ["vierzig", 40], ["fünfzig", 50], ["sechzig", 60], ["siebzig", 70], ["achtzig", 80], ["neunzig", 90]].map(([z, m]) => [e + "und" + z, n + m]))) },
 
   // Checklisten. for: Bauteile, zu denen sie gehört. kinds: nur bei diesen Einsatzarten.
   // photo: true = Foto-Pflicht, der Punkt gilt erst mit Foto als belegt.
