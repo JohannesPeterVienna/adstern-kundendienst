@@ -502,7 +502,7 @@
             if (e && e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
             if (e && e.sessionId != null && this._sid == null && e.sessionId === this._oldSid) return;
             clearTimeout(this._stopT);
-            if (/^KLSRERRORDOMAIN_301$/.test(c)) { this._finish(); return; }
+            if (/^KLSRERRORDOMAIN_301$/.test(c)) { this._finish(!this._userStop); return; } // 301 nach Nutzerstopp: normales Ende; sonst Abbruch
             const kind = /INSUFFICIENT_PERMISSIONS|PERMISSION|DENIED|NOT_?ALLOWED|^KAFASSISTANTERRORDOMAIN_(1700|201)$|^KLSRERRORDOMAIN_201$/.test(c) ? "not_granted"
               : /^(NO_MATCH|SPEECH_TIMEOUT)$|^KAFASSISTANTERRORDOMAIN_1110$/.test(c) ? "no_speech"
               : /^(AUDIO|RECOGNIZER_BUSY)$/.test(c) ? "audio_conflict"
@@ -575,13 +575,15 @@
         else if (Date.now() - this._t0 > 4000) localStorage.setItem("feldapp-sprache-leer", String((+localStorage.getItem("feldapp-sprache-leer") || 0) + 1));
       } catch (e) { /* ohne Speicher: nichts merken */ }
     },
-    _finish() {
+    // cut: Sitzung endete ohne Stopp durch den Nutzer – der letzte Stand ist nur ein Zwischenstand
+    _finish(cut) {
       clearTimeout(this._stopT); this._noteModern(); if (!this._active) return;
       this._active = false; const h = this._handlers, t = this._last; this._last = "";
-      if (h) { h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
+      if (h) { h.partial(""); if (t) h.final(" " + t, !!cut); h.state("idle", "stopped"); }
     },
     // muss synchron aus einem Tipp heraus aufgerufen werden
     start(handlers, lang, hints) {
+      this._userStop = false;
       this._handlers = handlers;
       if (this.kind === "dictation") {
         this._dict.start().catch((err) => handlers.error(err && err.code || "upstream_error"));
@@ -660,6 +662,7 @@
     stop() {
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
       if (this.kind === "native" && this._nat) {
+        this._userStop = true;
         if (this._ptt && this._nat.setPTTState) this._nat.setPTTState({ held: false }).catch(() => {});
         if (this._active && this._sid == null) this._finish(); // noch nicht gestartet: selbst beenden, das Plugin meldet dann nichts mehr
         // meldet das Plugin kein „stopped“, nach 3 s selbst aufräumen

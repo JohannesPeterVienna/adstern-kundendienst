@@ -307,7 +307,7 @@
     } else if (target === "field" && S.draft && S.sheet && S.sheet === ref) {
       applyFieldSpeech(text.trim(), cut);
     } else if (target === "check") {
-      applyChecklistSpeech(text);
+      if (cut) toast(T("Wert nicht eindeutig. Bitte prüfen.")); else applyChecklistSpeech(text); // abgebrochen: Werte und Bewertungen bleiben
     } else if (target === "plate" && S.plate && S.plate === ref) {
       S.plate.text = ((S.plate.text || "") + " " + text).trim();
       recognizePlate(); render();
@@ -824,9 +824,9 @@
   }
   function applyFieldSpeech(text, cut) {
     const sh = S.sheet, r = S.draft.rev, j = job();
-    // Sitzung brach ab (cut): nur ein Zwischenstand. Nichts übernehmen, Status bleibt; im Feld steht der Zwischenstand sichtbar zur Prüfung
+    // Sitzung brach ab (cut): nur ein Zwischenstand. Nichts übernehmen, Wert und Status bleiben; das Feld wird zur Prüfung markiert
     if (cut) {
-      if (sh.kind === "field") { const f = r.fields[sh.i], vis = document.getElementById("fv"); sh.heard = true; sh.unclear = true; f.sure = false; sh.typed = text; if (vis) vis.value = text; }
+      if (sh.kind === "field") { sh.heard = true; sh.unclear = true; r.fields[sh.i].sure = false; } // Eingabefeld und bisheriger Wert bleiben unverändert
       toast(T("Wert nicht eindeutig. Bitte prüfen.")); return;
     }
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });

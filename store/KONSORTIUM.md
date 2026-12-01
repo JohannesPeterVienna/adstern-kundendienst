@@ -571,3 +571,16 @@ Codex: 94/94 Tests, beide 6d-Blocker bestätigt behoben, 192 Messfeldproben ohne
 | 6e.2 | ALT, neue Wirkung | Erkennung bricht ab (z. B. NETWORK): Zwischenstand „Leckage“ wird als Schlusswortlaut übernommen → „undicht“ sicher, Status „offen“ | der Sprachadapter kennzeichnet einen Zwischenstand bei Abbruch (`final(text, true)`); im Feld steht er nur sichtbar zur Prüfung, Feldwert bleibt unbestätigt, Status unverändert, Hinweis „Wert nicht eindeutig“. Andere Dialoge übernehmen nichts. Test im Sprachadapter |
 
 95/95 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6f – einunddreißigste Nachprüfung an frischer Kopie, Stand dc19688 (02.12.2026)
+Codex: 95/95 Tests, 6c/6d/6e.1 bestätigt behoben, 192 Messfeldproben richtig (48 übernommen, 144 offen), „FREIGABE: nein“ (ein Blocker NEU, drei ALT, ein SOLLTE ALT). Gemini 3.5 Flash (EU): „FREIGABE: ja“ (keine Befunde). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6f/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6f.1 | NEU | nach Abbruch stand der Zwischenstand im Eingabefeld; × schrieb ihn über den bisherigen Wert | bei Abbruch bleiben Eingabefeld und bisheriger Wert unverändert, das Feld wird nur zur Prüfung markiert |
+| 6f.2 | ALT, neue Wirkung | iOS meldet 301 ohne Nutzerstopp → Zwischenstand „Leckage“ wird „undicht“, Status offen | der Adapter merkt sich den Nutzerstopp; 301 ohne Stopp gilt als Abbruch (Zwischenstand gekennzeichnet → wird nicht übernommen). Test |
+| 6f.3 | ALT | Checkliste: abgebrochenes Diktat löscht Wert und Bewertung | abgebrochenes Checklistendiktat ändert nichts, Hinweis „Wert nicht eindeutig“ |
+| 6f.4 | ALT | Android `continuousPTT`: nach `NO_MATCH` startet das Plugin dieselbe Sitzung neu, der Adapter hat sie schon beendet → späterer Abschnitt fehlt im Entwurf | **begründet auf Build 5 zurückgestellt:** liegt im Android-Plugin-Ablauf (Neustart nach Pause), besteht unverändert seit Build 3 (im internen Test), Build 4 verschlechtert ihn nicht. Behebung braucht einen Gerätetest am Android-Telefon; der fehlende Abschnitt ist für den Monteur sichtbar (Text endet), kein falscher Wert |
+| 6f.5 | ALT (SOLLTE) | abgebrochenes Diktat in den Entwurfstext wird bei der ersten Prüfung als sicher gelesen | zurückgestellt auf Build 5: Text steht sichtbar im Entwurf, seit Build 3 unverändert |
+
+95/95 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.

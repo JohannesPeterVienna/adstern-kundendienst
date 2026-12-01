@@ -80,6 +80,11 @@ test("iOS: Abbruch (kLSR 301) ist kein Fehler, 1110 heißt nichts gehört, 1700 
   t.L.listeningState({ status: "started", sessionId: 1 }); t.L.partialResults({ matches: ["Gasdruck"] });
   t.L.error({ code: "kLSRErrorDomain_301" });
   assert.deepEqual(t.out.errors, []); assert.deepEqual(t.out.finals, ["Gasdruck"]);
+  assert.deepEqual(t.out.cuts, ["Gasdruck"]); // Lauf 6f: 301 ohne Nutzerstopp ist ein Abbruch, der Stand nur ein Zwischenstand
+  t = await setup("ios"); t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick();
+  t.L.listeningState({ status: "started", sessionId: 1 }); t.L.partialResults({ matches: ["Gasdruck 20"] });
+  t.S.stop(); t.L.error({ code: "kLSRErrorDomain_301" });
+  assert.deepEqual(t.out.finals, ["Gasdruck 20"]); assert.equal(t.out.cuts, undefined); // nach Nutzerstopp: normales Ende
   t = await setup("ios"); t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick();
   t.L.error({ code: "kAFAssistantErrorDomain_1110" }); assert.deepEqual(t.out.errors, ["no_speech"]);
   t = await setup("ios"); t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick();
