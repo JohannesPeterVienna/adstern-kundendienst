@@ -227,3 +227,13 @@ Codex: 83/83 Tests, „FREIGABE: nein“ (zwei Blocker NEU aus 5e, einer ALT). G
 | 5f.4 | ALT | „15 mbar“ im bar-Feld Druckabfall ergibt 15 bar | durch 5f.1 behoben (Einheit aus dem gesagten Text, unabhängig von der Feldzuordnung des Parsers) |
 | 5f.5 | ALT | „Material entfernen“ stoppt das Diktat nicht | stoppt jetzt |
 | 5f.6 | NEU | Kommentar zu 5d.1 | angepasst |
+
+### Lauf 5g – sechste Nachprüfung an frischer Kopie, Stand 7a733b2 (01.12.2026)
+Codex: 84/84 Tests, alle 5f-Abläufe bestätigt behoben, „FREIGABE: nein“ (zwei Blocker NEU). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar (Guthaben leer). Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5g/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5g.1 | NEU (5f.1) | „Prüfdruck 2 bar, Druckabfall 15 Millibar“ ergibt im Feld Prüfdruck 2 mbar | Einheit wird nur aus dem Text des zugehörigen Feldtreffers gelesen, nicht aus dem ganzen Diktat. Test mit genau diesem Satz |
+| 5g.2 | NEU (5f.2) | Freitext vor dem alten Baujahr geändert → gespeichertes Baujahr wird überschrieben | bereits gespeicherte Schildfelder werden beim erneuten Lesen nicht überschrieben; neu gelesen werden nur fehlende Angaben |
+| 5g.3 | ALT | „fünfzehn Millibar“ bleibt als Text im Wertefeld | ohne Feldname wird der eine Treffer mit passender Einheit aus dem Parser übernommen (Zahlwörter inklusive); Test prüft Wert und Einheit |
+| 5g.4 | NEU | Kommentar im catch zu 5d.1 ungenau | „abgelehnt: noch ausstehende Zuordnung entfernen“ |

@@ -527,7 +527,7 @@
     _nstart(opts, my) {
       (this._calls = this._calls || []).push(my);
       return this._nat.start(opts).catch((err) => {
-        const i = this._calls.indexOf(my); if (i >= 0) this._calls.splice(i, 1); // abgelehnt: hat keine ID bekommen
+        const i = this._calls.indexOf(my); if (i >= 0) this._calls.splice(i, 1); // abgelehnt: noch ausstehende Zuordnung entfernen
         throw err;
       });
     },

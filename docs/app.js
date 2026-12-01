@@ -329,8 +329,8 @@
   // Schild vorlesen: erkannte Angaben in die Felder, außer jemand hat ein Feld selbst geändert
   function recognizePlate() {
     const pl = S.plate; if (!pl) return;
-    const neu = pl.base && pl.text.startsWith(pl.base) ? pl.text.slice(pl.base.length) : pl.text;
-    readPlate(neu, P).forEach((f) => { if (!pl.manual[f.key]) { pl.vals[f.key] = f.value; pl.hit[f.key] = true; } });
+    const added = !pl.base || pl.text.startsWith(pl.base), neu = added ? pl.text.slice((pl.base || "").length) : pl.text;
+    readPlate(neu, P).forEach((f) => { if (!pl.manual[f.key] && (added || !(pl.saved || {})[f.key])) { pl.vals[f.key] = f.value; pl.hit[f.key] = true; } });
   }
   function syncPill() {
     const waiting = S.outbox.filter((m) => m.state !== "übergeben").length;
@@ -745,6 +745,18 @@
     for (const a of m.altUnits || []) if ((a.words || [a.unit]).some(word)) return a.unit;
     return word(m.unit) ? m.unit : null;
   }
+  // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit
+  function fieldFromSpeech(f, text, ex) {
+    const same = ex.fields.find((x) => x.key === f.key);
+    const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
+    // ohne Feldnamen („fünfzehn Millibar“): genau ein erkannter Messwert mit passender Einheit gilt für dieses Feld
+    const md = (P.measures || []).find((x) => x.key === f.key);
+    const units = md && md.unit ? [md.unit].concat((md.altUnits || []).map((a) => a.unit)) : [];
+    const cand = same ? [] : ex.fields.filter((x) => units.includes(x.unit) && /\d/.test(String(x.value)));
+    const hit = same || (cand.length === 1 ? cand[0] : null);
+    // Einheit nur, wenn sie beim Wert selbst gesagt wurde; nie aus dem ganzen Diktat
+    return { value: hit ? hit.value : (n ? fmtNum(toNum(n[0])) : text), unit: hit ? spokenUnit(f.key, hit.raw || "") : null };
+  }
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
@@ -752,11 +764,7 @@
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
-      const same = ex.fields.find((x) => x.key === f.key);
-      const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
-      f.value = same ? same.value : (n ? fmtNum(toNum(n[0])) : text); f.sure = true;
-      // nur eine ausdrücklich gesagte Einheit übernehmen („15 mbar“ im bar-Feld → mbar); ohne Einheit bleibt die gewählte
-      const u = spokenUnit(f.key, text); if (u) f.unit = u;
+      const nv = fieldFromSpeech(f, text, ex); f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit;
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
@@ -1593,7 +1601,9 @@
       // gespeicherten Freitext mitladen: unverändertes Übernehmen darf ihn nicht löschen
       // „base“: schon gespeicherter Text wird nicht neu gelesen, sonst überschriebe er von Hand korrigierte Felder
       const base = (a.plate && a.plate.text) || "";
-      S.plate = { text: base, base, vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
+      // gespeicherte Angaben: wird der alte Text bearbeitet statt ergänzt, überschreibt er sie nicht
+      const saved = {}; if (a.plate) a.plate.fields.forEach((f) => { saved[f.key] = true; });
+      S.plate = { text: base, base, saved, vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
     },
     platesave: () => {
       const a = job().asset, pl = S.plate; if (!pl) return;

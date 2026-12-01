@@ -69,6 +69,9 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - 01.12.2026 11:29 (Wien): iOS-Build 1.0.0 (3) zu App Store Connect hochgeladen (Stand 9d6beaf), 11:31 VALID und per API der Gruppe „AdStern intern“ zugewiesen (IN_BETA_TESTING). Keine Einreichung zur Prüfung.
 - Tester: TestFlight-Gruppe „AdStern intern“ (intern, Tester Johannes). Play: Liste „Bestandwerk – interner Eigentümertest“ (Johannes' Google-Konto); Teilnahme-Link https://play.google.com/apps/internaltest/4700267744565618272
 
+- 01.12.2026 13:08 (Wien), Johannes: „Korrigiere die Fehler, sieh dir die Bestandsstellungen an und reiche es nachher wieder hoch, aber bitte bei Apple jetzt vorerst nicht.“ Die vermeintliche Play-Ablehnung war die GitHub-Mail „Run failed: Android-Testversion“ (96dc5ca, Maven-Server „429 Too Many Requests“, spätere Läufe grün); Johannes 13:12: „Du hast recht, das ist von GitHub.“ **Regel: Apple-Uploads pausiert bis zu Johannes' Freigabe; Build 4 nur in den internen Play-Test.**
+- 01.12.2026 13:15 (Wien), Johannes hebt die Pause auf: „Nein, bitte Apple weiterhin auch dort hochladen, wenn alles passt. Ich habe es nur zur Sicherheit gesagt, dass nicht bei Apple etwas eingereicht wird, was woanders schon eine Absage gegeben hat. Aber das war ein Fehler von mir.“ **Regel: Build 4 geht nach bestandener Prüfung wieder in beide Stores (Play intern + TestFlight).**
+
 ## Worauf gewartet wird
 - Johannes: Build 3 testen, vor allem Tippen-und-Sprechen mit Pausen. Bekannte Restunschärfe: wenn Apple nach der Pause den ganzen Satz neu schreibt und dabei Wörter ändert, kann ein Wort doppelt oder ersetzt erscheinen; der Prüfschritt zeigt den Text vor dem Speichern.
 - Johannes: TestFlight-Einladung (E-Mail von Apple, Status „eingeladen“) annehmen, Build 2 installieren; Android über den Play-Testlink. Dann Rückmeldung.
