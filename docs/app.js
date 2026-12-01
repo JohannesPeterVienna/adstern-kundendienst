@@ -1556,8 +1556,9 @@
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
     photo: () => {
       if (justStarted()) return;
-      // während des Diktats: erst sauber beenden (der Text bleibt), dann die Kamera
-      if (S.listen && S.listen.target === "draft") { stopListening(); setTimeout(() => pickPhoto("draft"), 350); return; }
+      // während des Diktats: ausdrücklich beenden (der Schlusstext kommt noch in den Entwurf), dann sofort die Kamera –
+      // sofort, weil das Handy die Kamera nur direkt aus dem Tipp heraus öffnen lässt
+      if (S.listen && S.listen.target === "draft") stopListening();
       pickPhoto("draft");
     },
     gallery: () => pickPhoto("draft", true),
@@ -2078,9 +2079,11 @@
   document.addEventListener("pointerdown", (ev) => {
     const b = ev.target.closest("[data-talk]"); if (!b) return;
     ev.preventDefault();
+    // ein zweiter Finger, während die Taste gehalten wird: zählt nicht
+    if (S.listen && S.listen.hold && S.listen.pid !== ev.pointerId) return;
     // eben erst gestartet (Doppeltipp, Handschuh): nicht gleich wieder beenden
-    if (S.listen && Date.now() - S.listen.t0 < 1500) { b.dataset.skipup = "1"; return; }
-    if (S.listen) { stopListening(); b.dataset.skipup = "1"; return; }
+    if (S.listen && Date.now() - S.listen.t0 < 1500) { b.dataset.skipup = String(ev.pointerId); return; }
+    if (S.listen) { stopListening(); b.dataset.skipup = String(ev.pointerId); return; }
     if (!startListening(b.dataset.talk)) {
       const ta = document.getElementById("say") || document.getElementById("nj-issue");
       if (ta) { ta.focus(); toast(T("Mikrofon-Taste der Tastatur antippen und reden.")); }
@@ -2091,11 +2094,11 @@
   const talkUp = (ev) => {
     const b = ev.target.closest && ev.target.closest("[data-talk]");
     if (!S.listen) return;
-    if (b && b.dataset.skipup === "1") { b.dataset.skipup = ""; return; }
+    if (b && b.dataset.skipup === String(ev.pointerId)) { b.dataset.skipup = ""; return; }
     // ein Tipp irgendwo sonst (Text, Blättern, Foto) beendet ein laufendes Diktat nicht; nur der Finger, der die Taste hält, zählt
-    // (pointercancel genauso: bricht das System ein langes Halten ab, endet das Diktat, statt unbemerkt weiterzulaufen)
     if (!S.listen.hold || ev.pointerId !== S.listen.pid) return;
-    if (Date.now() - S.listen.t0 > 650) stopListening(); else S.listen.hold = false; // kurz getippt: läuft weiter, bis „Fertig“ oder erneut tippen
+    // bricht das System das Halten ab, endet das Diktat (statt unbemerkt weiterzulaufen)
+    if (ev.type === "pointercancel" || Date.now() - S.listen.t0 > 650) stopListening(); else S.listen.hold = false; // kurz getippt: läuft weiter, bis „Fertig“ oder erneut tippen
   };
   document.addEventListener("pointerup", talkUp); document.addEventListener("pointercancel", talkUp);
   document.addEventListener("keydown", (ev) => {

@@ -175,7 +175,7 @@ test("iPhone ab iOS 26: neue Apple-Erkennung am Gerät mit Fachwörtern; zwei le
   const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const { S, N, L, h, grant } = await setup("ios");
   setUA("Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15");
-  const asked = []; N.isOnDeviceRecognitionAvailable = async (o) => { asked.push(o.preferLegacyRecognizer); return { available: true }; };
+  const asked = []; N.isOnDeviceRecognitionAvailable = async (o) => { asked.push(o.preferLegacyRecognizer); return { available: true, modern: !o.preferLegacyRecognizer }; };
   let opts = null; N.start = async (o) => { opts = o; };
   let sid = 0;
   const run = async (speak) => {
@@ -198,7 +198,9 @@ test("iPhone ab iOS 26: neue Apple-Erkennung am Gerät mit Fachwörtern; zwei le
 // Konsortium Lauf 5: eine verworfene Hypothese der neuen Erkennung darf nicht im Bericht stehen bleiben
 const modernRun = async (osMajor, events) => {
   const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
-  const t = await setup("ios"); setUA("Mozilla/5.0 (iPhone; CPU iPhone OS " + osMajor + "_0 like Mac OS X)"); t.N.isOnDeviceRecognitionAvailable = async () => ({ available: true }); t.N.start = async () => {};
+  // Safari/WebView ab iOS 26 melden im User-Agent weiter „18“: maßgeblich ist, was das Plugin meldet
+  const t = await setup("ios"); setUA("Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X)");
+  t.N.isOnDeviceRecognitionAvailable = async () => ({ available: true, modern: osMajor >= 26 }); t.N.start = async () => {};
   t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
   t.L.listeningState({ status: "started", sessionId: 1 });
   events.forEach((e) => t.L.partialResults(e));
@@ -212,6 +214,10 @@ test("iOS 26: Apple korrigiert den laufenden Abschnitt – nur die letzte Fassun
     { matches: ["Ventil"] }, { matches: ["Ventil getauscht"] },
   ]);
   assert.equal(txt, "Vordruck Ventil getauscht");
+});
+test("iOS 26: zwei Schlussabschnitte nach „Fertig“ bleiben beide erhalten", async () => {
+  const txt = await modernRun(26, [{ matches: ["Pumpe"] }, { matches: ["Pumpe geprüft"], isRestarting: true }, { matches: ["Ventil dicht"], isRestarting: true }]);
+  assert.equal(txt, "Pumpe geprüft Ventil dicht");
 });
 test("iOS 18 (bisherige Erkennung): Neubeginn nach der Pause wird weiter erkannt und angehängt", async () => {
   const txt = await modernRun(18, [{ matches: ["Kessel entlüftet und Druck geprüft"] }, { matches: ["Pumpe"] }, { matches: ["Pumpe läuft"] }]);

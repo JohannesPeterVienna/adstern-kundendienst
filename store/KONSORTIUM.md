@@ -165,3 +165,17 @@ Codex: drei Blocker, vier „Sollte“, zwei „Kann“; 75/75 Tests. **Gemini: 
 | 5.7 | Foto während des Diktats beendet es unerwartet | übernommen | Foto beendet das Diktat erst sauber (Text bleibt), öffnet dann die Kamera |
 | 5.8 | Kamera-Knopf auf „Heute“ ohne Kundennamen für VoiceOver/TalkBack | übernommen | Bezeichnung „Foto aufnehmen · Kunde“ |
 | 5.9 | Update von Build 3, Fachwörter | zur Kenntnis | kein Löschpfad; Wirkung der Fachwörter am Gerät prüfen |
+
+### Lauf 5b – Nachprüfung, Stand ba0f2a4 (01.12.2026)
+Codex: 5.1 und Mikrofonstart aus 5.2 bestätigt, „FREIGABE: nein“ wegen zwei neuer Blocker. Gemini: über Vertex AI EU (siehe unten). DeepSeek: nicht verfügbar (Guthaben leer). Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5b/`.
+
+| # | Befund | Entscheidung | Umsetzung |
+|---|---|---|---|
+| 5b.1 | Blocker: Liefert Apple nach „Fertig“ zwei Schlussabschnitte, überschreibt der zweite den ersten | übernommen | Plugin-Patch: jeder von Apple abgeschlossene Abschnitt kommt als „Abschnitt fertig“ (auch beim Stoppen); Test „Pumpe geprüft“ + „Ventil dicht“ |
+| 5b.2 | Blocker: verspätete Rückkehr eines gestoppten Starts stört die nächste Sitzung | übernommen | Plugin-Patch: nach dem Start (Erfolg und Fehler) wird geprüft, ob die Sitzung noch die aktive ist |
+| 5b.3 | Sprachreservierung bei frühem Stopp nicht freigegeben | übernommen | früher Rücksprung gibt die Sprache frei |
+| 5b.4 | Zweiter Finger, `skipup` nicht an den Finger gebunden, `pointercancel` < 650 ms läuft weiter | übernommen | fremde Finger beim Halten ignoriert, Sperre je Finger-ID, Abbruch des haltenden Fingers beendet immer |
+| 5b.5 | Foto per 350-ms-Timer | übernommen (anders) | Kamera öffnet sofort im selben Tipp (das Handy erlaubt sie nur direkt aus dem Tipp), das Diktat wird im selben Moment ausdrücklich beendet; der Schlusstext läuft wie bei „Fertig“ in den Entwurf |
+| 5b.6 | Systemversion aus dem User-Agent unzuverlässig (WebKit meldet ab iOS 26 weiter 18) | übernommen | Plugin meldet selbst, ob die neue Erkennung gemeint ist („modern“); Test mit 18er-Kennung |
+| 5b.7 | 1,5-s-Sperre ohne sichtbare Rückmeldung | zur Kenntnis | Laufzeitanzeige und „Mikrofon startet…“ sind sichtbar; nach Johannes' Gerätetest entscheiden |
+| — | Absicherung | neu | Test `tests/plugin-patch.test.js` prüft, dass alle Plugin-Patches nach `npm install` wirklich angewendet sind |

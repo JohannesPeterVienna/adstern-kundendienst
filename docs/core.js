@@ -595,15 +595,15 @@
           // Lieferte sie auf diesem Gerät einmal gar nichts, bleibt es bei der bisherigen.
           if (android || !N.isOnDeviceRecognitionAvailable) return N.start(opts);
           const legacy = this.legacyOnly(), key = opts.language + (legacy ? "|alt" : "|neu");
+          // Antwort { available, modern }: „modern“ meldet das Plugin selbst (die Systemversion im User-Agent bleibt ab iOS 26 auf 18)
           const ond = this._ond && key in this._ond ? Promise.resolve(this._ond[key])
-            : N.isOnDeviceRecognitionAvailable({ language: opts.language, preferLegacyRecognizer: legacy }).then((r) => !!(r && r.available)).catch(() => null);
-          return ond.then((on) => {
-            if (on !== null) (this._ond = this._ond || {})[key] = on; // nur eine sichere Antwort merken
+            : N.isOnDeviceRecognitionAvailable({ language: opts.language, preferLegacyRecognizer: legacy }).then((r) => ({ on: !!(r && r.available), modern: !!(r && r.modern === true) })).catch(() => null);
+          return ond.then((res) => {
+            if (res !== null) (this._ond = this._ond || {})[key] = res; // nur eine sichere Antwort merken
             if (!mine()) return;
+            const on = !!(res && res.on);
             if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = legacy; }
-            // die neue Erkennung gibt es erst ab iOS 26; davor meldet das Plugin die bisherige (andere Ergebnisfolge, siehe _iosText)
-            const iosMajor = +((navigator.userAgent.match(/OS (\d+)_/) || [])[1] || 0);
-            this._modern = !!on && !legacy && iosMajor >= 26; this._heard = false; this._t0 = Date.now();
+            this._modern = on && !legacy && res.modern; this._heard = false; this._t0 = Date.now();
             return N.start(opts);
           });
           });
