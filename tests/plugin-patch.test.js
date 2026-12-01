@@ -10,5 +10,6 @@ test("iOS-Plugin: Stopp während der Modellvorbereitung, Schlussabschnitte, spä
   assert.match(sess, /func stop\(\) async \{\n\s+stopRequested = true/);
   assert.match(plug, /feldapp-segmentFinal/);
   assert.equal((plug.match(/feldapp-staleStart/g) || []).length, 2);
+  assert.match(plug, /feldapp-afterSupports/);
   assert.match(plug, /"modern": true/); assert.match(plug, /"modern": false/);
 });

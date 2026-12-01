@@ -46,7 +46,9 @@ patch("ios/Sources/SpeechRecognitionPlugin/SpeechRecognitionPlugin.swift", (s) =
   const c2 = "            } catch {\n                call?.reject(error.localizedDescription)\n                self.emitErrorEvent(code: \"MODERN_START_FAILED\"";
   const d1 = "                    let isAvailable = await SpeechAnalyzerRecognitionSupport.supports(locale: locale)\n                    call.resolve([\"available\": isAvailable])\n";
   const d2 = "            call.resolve([\n                \"available\": OnDeviceRecognitionAvailabilityResolver.legacyAvailability(for: locale)\n            ])\n";
-  const parts = [b1, c1, c2, d1, d2];
+  const e1 = "            let locale = Locale(identifier: options.language)\n            if #available(iOS 26.0, *),\n               options.useOnDeviceRecognition,\n               !options.preferLegacyRecognizer,\n               await SpeechAnalyzerRecognitionSupport.supports(locale: locale, kind: options.useDictationTranscriber ? .dictation : .speech) {\n                beginModernRecognition(";
+  const e1n = "            let locale = Locale(identifier: options.language)\n            var useModern = false\n            if #available(iOS 26.0, *), options.useOnDeviceRecognition, !options.preferLegacyRecognizer {\n                useModern = await SpeechAnalyzerRecognitionSupport.supports(locale: locale, kind: options.useDictationTranscriber ? .dictation : .speech)\n            }\n            guard activeSessionId == sessionId else { return } // feldapp-afterSupports: während der Prüfung gestoppt\n            if #available(iOS 26.0, *), useModern {\n                beginModernRecognition(";
+  const parts = [b1, c1, c2, d1, d2, e1];
   const n = parts.map((x) => s.split(x).length - 1);
   if (n.some((k) => k !== 1)) return fail("SpeechRecognitionPlugin " + n.join(","), s);
   const same = "guard self.modernRecognitionSession === session, self.activeSessionId == sessionId else { return } // feldapp-staleStart\n";
@@ -55,5 +57,6 @@ patch("ios/Sources/SpeechRecognitionPlugin/SpeechRecognitionPlugin.swift", (s) =
     .replace(c1, "            do {\n                try await session.start()\n                " + same + "                if options.partialResults, let call {\n")
     .replace(c2, "            } catch {\n                " + same + "                call?.reject(error.localizedDescription)\n                self.emitErrorEvent(code: \"MODERN_START_FAILED\"")
     .replace(d1, d1.replace('["available": isAvailable]', '["available": isAvailable, "modern": true]'))
-    .replace(d2, d2.replace("for: locale)\n", "for: locale),\n                \"modern\": false\n"));
+    .replace(d2, d2.replace("for: locale)\n", "for: locale),\n                \"modern\": false\n"))
+    .replace(e1, e1n);
 });

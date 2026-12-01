@@ -179,3 +179,16 @@ Codex: 5.1 und Mikrofonstart aus 5.2 bestätigt, „FREIGABE: nein“ wegen zwei
 | 5b.6 | Systemversion aus dem User-Agent unzuverlässig (WebKit meldet ab iOS 26 weiter 18) | übernommen | Plugin meldet selbst, ob die neue Erkennung gemeint ist („modern“); Test mit 18er-Kennung |
 | 5b.7 | 1,5-s-Sperre ohne sichtbare Rückmeldung | zur Kenntnis | Laufzeitanzeige und „Mikrofon startet…“ sind sichtbar; nach Johannes' Gerätetest entscheiden |
 | — | Absicherung | neu | Test `tests/plugin-patch.test.js` prüft, dass alle Plugin-Patches nach `npm install` wirklich angewendet sind |
+
+### Lauf 5c – zweite Nachprüfung, Stand 9a217fe (01.12.2026)
+Codex: „FREIGABE: nein“, drei Blocker. Gemini (3.5 Flash über Vertex AI, EU): Befunde 5.1–5b.6 bestätigt, ein Blocker (Foto). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5c/`.
+
+| # | Befund | Wer | Entscheidung | Umsetzung |
+|---|---|---|---|---|
+| 5c.1 | Stopp während Apples Sprachprüfung (`supports`): alte Sitzung wird trotzdem eingetragen, weitere Starts „bereits aktiv“ | Codex | übernommen | Plugin-Patch: nach der Prüfung erneut prüfen, ob der Versuch noch aktiv ist |
+| 5c.2 | Spätes „stopped“ eines vor „started“ beendeten Versuchs beendet das neue Diktat | Codex | übernommen | Kennung schon bei „startingListening“ merken; beendete Versuche kommen in eine Sperrliste, ihre Meldungen zählen nicht. Regressionstest mit genau dieser Folge (schlug vorher fehl) |
+| 5c.3 | App-Kopien in `ios/…/public` und `android/…/public` sind älter als `docs/` | Codex | zur Kenntnis | Die Kopien entstehen erst beim Bauen; das Build-Skript führt vor jedem Build `npm ci` und `cap sync` aus. Lauf 5d prüft deshalb eine frische Kopie mit frisch installiertem Plugin |
+| 5c.4 | Foto während des Diktats: Kamera kann öffnen, bevor der Schlusstext ankommt | Gemini | übernommen | Foto beendet während eines Diktats nur das Diktat („Diktat beendet. Für das Foto nochmal tippen.“); der nächste Tipp öffnet die Kamera |
+| 5c.5 | Zweiter Finger auf „Fertig“/„Foto“ beim Halten | Codex | übernommen | beim Halten der Sprechtaste ignorieren „Fertig“ und „Foto“ jeden Tipp |
+| 5c.6 | Sprachreservierung im alten Patchstand am Mac | Codex | zur Kenntnis | betrifft die alte, nicht neu installierte Kopie am Mac; frische Installation gibt frei (Test prüft den Patch) |
+| 5c.7 | 3-s-Grenze, Textereignisse ohne Sitzungs-ID | Codex | zurückgestellt | wie 5.5: Gerätetest bei Johannes; danach ggf. Plugin um Sitzungs-ID in Textereignissen erweitern |

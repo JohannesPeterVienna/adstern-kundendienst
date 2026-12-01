@@ -1555,10 +1555,11 @@
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
     photo: () => {
-      if (justStarted()) return;
-      // während des Diktats: ausdrücklich beenden (der Schlusstext kommt noch in den Entwurf), dann sofort die Kamera –
-      // sofort, weil das Handy die Kamera nur direkt aus dem Tipp heraus öffnen lässt
-      if (S.listen && S.listen.target === "draft") stopListening();
+      if (justStarted() || (S.listen && S.listen.hold)) return; // gehaltene Sprechtaste: ein zweiter Finger zählt nicht
+      // während des Diktats: erst nur beenden, damit der Schlusstext sicher im Entwurf landet (die Kamera würde die App
+      // sonst in den Hintergrund schicken, bevor er ankommt). Die Kamera öffnet der nächste Tipp – das Handy lässt sie nur
+      // direkt aus einem Tipp heraus öffnen, nicht automatisch danach
+      if (S.listen && S.listen.target === "draft") { stopListening(); toast(T("Diktat beendet. Für das Foto nochmal tippen.")); return; }
       pickPhoto("draft");
     },
     gallery: () => pickPhoto("draft", true),
@@ -1590,7 +1591,7 @@
     backcapture: () => go("capture"),
     review: () => {
       const d = S.draft;
-      if (justStarted()) return;
+      if (justStarted() || (S.listen && S.listen.hold)) return;
       if (S.listen && S.listen.target === "draft") { S.reviewAfter = true; stopListening(); return; }
       if (!hasContent(d)) { updateDock(); return; }
       // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen

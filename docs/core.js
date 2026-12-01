@@ -482,6 +482,9 @@
           });
           N.addListener("listeningState", (e) => {
             const h = this._handlers; if (!h) return;
+            // Versuche, die schon beendet wurden (auch solche, die nie „started“ meldeten): ihre späten Meldungen zählen nicht
+            if (e.sessionId != null && this._dead && this._dead.has(e.sessionId)) return;
+            if (e.state === "startingListening" && e.sessionId != null) { this._pend = e.sessionId; return; }
             if (e.status === "started") { if (e.sessionId != null && e.sessionId === this._oldSid) return; this._sid = e.sessionId; if (this._active) h.state("listening"); }
             if (e.status === "stopped") {
               if (e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
@@ -493,6 +496,7 @@
           // iOS nach Apples Liste: 1110 nichts erkannt, 1700/201 nicht erlaubt bzw. Diktat aus, kLSR 301 abgebrochen (kein Fehler)
           N.addListener("error", (e) => {
             const h = this._handlers; if (!h || !this._active) return; const c = String((e && e.code) || "").toUpperCase();
+            if (e && e.sessionId != null && this._dead && this._dead.has(e.sessionId)) return;
             if (e && e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
             if (e && e.sessionId != null && this._sid == null && e.sessionId === this._oldSid) return;
             clearTimeout(this._stopT);
@@ -568,7 +572,9 @@
       }
       if (this.kind === "native") {
         clearTimeout(this._stopT); // ein Aufräum-Timer des vorigen Versuchs darf diesen nicht beenden
-        const N = this._nat; this._last = ""; this._done = ""; this._seg = ""; this._active = true; if (this._sid != null) this._oldSid = this._sid; this._sid = null; handlers.state("starting");
+        const N = this._nat; this._last = ""; this._done = ""; this._seg = ""; this._active = true; if (this._sid != null) this._oldSid = this._sid;
+        (this._dead = this._dead || new Set()); [this._sid, this._pend].forEach((x) => { if (x != null) this._dead.add(x); }); this._pend = null;
+        this._sid = null; handlers.state("starting");
         const my = this._try = (this._try || 0) + 1; const mine = () => this._active && my === this._try; // späte Antworten eines früheren Versuchs zählen nicht
         const opts = { language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 };
         // Fachwörter des Packs: Apples Erkennung trifft sie damit öfter (Android ignoriert sie)

@@ -100,6 +100,7 @@
       "Diese Datei ist keine gültige Sicherung dieser App.": "This file isn't a valid backup of this app.",
       "Diese Liste gehört zu einem anderen Pack ({x}).": "This list belongs to a different pack ({x}).",
       "Diese Sicherung gehört zu einem anderen Pack ({x}).": "This backup belongs to a different pack ({x}).",
+      "Diktat beendet. Für das Foto nochmal tippen.": "Dictation stopped. Tap again for the photo.",
       "E-Mail": "Email",
       "E-Mail (für den Bericht)": "Email (for the report)",
       "E-Mail Büro": "Office email",

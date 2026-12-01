@@ -223,3 +223,19 @@ test("iOS 18 (bisherige Erkennung): Neubeginn nach der Pause wird weiter erkannt
   const txt = await modernRun(18, [{ matches: ["Kessel entlüftet und Druck geprüft"] }, { matches: ["Pumpe"] }, { matches: ["Pumpe läuft"] }]);
   assert.equal(txt, "Kessel entlüftet und Druck geprüft Pumpe läuft");
 });
+
+// Konsortium Lauf 5c: A wird vor „started“ gestoppt, B startet, dann kommt das späte „stopped“ von A
+test("iPhone: spätes „stopped“ eines vor dem Start beendeten Versuchs beendet das neue Diktat nicht", async () => {
+  const t = await setup("ios"); t.N.start = async () => {};
+  t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
+  t.L.listeningState({ state: "startingListening", sessionId: 1 });
+  t.S.stop(); assert.deepEqual(t.out.states.slice(-1), ["idle"]);
+  t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
+  const n = t.out.states.length;
+  t.L.listeningState({ state: "stopped", status: "stopped", sessionId: 1 });
+  assert.equal(t.out.states.length, n, "Versuch B läuft weiter");
+  t.L.listeningState({ state: "startingListening", sessionId: 2 }); t.L.listeningState({ status: "started", sessionId: 2 });
+  t.L.partialResults({ matches: ["Kessel entlüftet"] });
+  t.L.listeningState({ status: "stopped", sessionId: 2 });
+  assert.deepEqual(t.out.finals, ["Kessel entlüftet"]);
+});
