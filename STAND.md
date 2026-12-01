@@ -11,9 +11,10 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - 30.11.2026, 23:00: „Arbeite nun bitte intensiv weiter, autonom. Wenn du von meiner Seite irgendwelche Zugänge oder sonstige Dinge brauchst, gib Bescheid.“
 - Repo öffentlich (30.11.2026, statt GitHub Pro). Merges nach main nur nach seinem geschriebenen Ja.
 - 30.11.2026, 23:35: „Mach du das alles autonom. Erst wenn du ein Problem siehst, dann komm zu mir.“ (Antwort auf die Bitte um Merge-Ja und App-Einträge)
+- 01.12.2026, 02:00: „Bearbeite weiter und stelle fertig. Ich bin bei Testflight registriert … schließe du alles ab, was notwendig ist, um dann diesen Flight hinaufzuladen … wirklich auf Herz und Nieren testen mit dem anderen KI-Konsortium und dann erst hochladen.“
 
 ## Kennung und Versionen
-- Bundle ID / applicationId `at.adstern.servicebericht`; Version 1.0.0, Build 1.
+- Bundle ID / applicationId `at.adstern.servicebericht`; Version 1.0.0, aktuell Build 2 (versionCode 2, CFBundleVersion 2).
 - Capacitor 9, iOS über Swift Package Manager, Android Ziel-API 37.
 
 ## KI-Konsortium
@@ -24,6 +25,12 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
   - Claude-Prüfer (Korrektheit): 8 Befunde
   - Konsolidierung und Erledigung: `store/KONSORTIUM.md`; umgesetzt in 6bae9c0.
 - Lauf 2 (Stand cfe1a5e): Codex 9 Blocker, DeepSeek 5 Blocker, Gemini nicht verfügbar. Alle behoben oder begründet abgelehnt → `store/KONSORTIUM.md`.
+- Lauf 3 (am hochgeladenen Build 1, Stand 6b6827a, 01.12.2026): Codex und DeepSeek (12 Blocker, 5 „sollte“), Gemini nicht verfügbar (Kontingent bis ca. 4.12.). 3.1–3.16 und 3.22 behoben (280e1a9, 305a202), 3.17–3.19 begründet abgelehnt, 3.20–3.21 auf 1.1. Die Korrekturen nach Lauf 3 sind durch 70 Tests, Browser-Klicktests und die Gerätetests belegt; Build 2 = Stand 03b72aa.
+- Offen: Lauf 4 „nach Fertigstellung“ inkl. Gemini, sobald verfügbar.
+
+## Gerätetests Build 2 (01.12.2026, MacBook Air)
+- Android-Emulator (AVD ServiceberichtQA, API 37, Debug-Build gleicher Stand): native Plugins, PDF offline, fester Ursprung https://localhost, keine Schein-Spracherkennung; Erfassen → Prüfen (F28, 1,4 bar) → Zurück-Taste → Speichern → Unterschrift → Abschluss → eingefrorene PDFs → System-Teilen. Im Vorlauf: Neustart, Update-Installation mit Datenerhalt, Entwurf nach Prozess-Abbruch wieder da, Zurück von Datenschutzseite. Ein Lauf blieb wegen Überlast des Macs (3 Emulatoren, Last >400) nach dem Teilen hängen – kein App-Fehler.
+- iOS-Simulator (iPhone 17, iOS 27): Start auf Deutsch, Erfassen → Prüfen → Speichern → Abschluss (Maestro); nach Beenden und Neustart Daten erhalten (Bildschirmfoto). Längerer Maestro-Lauf (Unterschrift, Teilen) scheiterte zweimal am Start des Testtreibers wegen Überlast – nachholen, sobald der Mac frei ist; dieselben Schritte sind auf Android und im Browser grün.
 
 ## Was nach außen ging
 - 30.11.2026 23:50 (Wien): App-Eintrag „Servicebericht für SHK“ in App Store Connect angelegt (Bundle ID at.adstern.servicebericht, SKU servicebericht-shk, Deutsch), nach Johannes' Ja auf der Karte.
@@ -31,11 +38,17 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - Android: AAB 1.0.0 (1) signiert mit Upload-Schlüssel `_schluessel/servicebericht/upload.jks` (SHA-256 BB:5E:6B:…:E6:E2), liegt in `_builds/servicebericht/`; Manifest nur INTERNET, RECORD_AUDIO. In der Play Console am 30.11. 23:57 angelegt (Deutsch, App, kostenlos, Erklärungen bestätigt auf Johannes' ausdrückliche Anweisung) und per API in den internen Test geladen: versionCode 1, Release „completed“ (Werkzeug `_werkzeug/sb-play-intern.py`).
 - 30.11.2026 23:56: PR #5 und #6 nach main (fast-forward 3daf9a1), auf Johannes' getipptes Ja.
 
+- 01.12.2026 03:37 (Wien): iOS-Build 1.0.0 (2) zu App Store Connect hochgeladen (Stand 03b72aa). Keine Einreichung zur Prüfung.
+- 01.12.2026 ~03:36: Android 1.0.0 (2) per API in den internen Test: Release „completed“, Track aktiv, „Kandidat 2“. Datei `_builds/servicebericht/servicebericht-1.0.0-2.aab`.
+- Tester: TestFlight-Gruppe „AdStern intern“ (intern, Tester Johannes). Play: Liste „Bestandwerk – interner Eigentümertest“ (Johannes' Google-Konto); Teilnahme-Link https://play.google.com/apps/internaltest/4700267744565618272
+
 ## Worauf gewartet wird
+- Johannes: TestFlight-Einladung (E-Mail von Apple, Status „eingeladen“) annehmen, Build 2 installieren; Android über den Play-Testlink. Dann Rückmeldung.
+- Build 2 ist in TestFlight „AdStern intern“ zugewiesen (01.12.2026 ~03:45, Status IN_BETA_TESTING, Verschlüsselung: keine nicht befreite).
 - Apple-Regel „nur eine neue App in Prüfung“: Lipödem / Kaution prüfen, bevor bei Apple eingereicht wird (TestFlight-Upload ist davon nicht betroffen).
 
 ## Nächster Schritt
-Konsortium Lauf 2, Release-Builds auf dem Air (AAB mit neuem Upload-Schlüssel unter `_schluessel/servicebericht/`, iOS-Archiv), Test im Simulator/Emulator, Screenshots, dann Upload interner Test (Play) und TestFlight.
+Rückmeldung von Johannes zu Build 2; Preise/Abos (5 Berichte/Monat gratis, 12,99 €/Monat oder 119 €/Jahr, weiterer Monteur 7,99 €) einbauen; Store-Eintrag (Screenshots, Texte) fertigstellen; Konsortium Lauf 4 mit Gemini; erst dann Einreichung zur Prüfung (Apple-Regel „eine neue App in Prüfung“ beachten).
 
 ## Belege und Dateien
 - Store: `store/STORE-TEXTE.md`, `store/KONSOLEN-ANGABEN.md`, `store/FUNKTIONSVERGLEICH.md`, `store/APPLE-9-FRAGEN.md`, `store/KONSORTIUM.md`
