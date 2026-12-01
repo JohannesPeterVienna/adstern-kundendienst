@@ -63,3 +63,35 @@ Gemini: nicht verfügbar (Kontingent erschöpft bis ca. 4.12.2026). Rohberichte:
 | 2.18 | Gerätetest bis zum Empfänger | Codex | übernommen | vor TestFlight/Play-Freigabe an Testgruppe: Simulator/Emulator-Lauf, Ergebnis in STAND.md |
 
 Ergebnis: alle Blocker behoben oder begründet abgelehnt. Tests 69/69; Browser-Test (Update und Fehlerfälle) ohne Fehler.
+
+## Lauf 3 – am hochgeladenen Build 1, Stand 6b6827a (01.12.2026)
+Codex (read-only, ganzes Repo, 69/69 Tests, Fehlerpfade nachgespielt, `docs/` bytegleich mit AAB und IPA): „keine Freigabe für echte Kundeneinsätze“, 13 Blocker.
+DeepSeek (deepseek-chat): 12 Blocker, 5 „sollte“. Gemini: nicht verfügbar (Kontingent bis ca. 4.12.2026).
+Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf3/`. Umsetzung in 23830a4 und 280e1a9.
+
+| # | Befund | Wer | Entscheidung | Umsetzung |
+|---|---|---|---|---|
+| 3.1 | PDF-Knopf vor dem Abschluss bettet auch eine veraltete Unterschrift ein | Codex | übernommen | vor dem Abschluss heißt jedes PDF „ENTWURF – noch nicht abgeschlossen“; Unterschrift nur, wenn sie genau zu diesem Inhalt gehört; bei „nicht anwesend“ nie; Browser-Test mit echtem PDF |
+| 3.2 | Fingerabdruck deckt nicht alles, was im PDF steht (Unterzeichner, Zeiten, Betrieb, Sprache, Fotoinhalt, Markierungen) | Codex, DeepSeek | übernommen | Fingerabdruck über Inhalt, Fotos samt Markierung, Ton, Zeiten, Namen, Betrieb, Sprache; Arbeitsende wird beim Unterschreiben festgehalten |
+| 3.3 | Fehlendes Original-PDF wird neu erzeugt; Foto, das sich nicht einbetten lässt, fällt still weg | Codex, DeepSeek | übernommen | abgeschlossener Einsatz mit Archiv: nie neu erzeugen, Nachricht bleibt offen; Foto-Fehler stoppt den Abschluss mit Hinweis; kaputte Archivdaten führen nicht zum Absturz |
+| 3.4 | Ausnahme beim Erzeugen lässt einen halben Abschluss stehen, der später gespeichert werden kann | Codex, DeepSeek | übernommen | Abschluss gesperrt von der Prüfung bis zum Speichern, Fehler rollt zurück, Sperre in `finally`; während des Abschlusses speichert sonst niemand (auch nicht der Wechsel in den Hintergrund) |
+| 3.5 | `setMany`: kein Abbruch bei synchronem Fehler, RAM vor Erfolg, Nutzungszähler bleiben | Codex, DeepSeek | übernommen | Transaktion wird bei Fehler abgebrochen, RAM erst nach Erfolg, Zähler beim gescheiterten Eintrag zurück |
+| 3.6 | Lesefehler beim Start ersetzt den Bestand durch Beispiele; Ausweichen auf localStorage versteckt Daten | Codex | übernommen | Lesefehler sperrt jedes Speichern mit Hinweis; Öffnen wird einmal wiederholt; Reste im Ausweichspeicher werden beim nächsten Start übernommen |
+| 3.7 | Sicherung: Erweiterung, Gelerntes, Medientypen ungeprüft; Altbestand vor dem Probelauf verändert | Codex, DeepSeek | übernommen | Form von Artikeln, Räumen, Favoriten, Gelerntem, Nutzung, eindeutige Nachrichten-IDs; Bild nur als Bild, Ton nur als Ton; Einspielen, Erweiterung und Erkennung laufen vollständig im Probelauf |
+| 3.8 | „Alles löschen“: Erfolg trotz Speicherfehler, Dateifehler verschluckt, auf iOS falscher Ordner, Reste in Einstellungen | Codex | übernommen | erst speichern, dann Dateien löschen; Fehler wird gemeldet; Kamera-Ordner nur auf Android; Einstellungen ganz zurück außer Sprache/Anzeige; Entwürfe leer |
+| 3.9 | Zweite Freigabe löscht die Datei der ersten | Codex, DeepSeek | übernommen | Freigabe-Ordner räumt nur der nächste Start |
+| 3.10 | Beenden durch das System kostet angefangene Eingaben; neuer Einsatz wechselt ohne Speicherbestätigung | Codex | übernommen | angefangener Eintrag bzw. Einsatz wird beim Wechsel in den Hintergrund gesichert und beim nächsten Start wieder geöffnet (Emulator-Test); neuer Einsatz erst nach bestätigtem Speichern |
+| 3.11 | Alter Diktatversuch beendet den neuen; altes „stopped“; leeres Endergebnis löscht Text | Codex | übernommen | Aufräum-Timer an den Versuch gebunden und bei Fehler/Neustart aufgehoben; „stopped“/Fehler des vorigen Versuchs ignoriert; leeres Ergebnis ignoriert; Regressionstest |
+| 3.12 | „Weiter“ während des Diktats prüft vor dem letzten Text | Codex | übernommen | „Weiter“ wartet auf das Ende des Diktats; Speichern prüft, dass Text und Prüfung zusammengehören |
+| 3.13 | Sprachwechsel ersetzt angefangene Beispiel-Einsätze | Codex | übernommen | nur völlig unberührte Beispiele werden übersetzt; Browser-Test mit Abfahrt |
+| 3.14 | Feldtest-Messung startet in der Store-App | Codex | übernommen | in Store-Apps wird gar nicht mehr gemessen |
+| 3.15 | Ankunft/Arbeitsende versehentlich überschreibbar | Codex | übernommen | zweiter Tipp nötig, mit Anzeige der alten Zeit |
+| 3.16 | Lange Absätze im PDF abgeschnitten | Codex | übernommen | Text und Schlüssel/Wert zeilenweise mit Seitenwechsel (Tabellenzelle länger als eine Seite: 1.1) |
+| 3.17 | Zurück-Taste verwirft vorgelesenes Typenschild | DeepSeek | abgelehnt | Zurück ist hier bewusst „Abbrechen“ wie Tippen daneben; das Foto bleibt, Vorlesen ist ein Tipp |
+| 3.18 | Kein Schema-Upgrade in IndexedDB | DeepSeek | abgelehnt | Schema ist ein Schlüssel/Wert-Speicher ohne Version der Inhalte; Änderungen am Inhalt werden beim Laden ergänzt (wie bei den Beispielfeldern); bei einem künftigen Schemawechsel Pflicht |
+| 3.19 | Deutsche Berechtigungstexte nicht im Xcode-Ziel | DeepSeek | geprüft, abgelehnt | `InfoPlist.strings` (de, en) steht im Ziel unter „Resources“ (`project.pbxproj`) |
+| 3.20 | Foto landet bei Zielwechsel während der Verarbeitung am falschen Ort | Codex | 1.1 | sehr kurzes Zeitfenster, kein Datenverlust beim Unterschreiben (Fingerabdruck) |
+| 3.21 | Nr. 20–24 aus Lauf 1 | Codex | 1.1 | unverändert vertagt |
+| 3.22 | Gerätetest bis zum Empfänger | Codex | übernommen | Android-Emulator und iOS-Simulator, Ergebnis in STAND.md |
+
+Ergebnis: alle Blocker behoben oder begründet abgelehnt. Tests 70/70; Browser-Tests (Update, Fehlerfälle, PDF-Entwurf, Sprachwechsel) ohne Fehler.

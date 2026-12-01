@@ -503,6 +503,9 @@
           return;
         }
       } catch (e) { /* weiter */ }
+      // in der App aus dem Store nie auf die Browser-Erkennung ausweichen: in der Android-WebView gibt es sie nur zum Schein.
+      // Ohne Erkennung am Gerät bleibt die Mikrofon-Taste der Tastatur
+      const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SR && !window.claude) this.kind = "webspeech";
     },
