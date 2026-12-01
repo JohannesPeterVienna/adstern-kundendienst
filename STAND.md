@@ -74,6 +74,9 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 
 - 01.12.2026 13:23 (Wien): Lauf 5h am Stand 4340438 gestartet. Gemini 3.5 Flash (EU) gab „FREIGABE: ja“, die Codex-Prüfung und Release-Build 4 liefen noch, als der MacBook-Air-Akku leer wurde (4 %). **Nächster Schritt, sobald der Mac wieder an ist:** Lauf 5h (Codex) und `sb-build.sh` neu starten, Befunde abarbeiten, dann Build 4 in Play intern und zu TestFlight hochladen.
 
+- 01.12.2026 14:42–20:00 (Wien): Läufe 5h–5w (Codex + Gemini 3.5 Flash EU, DeepSeek ohne Guthaben). Ergebnis: Feldkorrektur per Sprache ist jetzt **streng** – übernommen wird nur ein Diktat, das genau aus dem Wert besteht, sonst bleibt das Feld offen mit Hinweis „Wert nicht eindeutig. Bitte prüfen.“. Getippte Korrekturen überleben Pause und Neuaufbau. Alle Befunde in `store/KONSORTIUM.md` (Tabellen 5h–5w); 5w.4–5w.6 (ALT, seit Build 3, kein Datenverlust) auf Build 5 zurückgestellt.
+- 01.12.2026 ~20:00 (Wien): Stand 42f367d → Lauf 5x und Build 4 (`sb-build4v`) gestartet. **Zuordnung vor Upload (Johannes' Wunsch): Build 4 = Commit, an dem der letzte Lauf ohne Blocker war; wird hier nachgetragen.** Zur Nachprüfung von Johannes (ENOENT bei `npm test`): Ursache war das gleichzeitige `npm ci` eines laufenden Builds im selben Ordner; im Build-Arbeitsbaum ist Plugin 8.6.0 mit den Patch-Markierungen nachgewiesen.
+
 ## Worauf gewartet wird
 - Johannes: Build 3 testen, vor allem Tippen-und-Sprechen mit Pausen. Bekannte Restunschärfe: wenn Apple nach der Pause den ganzen Satz neu schreibt und dabei Wörter ändert, kann ein Wort doppelt oder ersetzt erscheinen; der Prüfschritt zeigt den Text vor dem Speichern.
 - Johannes: TestFlight-Einladung (E-Mail von Apple, Status „eingeladen“) annehmen, Build 2 installieren; Android über den Play-Testlink. Dann Rückmeldung.
