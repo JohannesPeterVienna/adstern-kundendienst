@@ -347,4 +347,4 @@ Codex: 85/85 Tests, die sechs 5o-Fälle bestätigt behoben, „FREIGABE: nein“
 | 5p.6 | ALT | „Kein messbarer Druckabfall …“ ergibt 6 bar | Nullangaben mit „messbar/spürbar“ ergänzt |
 | 5p.7 | ALT | „Arbeitszeit eine Stunde, Prüfdauer eine halbe Stunde“ | zurückgestellt: Zuordnung von zwei Dauern in einem Satz ist eine Parser-Erweiterung; der Prüfschritt zeigt den Wert vor dem Speichern |
 
-Tests 85/85 (alle Fälle außer 5p.2 und 5p.7 als Testfälle; 5p.2 im Browser-Ablauf), Browser-Abläufe ohne Fehler.
+Tests 85/85 (alle Fälle außer 5p.2 und 5p.7 als Testfälle; 5p.2 von Hand am Parserergebnis nachvollzogen), Browser-Abläufe ohne Fehler.
