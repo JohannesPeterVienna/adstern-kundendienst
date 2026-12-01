@@ -751,38 +751,52 @@
     bar: ["bar"], mbar: ["mbar", "millibar"], "Std.": ["std", "stunde", "stunden", "hours", "hour"], h: ["std", "stunde", "stunden", "hours", "hour"], kW: ["kw", "kilowatt"], l: ["liter", "litre", "litres"] };
   const unitWords = (d) => d ? [].concat(UNIT_WORDS[d.unit] || (d.unit ? [d.unit.toLowerCase()] : []), ...(d.altUnits || []).map((u) => u.words || [u.unit.toLowerCase()])) : [];
   // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit. null = unklar (Feld bleibt zur Prüfung offen)
-  const TIME_WORDS = ["s", "sek", "sekunde", "sekunden", "second", "seconds", "min", "minute", "minuten", "minutes", "std", "stunde", "stunden", "hour", "hours", "uhr", "tag", "tage", "tagen", "day", "days", "jahr", "jahre", "jahren", "year", "years"];
+  const TIME_WORDS = ["woche", "wochen", "week", "weeks", "monat", "monate", "monaten", "month", "months", "s", "sek", "sekunde", "sekunden", "second", "seconds", "min", "minute", "minuten", "minutes", "std", "stunde", "stunden", "hour", "hours", "uhr", "tag", "tage", "tagen", "day", "days", "jahr", "jahre", "jahren", "year", "years"];
   const labelAt = (t, l) => { const m = l ? t.match(new RegExp("(^|[^\\p{L}])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u")) : null; return m ? m.index + m[1].length : -1; };
   function fieldFromSpeech(f, text, ex) {
     const same = ex.fields.find((x) => x.key === f.key);
     const md = (P.measures || []).find((x) => x.key === f.key) || FIELD_DEFS[f.key];
     const lab = String(f.label || (md && md.label) || "").toLowerCase();
-    // Text- und Auswahlfeld: gesagter Wert ohne den Feldnamen davor (im Originaltext gesucht). Ein Katalogwert gilt nur,
-    // wenn er den ganzen gesagten Wert abdeckt (Synonym → Katalogwert); Zusätze („<Wert> mit <Zusatz>“) bleiben als Text
+    const otherLabels = (P.measures || []).filter((x) => x.key !== f.key).map((x) => String(x.label || "").toLowerCase())
+      .concat(Object.keys(FIELD_DEFS).filter((k) => k !== f.key).map((k) => FIELD_DEFS[k].label.toLowerCase())).filter(Boolean);
+    // Text- und Auswahlfeld: gesagter Wert ohne den Feldnamen davor, bis zum nächsten anderen Feldnamen (im Originaltext).
+    // Erkannter Wert ohne Katalog (z. B. Code) gilt; ein Katalogwert nur, wenn er den ganzen gesagten Wert abdeckt
+    // (Synonym → Katalogwert); Zusätze („<Wert> mit <Zusatz>“) bleiben als Text
     if (!md || (!md.unit && !FIELD_DEFS[f.key])) {
-      const o = String(text).trim(), at = labelAt(o.toLowerCase(), lab);
-      const v = (at >= 0 ? o.slice(at + lab.length) : o).replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[.\s]+$/, "").trim();
+      if (same && !(md && md.options)) return { value: same.value, unit: null };
+      let o = String(text).trim(); const at = labelAt(o.toLowerCase(), lab);
+      if (at >= 0) o = o.slice(at + lab.length);
+      for (const l of otherLabels) { const i = labelAt(o.toLowerCase(), l); if (i >= 0) o = o.slice(0, i); }
+      const v = o.replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[\s.,;:\-–]+$/, "").trim();
       if (same) {
-        const opt = ((md && md.options) || []).find((x) => x.value === same.value), w = v.toLowerCase();
+        const opt = (md.options || []).find((x) => x.value === same.value), w = v.toLowerCase();
         if (!v || w === String(same.value).toLowerCase() || (opt && (opt.syn || []).includes(w))) return { value: same.value, unit: null };
       }
-      return { value: v || o, unit: null };
+      return { value: v || String(text).trim(), unit: null };
     }
-    // Zahlenfeld: nur der Abschnitt dieses Feldes zählt – nach dem eigenen Feldnamen (falls gesagt) bis zum nächsten anderen
-    // Feldnamen. Darin gilt eine Zahl mit eigener Einheit („55 Grad“), sonst eine Zahl ohne Einheit; Zahlen mit fremder Einheit
-    // („nach 10 Minuten“, „42 Grad“ im bar-Feld) zählen nicht. Mehrere gleichwertige Zahlen oder keine: unklar (Feld bleibt offen).
-    // Keine Zahl, aber Parsertreffer (z. B. Nullwert ohne Ziffer): der Treffer gilt
-    let t = String(normalize(text, P)).toLowerCase(); const at = labelAt(t, lab);
-    if (at >= 0) t = t.slice(at + lab.length);
-    const others = (P.measures || []).filter((x) => x.key !== f.key).map((x) => x.label).concat(Object.keys(FIELD_DEFS).filter((k) => k !== f.key).map((k) => FIELD_DEFS[k].label));
-    for (const l of others) { const i = labelAt(t, String(l || "").toLowerCase()); if (i >= 0) t = t.slice(0, i); }
+    // Zahlenfeld: Angaben anderer Felder (vom Parser erkannt, mit Feldwort, z. B. „<Synonym> liegt bei 15 Millibar“) und andere
+    // Feldnamen werden ausgeblendet; ist der eigene Feldname gesagt, zählt nur der Teil danach bis zum nächsten anderen Feldnamen. Darin gilt eine Zahl mit eigener
+    // Einheit („55 Grad“), sonst eine Zahl ohne Einheit; Zahlen mit fremder Einheit (Zeit, andere Messgröße) und Nennweiten (DN 50)
+    // zählen nicht; „minus“ gilt als Vorzeichen. Mehrere gleichwertige Zahlen oder keine: unklar (Feld bleibt offen).
+    // Der Parsertreffer für dieses Feld gilt, wenn er im eigenen Teil liegt und nicht widerspricht (Zeitangaben, Personen, Vorzeichen, Nullwert)
+    const t = String(normalize(text, P)).toLowerCase(); let u = t;
+    const blank = (i, n) => { u = u.slice(0, i) + " ".repeat(n) + u.slice(i + n); };
+    ex.fields.forEach((x) => { const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && /^\p{L}/u.test(raw) ? t.indexOf(raw) : -1; if (i >= 0) blank(i, raw.length); });
+    const at = labelAt(u, lab), from = at >= 0 ? at + lab.length : 0; let to = u.length;
+    otherLabels.forEach((l) => { let i; while ((i = labelAt(u, l)) >= 0) { if (at >= 0 && i >= from) to = Math.min(to, i); blank(i, l.length); } });
+    const seg = u.slice(from, to);
     const own = unitWords(md), all = [].concat(...Object.values(UNIT_WORDS), ...(P.measures || []).map(unitWords), TIME_WORDS).filter((w) => !own.includes(w));
-    const nums = [...t.matchAll(/(\d+(?:[.,]\d+)?)(?:\s*(%|°c|\p{L}+))?/gu)];
-    const strong = nums.filter((m) => m[2] && own.includes(m[2])), plain = nums.filter((m) => !m[2] || (!own.includes(m[2]) && !all.includes(m[2])));
+    const nums = [...seg.matchAll(/(minus\s+|-)?(\d+(?:[.,]\d+)?)(?:\s*(%|°c|\p{L}+))?/gu)].filter((m) => !/(?:^|[^\p{L}])dn\s*$/u.test(seg.slice(0, m.index)));
+    const val = (m) => (m[1] ? -1 : 1) * toNum(m[2]);
+    const strong = nums.filter((m) => m[3] && own.includes(m[3])), plain = nums.filter((m) => !m[3] || (!own.includes(m[3]) && !all.includes(m[3])));
     const pick = strong.length ? strong : plain;
-    if (!nums.length && same) return { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
+    const sraw = same ? String(same.raw || "").toLowerCase() : "", si = sraw ? t.indexOf(sraw) : -1;
+    const sameOk = same && (sraw === "" ? !nums.length : si >= 0 && u.slice(si, si + sraw.length) === sraw && si < to && si + sraw.length >= from);
+    const sameRes = sameOk && { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
+    if (sameOk && (FIELD_DEFS[f.key] || md.kind === "duration")) return sameRes;
+    if (sameOk && (!pick.length || (pick.length === 1 && Math.abs(val(pick[0])) === Math.abs(toNum(same.value))))) return sameRes;
     if (pick.length !== 1) return { value: null, unit: null };
-    return { value: fmtNum(toNum(pick[0][1])), unit: md.unit ? spokenUnit(f.key, pick[0][1] + " " + (pick[0][2] || "")) : null };
+    return { value: fmtNum(val(pick[0])), unit: md.unit ? spokenUnit(f.key, pick[0][2] + " " + (pick[0][3] || "")) : null };
   }
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();
@@ -791,7 +805,7 @@
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
-      sh.heard = true; const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { const vis = document.getElementById("fv"); if (vis) f.value = vis.value.trim(); f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; }
+      sh.heard = true; const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { const vis = document.getElementById("fv"); if (vis) f.value = vis.value.trim(); f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; const o = (fieldDef(f.key).options || []).find((x) => x.value === f.value); if (o && o.status) r.status = o.status; }
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;

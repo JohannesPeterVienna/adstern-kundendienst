@@ -300,3 +300,22 @@ Codex: 85/85 Tests, die fünf 5l-Fälle bestätigt behoben, „FREIGABE: nein“
 | 5m.6 | ALT | „Prüfmedium Wasser mit Glykol“ ergibt nur „Wasser“ | Katalogwert nur, wenn er den ganzen gesagten Wert abdeckt; sonst bleibt der volle Text |
 
 Alle Fälle aus 5m als Tests in `tests/feld-einheit.test.js`.
+
+### Lauf 5n – dreizehnte Nachprüfung an frischer Kopie, Stand bfdfe58 (01.12.2026)
+Codex: 85/85 Tests, die sechs 5m-Fälle bestätigt behoben, „FREIGABE: nein“ (vier Blocker NEU, fünf SOLLTE). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5n/`.
+
+Ursache der vier Blocker: die Feldregel aus 5l/5m ignorierte, was der Parser schon richtig erkennt (Vorzeichen, Zeitausdrücke, Synonyme, Personen, Codes). Jetzt arbeiten beide zusammen: Angaben anderer Felder, die der Parser mit Feldwort erkennt („Druckverlust liegt bei 15 Millibar“), werden ausgeblendet; der Parsertreffer für das eigene Feld gilt, wenn er im eigenen Abschnitt liegt und der Feldregel nicht widerspricht.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5n.1 | NEU | „Vorlauf minus fünf Grad“ ergibt +5 | Vorzeichen „minus“/„-“ wird ausgewertet; Parsertreffer gilt bei gleichem Betrag |
+| 5n.2 | NEU | „1 Stunde 30 Minuten“ ergibt 1 Std. bzw. 30 min | Zeitfelder übernehmen den Parsertreffer (1,5 Std. / 90 min) |
+| 5n.3 | NEU | Synonyme anderer Felder („Druckverlust“, „Rücklauftemperatur“) begrenzen nicht | Parsertreffer anderer Felder mit Feldwort werden ausgeblendet |
+| 5n.4 | NEU | „Wir waren 3 Personen, davon 2 Monteure“ ergibt 2 | Personen übernehmen den Parsertreffer („3 Personen“) |
+| 5n.5 | NEU | Textfeld läuft ins nächste Feld („Wasser, Prüfdruck sechs bar“) | Textfelder enden am nächsten Feldnamen |
+| 5n.6 | NEU | Störcode „F.28“ speichert ganzen Satz | erkannter Wert ohne Katalog (Code) wird übernommen |
+| 5n.7 | ALT | „DN 50“ und „nach 2 Wochen“ werden Prüfdruck | Nennweiten und Wochen/Monate zählen nicht → unklar |
+| 5n.8 | ALT | „Prüfdruck noch offen, Anlagendruck 1,5 bar“ ergibt 1,5 bar | Parsertreffer nur aus dem eigenen Abschnitt → unklar |
+| 5n.9 | ALT | gesprochenes „nicht dicht“ setzt den Status nicht | gesprochener Katalogwert setzt den Status wie der Auswahltipp |
+
+Alle Fälle als Tests in `tests/feld-einheit.test.js` (85/85).

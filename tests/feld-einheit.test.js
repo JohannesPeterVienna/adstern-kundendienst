@@ -1,4 +1,4 @@
-// Konsortium Lauf 5e–5m: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
+// Konsortium Lauf 5e–5n: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
@@ -50,5 +50,18 @@ test("Feldkorrektur: Wert und Einheit gehören zusammen", () => {
   assert.equal(sayAny("zeit", "Std.", "Zeit heute 2, Personen 3").value, "2");
   assert.equal(say("medium", null, "Prüfmedium Wasser mit Glykol").value, "Wasser mit Glykol");
   assert.equal(say("medium", null, "Prüfmedium Stickstoff").value, "Inertgas");
+  // Lauf 5n: Vorzeichen, Zeitausdrücke, Synonyme anderer Felder als Grenze, Personen, Textfeldgrenze, Code, Nennweite, Wochen, Abschnitt ohne Wert
+  const sayDp = (key, unit, text) => fieldFromSpeech({ key, unit }, text, Core.extract(text, P, { materialMode: true, extraFields: ["zeit", "personen"], type: "druckprobe" }));
+  assert.equal(sayDp("vorlauf", "°C", "Vorlauf minus fünf Grad").value, "-5");
+  assert.equal(sayDp("zeit", "Std.", "1 Stunde 30 Minuten").value, "1,5");
+  assert.equal(sayDp("pruefzeit", "min", "Prüfdauer 1 Stunde 30 Minuten").value, "90");
+  assert.equal(sayDp("pruefdruck", "bar", "2, der Druckverlust liegt bei 15 Millibar").value, "2");
+  assert.equal(sayDp("vorlauf", "°C", "55, Rücklauftemperatur 42 Grad").value, "55");
+  assert.equal(sayDp("personen", "", "Wir waren 3 Personen, davon 2 Monteure").value, "3");
+  assert.equal(sayDp("medium", null, "Prüfmedium Wasser, Prüfdruck sechs bar").value, "Wasser");
+  assert.equal(sayDp("code", null, "Am Display steht F.28").value, "F28");
+  assert.equal(sayDp("pruefdruck", "bar", "Prüfdruck bei Leitung DN 50 noch offen").value, null);
+  assert.equal(sayDp("pruefdruck", "bar", "Prüfdruck nach 2 Wochen noch nicht gemessen").value, null);
+  assert.equal(sayDp("pruefdruck", "bar", "Prüfdruck noch offen, Anlagendruck 1,5 bar").value, null);
   assert.match(String(say("medium", null, "Prüfmedium Glykol").value), /Glykol/);
 });
