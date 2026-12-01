@@ -54,6 +54,7 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - 01.12.2026 09:22 und 09:24: iOS-Upload Build 3 zweimal abgelehnt: „App Store Connect access for CUB7689PVD is required“ – Xcode-Anmeldung (Settings › Accounts) am MacBook Air abgelaufen. Archiv /tmp/sb.xcarchive (CFBundleVersion 3, Stand 9d6beaf) liegt bereit.
 - 01.12.2026 11:08 (Wien): App-Store-Connect-API-Teamschlüssel „Claude Upload MacBook Air“ (App Manager, Key ID PBZ45S2H85) angelegt, auf Johannes' Ja (Karte 11:07). Datei nur in `_schluessel/appstoreconnect/` (LIESMICH.txt). Upload damit scheiterte am Signieren: Cloud-Signieren nur für Admins, am Mac nur ein Entwicklungszertifikat.
 - 01.12.2026 11:25 (Wien): Auf Johannes' Ja (Karte 11:23) Apple-Distribution-Zertifikat T286CUWS3Y per API angelegt (gültig bis 01.12.2027), privater Schlüssel nur am MacBook Air (`_schluessel/appstoreconnect/verteilung/`, Schlüsselbund). Dazu App-Store-Profil „Servicebericht App Store MacBook Air“ (8bc849c2-…, bis 01.12.2027); Upload mit manueller Signatur `/tmp/sb-upload-manuell.plist` und API-Schlüssel, ohne Xcode-Anmeldung.
+- 01.12.2026 11:29 (Wien): iOS-Build 1.0.0 (3) zu App Store Connect hochgeladen (Stand 9d6beaf), 11:31 VALID und per API der Gruppe „AdStern intern“ zugewiesen (IN_BETA_TESTING). Keine Einreichung zur Prüfung.
 - Tester: TestFlight-Gruppe „AdStern intern“ (intern, Tester Johannes). Play: Liste „Bestandwerk – interner Eigentümertest“ (Johannes' Google-Konto); Teilnahme-Link https://play.google.com/apps/internaltest/4700267744565618272
 
 ## Worauf gewartet wird
