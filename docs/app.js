@@ -852,11 +852,12 @@
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
       const hit = ex.materials[0];
-      // Artikel mit erkannter Menge: übernehmen. Artikel ohne Menge: nur wenn keine Zahl gesagt wurde und die Einheit gleich bleibt
-      // (die bisherige Menge passt dann weiter); sonst bleibt die Position, wie sie ist, zur Prüfung
-      const saidNum = /\d/.test(normalize(text, P));
-      if (hit && hit.sure) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hit.qty });
-      else if (hit && !saidNum && hit.unit === m.unit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true });
+      // Artikel: neben dem Artikelwort darf nur eine vollständig erkannte Menge stehen (qtyFromSpeech, gleiche Regel wie ohne Artikel).
+      // Nur der Artikelname: Artikel wechselt, die bisherige Menge bleibt, wenn die Einheit gleich ist. Sonst bleibt die Position zur Prüfung
+      const rest = hit ? (hit.raw ? normalize(text, P).toLowerCase().replace(String(hit.raw).toLowerCase(), " ") : normalize(text, P).toLowerCase()).replace(/[.!?,;:]+/g, " ").trim() : "";
+      const hq = hit && rest ? qtyFromSpeech(rest, hit.unit) : null;
+      if (hit && hq != null) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hq });
+      else if (hit && !rest && hit.unit === m.unit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true });
       else if (hit) { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
       else {
         const qv = qtyFromSpeech(text, m.unit);
@@ -914,10 +915,12 @@
     cl.items.forEach((x) => {
       const f = x.measure && ex.fields.find((ff) => ff.key === x.measure);
       if (!f) return;
-      const w = unitAfter(f.raw), said = w && Object.keys(UNIT_WORDS).find((u) => UNIT_WORDS[u].includes(w));
+      // nach dem Wert erlaubt: nichts, die eigene Einheit, mbar (wird umgerechnet), „und“ oder der Beginn des nächsten Messwerts; alles andere bleibt offen
+      const w = unitAfter(f.raw), own = x.unit ? (UNIT_WORDS[x.unit] || [x.unit.toLowerCase()]) : [];
       let v = f.value;
-      if (said && x.unit && said !== x.unit && !(UNIT_WORDS[x.unit] || []).includes(w)) {
-        if (said === "mbar" && x.unit === "bar") v = fmtNum(toNum(f.value) / 1000); else { off++; return; }
+      if (w && !own.includes(w)) {
+        if (x.unit === "bar" && UNIT_WORDS.mbar.includes(w)) v = fmtNum(toNum(f.value) / 1000);
+        else if (!["und", "and"].includes(w) && !ex.fields.some((ff) => ff !== f && String(ff.raw || "").toLowerCase().startsWith(w))) { off++; return; }
       }
       setCheckVal(j, x.id, v); n++; // nur der Wert: „In Ordnung“ oder „Mangel“ wählt die Fachkraft selbst
     });

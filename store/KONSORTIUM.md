@@ -606,3 +606,17 @@ Codex: 95/95 Tests, 6g.1 und 6g.2 bestätigt behoben, 96 Messfeldproben richtig,
 | 6h.4 | Gemini (Blocker) | Schild- und Störungsdiktat werden an den bisherigen Text angehängt („2114 2115“) | begründet abgelehnt: Anhängen ist gewollt (mehrmals vorlesen, z. B. Zeile für Zeile); der Text und die erkannten Felder stehen vor „Übernehmen“ sichtbar und änderbar im Dialog; seit Build 2 so |
 
 95/95 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6i – vierunddreißigste Nachprüfung an frischer Kopie, Stand 3656295→3980da1 (02.12.2026)
+Codex (an 3980da1): 95/95 Tests, 6h.1–6h.3 bestätigt behoben, 256 Messfeldproben richtig, Rückfrage-Regeln bestanden, „FREIGABE: nein“ (zwei Blocker ALT, ein SOLLTE ALT). Gemini 3.5 Flash (EU): 6h bestätigt, ein Blocker. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6i/`.
+
+**Regel statt Einzelfall (wie bei den Messfeldern):** Checkliste und Materialdialog übernehmen nur noch ein Diktat, das genau aus dem Erwarteten besteht.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6i.1 | ALT | Checkliste: „Vordruck 80 Kilopascal“ → 80 bar, Bewertung gelöscht | nach dem Wert ist nur erlaubt: nichts, die eigene Einheit, mbar (umgerechnet), „und“ oder der Beginn des nächsten Messwerts. Jedes andere Wort (z. B. eine fremde Einheit) überschreibt nichts, Hinweis „Wert nicht eindeutig“ |
+| 6i.2 | ALT | Material: „Null Komma fünf Liter Inhibitor“ → 5 l sicher (Teiltreffer) | neben dem Artikelwort darf nur eine vollständig erkannte Menge stehen (`qtyFromSpeech`, gleiche Regel wie ohne Artikel); sonst bleibt die Position und wird markiert |
+| 6i.3 | ALT (SOLLTE) | „anderthalb Liter Inhibitor“ bei 4 l → 4 l sicher | nur ein reiner Artikelname behält die bisherige Menge; mit nicht erkannter Mengenangabe bleibt die Position zur Prüfung |
+| 6i.4 | Gemini (Blocker) | iOS 26 (SpeechAnalyzer): Sitzung ende bei `isFinal` nicht, Mikrofon bleibe aktiv | begründet abgelehnt: der SpeechAnalyzer liefert fertige Abschnitte, während das Diktat weiterläuft (unser Patch meldet sie als Abschnittsende); die App zeigt dabei weiter „hört zu“, beendet wird durch Stopp/Loslassen des Nutzers. Das Ende nach Stopp ist mit 5.5/5c.7/5s.9 (Gerätetest ausstehend) erfasst. Seit Build 3 unverändert |
+
+95/95 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
