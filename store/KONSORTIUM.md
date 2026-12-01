@@ -319,3 +319,17 @@ Ursache der vier Blocker: die Feldregel aus 5l/5m ignorierte, was der Parser sch
 | 5n.9 | ALT | gesprochenes „nicht dicht“ setzt den Status nicht | gesprochener Katalogwert setzt den Status wie der Auswahltipp |
 
 Alle Fälle als Tests in `tests/feld-einheit.test.js` (85/85).
+
+### Lauf 5o – vierzehnte Nachprüfung an frischer Kopie, Stand 8b956db (01.12.2026)
+Codex: 85/85 Tests, die neun 5n-Fälle bestätigt behoben, „FREIGABE: nein“ (drei Blocker NEU, drei SOLLTE). Gemini 3.5 Flash (EU): ein Blocker „`fieldDef` nicht definiert“ – **begründet abgelehnt**: `fieldDef` ist in `docs/app.js:36` im selben Gültigkeitsbereich definiert und wird schon von „fpreset“ genutzt; die Browser-Abläufe mit Feldkorrektur laufen ohne Skriptfehler. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5o/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5o.1 | NEU | „55, Rücklauf am Verteiler im Keller 42 Grad“ im Vorlauf ergibt 42 | ohne eigenen Feldnamen endet der Abschnitt am ersten anderen Feldnamen |
+| 5o.2 | NEU | „Kein Druckabfall bei sechs bar Prüfdruck“ ergibt 6 bar | Angabe ohne Ziffer („kein …“) ist ausdrücklich und gilt |
+| 5o.3 | NEU | „Nicht dicht am Rücklauf“ wird abgeschnitten | Textfelder enden nur an einer weiteren Angabe mit Zahl; Status aus erkanntem „nicht dicht“ |
+| 5o.4 | NEU | „Prüfdauer anderthalb Stunden“ bleibt unklar | überlappender fremder Treffer (Arbeitszeit, gleiche Wörter) verdeckt den eigenen nicht mehr |
+| 5o.5 | ALT | „Vorlauf an DN 50 …“ / „nach zwei Wochen …“ werden Temperatur | Parsertreffer mit Zahl gilt nur, wenn die Feldregel dieselbe Zahl findet |
+| 5o.6 | ALT | „eine Stunde dreißig Minuten“ ergibt 60 min | Zahlwörter 13–19 und Zehner bis 100 im Pack ergänzt |
+
+Alle Fälle als Tests (85/85), Browser-Abläufe ohne Fehler.

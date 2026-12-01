@@ -1,4 +1,4 @@
-// Konsortium Lauf 5e–5n: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
+// Konsortium Lauf 5e–5o: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
@@ -63,5 +63,13 @@ test("Feldkorrektur: Wert und Einheit gehören zusammen", () => {
   assert.equal(sayDp("pruefdruck", "bar", "Prüfdruck bei Leitung DN 50 noch offen").value, null);
   assert.equal(sayDp("pruefdruck", "bar", "Prüfdruck nach 2 Wochen noch nicht gemessen").value, null);
   assert.equal(sayDp("pruefdruck", "bar", "Prüfdruck noch offen, Anlagendruck 1,5 bar").value, null);
+  // Lauf 5o
+  assert.equal(sayDp("vorlauf", "°C", "55, Rücklauf am Verteiler im Keller 42 Grad").value, "55");
+  assert.equal(sayDp("druckabfall", "bar", "Kein Druckabfall bei sechs bar Prüfdruck").value, "0");
+  assert.equal(sayDp("ergebnis", null, "Nicht dicht am Rücklauf").value, "Nicht dicht am Rücklauf");
+  assert.equal(sayDp("pruefzeit", "min", "Prüfdauer anderthalb Stunden").value, "90");
+  assert.equal(sayDp("vorlauf", "°C", "Vorlauf an DN 50 noch nicht gemessen").value, null);
+  assert.equal(sayDp("vorlauf", "°C", "Vorlauf nach zwei Wochen noch offen").value, null);
+  assert.equal(sayDp("pruefzeit", "min", "Prüfdauer eine Stunde dreißig Minuten").value, "90");
   assert.match(String(say("medium", null, "Prüfmedium Glykol").value), /Glykol/);
 });

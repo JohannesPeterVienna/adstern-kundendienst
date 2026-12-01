@@ -766,7 +766,8 @@
       if (same && !(md && md.options)) return { value: same.value, unit: null };
       let o = String(text).trim(); const at = labelAt(o.toLowerCase(), lab);
       if (at >= 0) o = o.slice(at + lab.length);
-      for (const l of otherLabels) { const i = labelAt(o.toLowerCase(), l); if (i >= 0) o = o.slice(0, i); }
+      // nur eine weitere Angabe mit Zahl beendet den Wert („<Wert>, <Feld> sechs bar“); eine Ortsangabe („am <Feldwort>“) bleibt
+      for (const l of otherLabels) { const i = labelAt(o.toLowerCase(), l); if (i >= 0 && /\d/.test(String(normalize(o.slice(i), P)))) o = o.slice(0, i); }
       const v = o.replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[\s.,;:\-–]+$/, "").trim();
       if (same) {
         const opt = (md.options || []).find((x) => x.value === same.value), w = v.toLowerCase();
@@ -781,20 +782,24 @@
     // Der Parsertreffer für dieses Feld gilt, wenn er im eigenen Teil liegt und nicht widerspricht (Zeitangaben, Personen, Vorzeichen, Nullwert)
     const t = String(normalize(text, P)).toLowerCase(); let u = t;
     const blank = (i, n) => { u = u.slice(0, i) + " ".repeat(n) + u.slice(i + n); };
-    ex.fields.forEach((x) => { const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && /^\p{L}/u.test(raw) ? t.indexOf(raw) : -1; if (i >= 0) blank(i, raw.length); });
+    const sraw = same ? String(same.raw || "").toLowerCase() : "", si = sraw ? t.indexOf(sraw) : -1;
+    // fremde Treffer, die den eigenen Treffer überdecken (gleiche Wörter für zwei Felder), bleiben stehen
+    ex.fields.forEach((x) => { const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && /^\p{L}/u.test(raw) ? t.indexOf(raw) : -1;
+      if (i >= 0 && !(si >= 0 && i < si + sraw.length && si < i + raw.length)) blank(i, raw.length); });
     const at = labelAt(u, lab), from = at >= 0 ? at + lab.length : 0; let to = u.length;
-    otherLabels.forEach((l) => { let i; while ((i = labelAt(u, l)) >= 0) { if (at >= 0 && i >= from) to = Math.min(to, i); blank(i, l.length); } });
+    otherLabels.forEach((l) => { let i; while ((i = labelAt(u, l)) >= 0) { if (i >= from) to = Math.min(to, i); blank(i, l.length); } });
     const seg = u.slice(from, to);
     const own = unitWords(md), all = [].concat(...Object.values(UNIT_WORDS), ...(P.measures || []).map(unitWords), TIME_WORDS).filter((w) => !own.includes(w));
     const nums = [...seg.matchAll(/(minus\s+|-)?(\d+(?:[.,]\d+)?)(?:\s*(%|°c|\p{L}+))?/gu)].filter((m) => !/(?:^|[^\p{L}])dn\s*$/u.test(seg.slice(0, m.index)));
     const val = (m) => (m[1] ? -1 : 1) * toNum(m[2]);
     const strong = nums.filter((m) => m[3] && own.includes(m[3])), plain = nums.filter((m) => !m[3] || (!own.includes(m[3]) && !all.includes(m[3])));
     const pick = strong.length ? strong : plain;
-    const sraw = same ? String(same.raw || "").toLowerCase() : "", si = sraw ? t.indexOf(sraw) : -1;
     const sameOk = same && (sraw === "" ? !nums.length : si >= 0 && u.slice(si, si + sraw.length) === sraw && si < to && si + sraw.length >= from);
     const sameRes = sameOk && { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
     if (sameOk && (FIELD_DEFS[f.key] || md.kind === "duration")) return sameRes;
-    if (sameOk && (!pick.length || (pick.length === 1 && Math.abs(val(pick[0])) === Math.abs(toNum(same.value))))) return sameRes;
+    // Angabe ohne Ziffer („kein <Feld>“) ist ausdrücklich; Zahl im Treffer gilt nur, wenn die Feldregel dieselbe Zahl findet
+    if (sameOk && !/\d/.test(sraw)) return sameRes;
+    if (sameOk && pick.length === 1 && Math.abs(val(pick[0])) === Math.abs(toNum(same.value))) return sameRes;
     if (pick.length !== 1) return { value: null, unit: null };
     return { value: fmtNum(val(pick[0])), unit: md.unit ? spokenUnit(f.key, pick[0][2] + " " + (pick[0][3] || "")) : null };
   }
@@ -805,7 +810,7 @@
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
-      sh.heard = true; const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { const vis = document.getElementById("fv"); if (vis) f.value = vis.value.trim(); f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; const o = (fieldDef(f.key).options || []).find((x) => x.value === f.value); if (o && o.status) r.status = o.status; }
+      sh.heard = true; const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { const vis = document.getElementById("fv"); if (vis) f.value = vis.value.trim(); f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; const hv = (ex.fields.find((x) => x.key === f.key) || {}).value, o = (fieldDef(f.key).options || []).find((x) => x.value === f.value || x.value === hv); if (o && o.status) r.status = o.status; }
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
