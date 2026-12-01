@@ -768,9 +768,10 @@
       if (same && !(md && md.options)) return { value: same.value, unit: null };
       let o = String(text).trim(); const at = labelAt(o.toLowerCase(), lab);
       if (at >= 0) o = o.slice(at + lab.length);
-      // nur eine weitere Angabe mit Zahl (Feldname oder vom Parser erkanntes Feldwort) beendet den Wert; eine Ortsangabe („am <Feldwort> …“) bleibt
+      // ein weiterer Feldname oder ein vom Parser erkanntes Feldwort beendet den Wert, außer als Ortsangabe („am/zwischen <Feldwort> und …“)
       const words = otherLabels.concat(ex.fields.filter((x) => x.key !== f.key && /^\p{L}/u.test(String(x.raw || ""))).map((x) => String(x.raw).toLowerCase().split(/\s+/)[0]));
-      for (const l of words) { const ol = o.toLowerCase(), i = labelAt(ol, l); if (i >= 0 && !isLoc(ol, i) && /\d/.test(String(normalize(o.slice(i), P)))) o = o.slice(0, i); }
+      const conn = (ol, i) => isLoc(ol, i) || /(?:^|[^\p{L}])(?:zwischen|und|bis|von|and|between)\s+$/u.test(ol.slice(Math.max(0, i - 10), i));
+      for (const l of words) { const ol = o.toLowerCase(), i = labelAt(ol, l); if (i > 0 && !conn(ol, i)) o = o.slice(0, i); }
       const v = o.replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[\s.,;:\-–]+$/, "").trim();
       if (same) {
         const opt = (md.options || []).find((x) => x.value === same.value), w = v.toLowerCase();
@@ -793,7 +794,8 @@
     ex.fields.forEach((x) => { const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && isField(x.key) && /^\p{L}/u.test(raw) ? t.indexOf(raw) : -1;
       if (i >= 0 && !(si >= 0 && i < si + sraw.length && si < i + raw.length)) bounds.push(i); });
     const at = labelAt(t, lab), from = at >= 0 ? at + lab.length : 0;
-    const to = Math.min(t.length, ...bounds.filter((i) => i >= from && !isLoc(t, i)));
+    // Ortsangabe nur, solange vor ihr im Abschnitt noch keine Zahl steht („<Feld> am <Ort> sechs bar“); danach beginnt dort eine neue Angabe
+    const to = Math.min(t.length, ...bounds.filter((i) => i >= from && !(isLoc(t, i) && !/\d/.test(t.slice(from, i)))));
     // sonstige erkannte Angaben (z. B. Folgetermin „heute“) sind keine Grenze, ihre Wörter zählen aber nicht mit
     let seg = t.slice(from, to);
     ex.fields.forEach((x) => { const raw = String(x.raw || "").toLowerCase(); if (raw && !isField(x.key)) seg = seg.replace(raw, " ".repeat(raw.length)); });
@@ -804,6 +806,8 @@
     const pick = strong.length ? strong : plain;
     const sameOk = same && (sraw === "" ? !nums.length : si >= 0 && si < to && si + sraw.length >= from);
     const sameRes = sameOk && { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
+    // Gegenüberstellungen („vorher … jetzt …“, „30 oder 45“) im Abschnitt: unklar, das Feld bleibt zur Prüfung offen
+    if (/(?:^|[^\p{L}])(?:oder|vorher|zuvor|davor|früher|jetzt|nun|nachher|danach|anfangs|or|before|now|previously)(?![\p{L}])/u.test(seg + " " + (sraw || "")) && (nums.length + (same ? 1 : 0)) > 1) return { value: null, unit: null };
     if (sameOk && (FIELD_DEFS[f.key] || md.kind === "duration")) return strong.length > 1 ? { value: null, unit: null } : sameRes; // „30 oder 45 Minuten“: unklar
     // Angabe ohne Ziffer („kein <Feld>“) ist ausdrücklich; Zahl im Treffer gilt nur, wenn die Feldregel dieselbe Zahl findet
     if (sameOk && !/\d/.test(sraw)) return sameRes;
@@ -822,7 +826,10 @@
         // Status nur, wenn keine gegenteilige Auswahl im selben Satz vorkommt („jetzt <A>, vorher <B>“)
         const restTxt = String(normalize(text, P)).replace(String(hit.raw || "").toLowerCase(), " ");
         const contra = opts.some((x) => x !== o && (x.syn || []).concat(x.value.toLowerCase()).some((w) => labelAt(restTxt, w) >= 0));
-        if (o && o.status && !contra) r.status = o.status; }
+        // verneinter Treffer („keine <Mangel>“) ändert den Status nicht
+        const nt = String(normalize(text, P)), hi = hit.raw ? nt.indexOf(String(hit.raw).toLowerCase()) : -1;
+        const neg = hi > 0 && /(?:^|[^\p{L}])(?:kein|keine|keinen|keiner|ohne|no|without)\s+$/u.test(nt.slice(Math.max(0, hi - 10), hi));
+        if (o && o.status && !contra && !neg) r.status = o.status; }
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;

@@ -348,3 +348,18 @@ Codex: 85/85 Tests, die sechs 5o-Fälle bestätigt behoben, „FREIGABE: nein“
 | 5p.7 | ALT | „Arbeitszeit eine Stunde, Prüfdauer eine halbe Stunde“ | zurückgestellt: Zuordnung von zwei Dauern in einem Satz ist eine Parser-Erweiterung; der Prüfschritt zeigt den Wert vor dem Speichern |
 
 Tests 85/85 (alle Fälle außer 5p.2 und 5p.7 als Testfälle; 5p.2 von Hand am Parserergebnis nachvollzogen), Browser-Abläufe ohne Fehler.
+
+### Lauf 5q – sechzehnte Nachprüfung an frischer Kopie, Stand ea027fb (01.12.2026)
+Codex: 85/85 Tests, die 5p-Reproduktionen bestätigt behoben, „FREIGABE: nein“ (zwei Blocker NEU, drei SOLLTE). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5q/`.
+
+Grundsatz ab hier: Bei Gegenüberstellungen in einem Satz („vorher … jetzt …“, „30 oder 45“) übernimmt die App keinen Wert, sondern lässt das Feld zur Prüfung offen. Der Monteur sieht das Feld und bestätigt selbst.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5q.1 | NEU | „Vorlauf 55, am Rücklauf 42 Grad“ ergibt 42 | Ortsangabe gilt nur, solange im Abschnitt davor noch keine Zahl steht |
+| 5q.2 | NEU | „Vorher kein messbarer Druckabfall, jetzt 0,2 bar“ ergibt 0 | Gegenüberstellung mit mehreren Angaben → unklar, Feld offen |
+| 5q.3 | NEU | „Keine Leckage festgestellt“ setzt Status auf offen | verneinter Treffer ändert den Status nicht |
+| 5q.4 | NEU | Textfeldgrenze („Wasser, Rohrwerkstoff Kupfer“; „Leckage zwischen Vorlauf und Rücklauf …“) | jeder weitere Feldname beendet den Wert, außer nach Orts- oder Verbindungswort (am, zwischen, und, von …) |
+| 5q.5 | ALT | „30 oder 45 Minuten“, „eine Stunde oder 45 Minuten“ | durch 5q.2 unklar |
+
+Alle Fälle als Tests (85/85), Browser-Abläufe ohne Fehler.

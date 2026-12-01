@@ -1,4 +1,4 @@
-// Konsortium Lauf 5e–5p: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
+// Konsortium Lauf 5e–5q: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
@@ -79,5 +79,12 @@ test("Feldkorrektur: Wert und Einheit gehören zusammen", () => {
   assert.equal(sayDp("pruefzeit", "min", "Prüfdauer eine Stunde fünfundvierzig Minuten").value, "105");
   assert.equal(sayDp("pruefzeit", "min", "Prüfdauer 30 Minuten oder 45 Minuten").value, null);
   assert.equal(sayDp("druckabfall", "bar", "Kein messbarer Druckabfall bei sechs bar Prüfdruck").value, "0");
+  // Lauf 5q
+  assert.equal(sayDp("vorlauf", "°C", "Vorlauf 55, am Rücklauf 42 Grad").value, "55");
+  assert.equal(sayDp("druckabfall", "bar", "Vorher kein messbarer Druckabfall, jetzt 0,2 bar").value, null);
+  assert.equal(sayDp("medium", null, "Prüfmedium Wasser, Rohrwerkstoff Kupfer").value, "Wasser");
+  assert.equal(sayDp("ergebnis", null, "Leckage zwischen Vorlauf und Rücklauf von Heizkreis zwei").value, "Leckage zwischen Vorlauf und Rücklauf von Heizkreis zwei");
+  assert.equal(sayDp("pruefzeit", "min", "Prüfdauer 30 oder 45 Minuten").value, null);
+  assert.equal(sayDp("pruefzeit", "min", "Prüfdauer eine Stunde oder 45 Minuten").value, null);
   assert.match(String(say("medium", null, "Prüfmedium Glykol").value), /Glykol/);
 });
