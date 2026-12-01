@@ -594,3 +594,15 @@ Codex: 95/95 Tests, 6f.1–6f.3 bestätigt behoben, 144 Messfeldproben richtig, 
 | 6g.2 | ALT | Checklisten-Diktat landet im Einsatz, der beim Schlusstext offen ist (B statt A), überschreibt dort Wert und Bewertung | der Einsatz wird beim Start des Diktats festgehalten; der Schlusstext gilt nur für diesen |
 
 95/95 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6h – dreiunddreißigste Nachprüfung an frischer Kopie, Stand 3656295 (02.12.2026)
+Codex: 95/95 Tests, 6g.1 und 6g.2 bestätigt behoben, 96 Messfeldproben richtig, Rückfrage-Regeln bestanden, „FREIGABE: nein“ (zwei Blocker ALT, ein SOLLTE ALT). Gemini 3.5 Flash (EU): „FREIGABE: NEIN“ (ein Blocker). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6h/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6h.1 | ALT | Checkliste: „Vordruck 800 Millibar“ → 800 bar, Bewertung gelöscht | die gesagte Einheit direkt nach dem Wert wird geprüft: mbar wird in bar umgerechnet (0,8 bar), jede andere fremde Einheit überschreibt nichts (Hinweis „Wert nicht eindeutig“) |
+| 6h.2 | ALT | Materialdialog: „ein Viertel Liter Inhibitor“ ersetzt 4 m Kupferrohr durch 4 l Inhibitor sicher | Artikel ohne sicher erkannte Menge ersetzt die Position nur, wenn keine Zahl gesagt wurde und die Einheit gleich bleibt; sonst bleibt die Position und wird zur Prüfung markiert |
+| 6h.3 | ALT (SOLLTE) | Typenschild: Abbruch vor dem ersten Zwischenstand speichert trotzdem | bei Fehler entfällt das vorgemerkte Speichern von Schild und Störungsbeschreibung auch ohne Text |
+| 6h.4 | Gemini (Blocker) | Schild- und Störungsdiktat werden an den bisherigen Text angehängt („2114 2115“) | begründet abgelehnt: Anhängen ist gewollt (mehrmals vorlesen, z. B. Zeile für Zeile); der Text und die erkannten Felder stehen vor „Übernehmen“ sichtbar und änderbar im Dialog; seit Build 2 so |
+
+95/95 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.

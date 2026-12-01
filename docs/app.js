@@ -241,6 +241,8 @@
       },
       error: (code) => {
         if (!S.listen) return;
+        // Abbruch: vorgemerktes Speichern von Schild oder Störungsbeschreibung entfällt, der Dialog bleibt offen
+        if ((target === "plate" || target === "issue") && code !== "stopped" && code !== "dismissed") S.afterStop = null;
         S.listen = null; S.partial = ""; paintTalk(); ended(); afterListen();
         if (code === "audio_conflict" && withAudio) { S.settings.recordAudio = false; save(); toast(T("Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen.")); }
         else if (code === "no_speech") toast(T("Nichts gehört. Taste halten und deutlich reden."));
@@ -850,7 +852,12 @@
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
       const hit = ex.materials[0];
-      if (hit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hit.sure ? hit.qty : m.qty });
+      // Artikel mit erkannter Menge: übernehmen. Artikel ohne Menge: nur wenn keine Zahl gesagt wurde und die Einheit gleich bleibt
+      // (die bisherige Menge passt dann weiter); sonst bleibt die Position, wie sie ist, zur Prüfung
+      const saidNum = /\d/.test(normalize(text, P));
+      if (hit && hit.sure) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hit.qty });
+      else if (hit && !saidNum && hit.unit === m.unit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true });
+      else if (hit) { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
       else {
         const qv = qtyFromSpeech(text, m.unit);
         if (qv != null) { m.qty = qv; m.sure = true; }
@@ -901,10 +908,20 @@
     const cl = Checklists.forJob(j, P);
     const ex = extract(text, P, { learned: S.learned });
     let n = 0;
+    // gesagte Einheit direkt nach dem Wert: passt sie nicht zum Prüfpunkt, wird mbar in bar umgerechnet, sonst nichts überschrieben
+    const t = normalize(text, P).toLowerCase(), unitAfter = (raw) => { const i = t.indexOf(String(raw || "").toLowerCase()); return i < 0 ? "" : (t.slice(i + String(raw).length).trim().split(/\s+/)[0] || "").replace(/[.,;:!?]+$/, ""); };
+    let off = 0;
     cl.items.forEach((x) => {
       const f = x.measure && ex.fields.find((ff) => ff.key === x.measure);
-      if (f) { setCheckVal(j, x.id, f.value); n++; } // nur der Wert: „In Ordnung“ oder „Mangel“ wählt die Fachkraft selbst
+      if (!f) return;
+      const w = unitAfter(f.raw), said = w && Object.keys(UNIT_WORDS).find((u) => UNIT_WORDS[u].includes(w));
+      let v = f.value;
+      if (said && x.unit && said !== x.unit && !(UNIT_WORDS[x.unit] || []).includes(w)) {
+        if (said === "mbar" && x.unit === "bar") v = fmtNum(toNum(f.value) / 1000); else { off++; return; }
+      }
+      setCheckVal(j, x.id, v); n++; // nur der Wert: „In Ordnung“ oder „Mangel“ wählt die Fachkraft selbst
     });
+    if (off) { save(); render(); toast(T("Wert nicht eindeutig. Bitte prüfen.")); return; }
     save(); render();
     toast(n ? (n === 1 ? T("1 Wert eingetragen") : T("{n} Werte eingetragen", { n })) : T("Keinen Messwert erkannt. Bitte mit Einheit sagen, z. B. „1,6 bar“."));
   }
