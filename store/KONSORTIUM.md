@@ -635,3 +635,17 @@ Codex: 95/95 Tests, 6i.1–6i.3 bestätigt behoben, 280 Messfeldproben richtig, 
 | 6j.5 | NEU (SOLLTE) | „1 Komma 5 Liter Inhibitor“ blieb offen | gleiche Ursache wie 6j.4, behoben → 1,5 l |
 
 `tests/feld-einheit.test.js` um Checklisten- und Mengenfälle erweitert. 97/97 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6k – sechsunddreißigste Nachprüfung an frischer Kopie, Stand bcbea02 (02.12.2026)
+Codex: 97/97 Tests, 6j.1–6j.5 bestätigt behoben, „FREIGABE: nein“ (drei Blocker ALT, ein SOLLTE NEU). Gemini 3.5 Flash (EU): Antwort unbrauchbar (nur Gedankengang). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6k/`.
+
+**Ursache:** Die Checkliste stützte sich noch auf die Fundstellen des allgemeinen Parsers, der „null Komma“, „Prüfdruck“ oder „Sollwert“ überspringt. **Neu (`checkValues`):** kein allgemeiner Parser mehr. Das Diktat wird an den Bezeichnungen der Prüfpunkte geteilt; jeder Abschnitt muss genau „Bezeichnung Wert [eigene Einheit]“ sein (`fieldFromSpeech`). Steht vor der ersten Bezeichnung etwas anderes, bleibt alles offen.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6k.1 | ALT | „Anlagendruck null Komma fünf bar“ / „Anlagendruck ,5 bar“ → 5 bar | Abschnitt „null Komma 5 bar“ ist nicht genau ein Wert → offen; „,5 bar“ → 0,5. Test |
+| 6k.2 | ALT | „Prüfdruck sechs bar“ überschreibt Anlagendruck; „Sollwert Vordruck 1,5 bar“ ersetzt den Istwert | „Prüfdruck“ ist keine Bezeichnung eines Prüfpunkts → kein Treffer; Text vor der ersten Bezeichnung („Sollwert“) → offen. Test |
+| 6k.3 | ALT | Material „1.000 Meter Kupferrohr“ → 1 m sicher | Tausenderpunkt wird am Originaldiktat geprüft → Position bleibt, markiert |
+| 6k.4 | NEU (SOLLTE) | Checkliste „Vorlauf minus fünf Grad“ blieb offen | Abschnitt „minus 5 grad“ geht vollständig an `fieldFromSpeech` → −5. Test |
+
+97/97 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.

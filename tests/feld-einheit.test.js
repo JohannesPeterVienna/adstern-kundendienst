@@ -85,10 +85,13 @@ test("Materialmenge per Sprache: nur Zahl mit passendem Mengenwort (Läufe 5z, 6
 
 test("Checkliste per Sprache: nur „Name Wert [eigene Einheit]“ zählt (Läufe 6h–6j)", () => {
   const items = [{ id: "druck", unit: "bar", measure: "druck" }, { id: "vordruck", unit: "bar", measure: "vordruck" }];
-  const cv = (t) => checkValues(t, items, {});
+  const cv = (t) => checkValues(t, items);
   assert.deepEqual(cv("Vordruck 0,8 bar"), { vals: { vordruck: "0,8" }, off: 0 });
   assert.deepEqual(cv("Anlagendruck 1,6 bar und Vordruck 1 bar").vals, { druck: "1,6", vordruck: "1" });
-  for (const t of ["Vordruck 800 Millibar", "Vordruck 80 Kilopascal", "Vordruck null Komma acht bar", "Vordruck 1,5 bar nicht erreicht", "Vordruck 1.500 Millibar", "Vordruck 1.500 bar"])
+  assert.deepEqual(cv("Anlagendruck 0,5 bar").vals, { druck: "0,5" });
+  assert.deepEqual(checkValues("Vorlauf minus fünf Grad", [{ id: "vl", unit: "°C", measure: "vorlauf" }]).vals, { vl: "-5" });
+  for (const t of ["Vordruck 800 Millibar", "Vordruck 80 Kilopascal", "Vordruck null Komma acht bar", "Vordruck 1,5 bar nicht erreicht", "Vordruck 1.500 Millibar", "Vordruck 1.500 bar",
+    "Anlagendruck null Komma fünf bar", "Prüfdruck sechs bar", "Sollwert Vordruck 1,5 bar"])
     assert.deepEqual(cv(t).vals, {}, t);
 });
 test("Materialmenge mit führendem Dezimalzeichen", () => {

@@ -828,27 +828,31 @@
     if (q[2]) { const k = QTY_WORDS.findIndex((ws) => ws.includes(q[2])); if (k < 0 || (P.units || [])[k] !== unit) return null; }
     return toNum(q[1]);
   }
-  // Checklisten-Diktat: dieselbe strenge Regel wie bei den Messfeldern (fieldFromSpeech). Je Messwert wird sein Abschnitt
-  // (vom Messwertnamen bis zum nächsten) geprüft; nur „Name Wert [eigene Einheit]“ zählt. Ein mehrdeutiger Tausenderpunkt
-  // (1.500) lässt alles offen. Rückgabe: { vals: {Prüfpunkt-ID: Wert}, off: Anzahl offen gelassener Messwerte }
-  function checkValues(text, items, learned) {
-    const ex = extract(text, P, { learned }), t = normalize(text, P).toLowerCase(), amb = /\d\.\d{3}(?!\d)/.test(text), vals = {};
-    const at = ex.fields.map((f) => ({ f, i: t.indexOf(String(f.raw || "").toLowerCase()) })).sort((a, b) => a.i - b.i);
-    let off = 0;
+  // Checklisten-Diktat: dieselbe strenge Regel wie bei den Messfeldern (fieldFromSpeech), ohne den allgemeinen Parser.
+  // Das Diktat wird an den Bezeichnungen der Prüfpunkte geteilt; jeder Abschnitt muss genau „Bezeichnung Wert [eigene Einheit]“
+  // sein. Steht vor der ersten Bezeichnung etwas (z. B. eine andere Messgröße, „Sollwert“) oder ist ein Abschnitt nicht genau
+  // so, bleibt er offen. Ein mehrdeutiger Tausenderpunkt (1.500) lässt alles offen.
+  // Rückgabe: { vals: {Prüfpunkt-ID: Wert}, off: Anzahl offen gelassener Abschnitte }
+  function checkValues(text, items) {
+    const t = normalize(text, P).toLowerCase().replace(/\s+/g, " ").trim(), vals = {};
+    if (/\d\.\d{3}(?!\d)/.test(text)) return { vals, off: 1 };
+    const names = [];
     items.forEach((x) => {
-      const k = at.findIndex((a) => a.f.key === x.measure);
-      if (k < 0) return;
-      const a = at[k], end = k + 1 < at.length && at[k + 1].i > a.i ? at[k + 1].i : t.length;
-      // Fundstelle = Name, ggf. Wörter, Zahl. Zwischen dem ersten Wort (Name) und der Zahl dürfen nur weitere Wörter der
-      // Bezeichnung oder „ist/beträgt …“ stehen, sonst offen (z. B. „null Komma“ vor „8“). Geprüft wird der Rest ab der Zahl
-      const raw = String(a.f.raw || "").toLowerCase(), toks = raw.split(/\s+/).filter(Boolean), ni = toks.findIndex((w) => /\d/.test(w));
-      const labelWords = String(a.f.label || "").toLowerCase().split(/\s+/), fill = ["ist", "sind", "beträgt", "liegt", "bei", "is", "are", "of", ":"];
-      const nameOk = ni >= 0 && toks.slice(ni > 0 ? 1 : 0, ni).every((w) => labelWords.includes(w) || fill.includes(w));
-      const pre = ni > 0 ? raw.slice(0, raw.indexOf(toks[ni], toks.slice(0, ni).join(" ").length)) : "";
-      const seg = a.i < 0 || !nameOk ? "" : t.slice(a.i + pre.length, end).replace(/[\s,;]*(?:und|and)?[\s.,;!?]*$/, "").trim();
-      const nv = !amb && seg ? fieldFromSpeech({ key: x.measure, unit: x.unit, label: "" }, seg, extract(seg, P, { learned })) : { value: null };
-      if (nv.value == null || nv.sure === false || (nv.unit && x.unit && nv.unit !== x.unit)) { off++; return; }
-      vals[x.id] = nv.value;
+      const md = (P.measures || []).find((m) => m.key === x.measure) || FIELD_DEFS[x.measure] || {};
+      [x.label, md.label].filter(Boolean).forEach((l) => { const w = String(l).toLowerCase(); names.push({ x, w }); names.push({ x, w: w.split(/[\s-]+/)[0] }); });
+    });
+    const hits = [];
+    names.sort((a, b) => b.w.length - a.w.length).forEach((nm) => {
+      const re = new RegExp("(^|[^\\p{L}])" + nm.w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "gu");
+      let m; while ((m = re.exec(t))) { const at = m.index + m[1].length; if (!hits.some((h) => at < h.at + h.w.length && h.at < at + nm.w.length)) hits.push({ x: nm.x, w: nm.w, at }); }
+    });
+    hits.sort((a, b) => a.at - b.at);
+    let off = hits.length && t.slice(0, hits[0].at).replace(/[\s.,;:!?]+/g, "") ? hits.length : 0;
+    if (off) return { vals, off };
+    hits.forEach((h, k) => {
+      const seg = t.slice(h.at + h.w.length, k + 1 < hits.length ? hits[k + 1].at : t.length).replace(/[\s,;]*(?:und|and)?[\s.,;!?]*$/, "").trim();
+      const nv = seg ? fieldFromSpeech({ key: h.x.measure, unit: h.x.unit, label: "" }, seg, { fields: [] }) : { value: null };
+      if (nv.value == null || nv.sure === false || (nv.unit && h.x.unit && nv.unit !== h.x.unit)) off++; else vals[h.x.id] = nv.value;
     });
     return { vals, off };
   }
@@ -879,7 +883,7 @@
       // Artikel: neben dem Artikelwort darf nur eine vollständig erkannte Menge stehen (qtyFromSpeech, gleiche Regel wie ohne Artikel).
       // Nur der Artikelname: Artikel wechselt, die bisherige Menge bleibt, wenn die Einheit gleich ist. Sonst bleibt die Position zur Prüfung
       const rest = hit ? (hit.raw ? normalize(text, P).toLowerCase().replace(String(hit.raw).toLowerCase(), " ") : normalize(text, P).toLowerCase()).replace(/[.!?,;:]+(?!\d)/g, " ").trim() : ""; // Dezimalzeichen vor einer Ziffer bleibt („,5“)
-      const hq = hit && rest ? qtyFromSpeech(rest, hit.unit) : null;
+      const hq = hit && rest && !/\d\.\d{3}(?!\d)/.test(text) ? qtyFromSpeech(rest, hit.unit) : null; // Tausenderpunkt am Original: offen
       if (hit && hq != null) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hq });
       else if (hit && !rest && hit.unit === m.unit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true });
       else if (hit) { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
@@ -931,7 +935,7 @@
   function applyChecklistSpeech(text, j) {
     if (!j.checklist) return;
     const cl = Checklists.forJob(j, P);
-    const { vals, off } = checkValues(text, cl.items.filter((x) => x.measure), S.learned);
+    const { vals, off } = checkValues(text, cl.items.filter((x) => x.measure));
     let n = 0;
     Object.keys(vals).forEach((id) => { setCheckVal(j, id, vals[id]); n++; }); // nur der Wert: „In Ordnung“ oder „Mangel“ wählt die Fachkraft selbst
     if (off) { save(); render(); toast(T("Wert nicht eindeutig. Bitte prüfen.")); return; }
