@@ -338,21 +338,30 @@
         '<button class="job' + (j.closedAt ? " done" : "") + (j === next ? " next" : "") + '"' + mkStyle(tr) + ' data-a="open" data-id="' + esc(j.id) + '">' +
         '<span class="who">' + mkIcon(tr) + esc(j.customer.name) + "</span>" +
         '<span class="where">' + esc(j.customer.address) + "</span>" +
-        '<span class="what">' + kindPill(k) + '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + esc(T("{n} offen", { n: open })) + "</span>" : "") + "</span>" +
+        '<span class="what">' + (j.demo ? '<span class="pill demo">' + esc(T("Beispiel")) + "</span>" : "") + kindPill(k) + '<span class="small muted">' + esc(j.asset.label) + "</span>" + st + (open ? '<span class="pill warn">' + esc(T("{n} offen", { n: open })) + "</span>" : "") + "</span>" +
         "</button>";
     }
     const list = day(jobs);
     return {
       top: '<div class="title"><h1>' + esc(dFmt(new Date().toISOString())) + '</h1><div class="sub">' + jobs.length + " " + esc(jobs.length === 1 ? P.labels.job : P.labels.jobs) + (done ? " · " + T("{n} fertig", { n: done }) : "") + (S.online ? "" : " · " + T("Offline, alles gespeichert")) + "</div></div>",
-      main: (next ? quickCard(next) : "") +
+      main: demoCard() + (next ? quickCard(next) : "") +
         (list ? '<section class="day" aria-label="' + esc(T("Tagesplan")) + '">' + list + "</section>" : '<div class="empty-state">' + esc(T("Keine Einsätze für heute.")) + "</div>") +
         more(T("Noch offen von früher"), earlier, true) + more(T("Später geplant"), later, false) + more(T("Frühere Berichte"), archive, false) +
         openList() +
-        '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>" +
-        (jobs.some((j) => j.demo) ? '<p class="small muted" style="margin:0;text-align:center">' + esc(T("Beispiel-Einsätze zum Ausprobieren. Unter „Mehr“ lassen sie sich neu laden.")) + "</p>" : ""),
+        '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>",
       dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Erfassen")) + " · " + esc(next.customer.name) + "</button>" : "",
       tabs: "today",
     };
+  }
+
+  // Hinweis, solange Beispiel-Einsätze da sind: klar als Beispiele erkennbar und mit zwei Tipps weg
+  function demoCard() {
+    const n = S.jobs.filter((j) => j.demo).length; if (!n) return "";
+    return '<section class="card democard" aria-label="' + esc(T("Beispiele")) + '"><p style="margin:0"><b>' + esc(T("{n} Beispiel-Einsätze zum Ausprobieren.", { n })) + "</b> " +
+      esc(T("Vor dem ersten echten Kunden die Beispiele löschen. Eigene Einsätze bleiben.")) + "</p>" +
+      (S.confirmDemos
+        ? '<div class="row"><button class="btn" data-a="demos0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="demos2">' + ic("trash") + esc(T("Ja, Beispiele löschen")) + "</button></div>"
+        : '<button class="btn block" data-a="demos1">' + ic("trash") + esc(T("Beispiele löschen")) + "</button>") + "</section>";
   }
 
   // Schnellkacheln für den aktuellen Einsatz: ein Tipp, und die Art ist schon gewählt
@@ -861,8 +870,9 @@
           '<div class="row"><button class="btn" data-a="import0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="import2">' + esc(T("Ja, einspielen")) + "</button></div>"
           : '<button class="btn ghost" data-a="import1">' + ic("tray") + esc(T("Sicherung einspielen")) + "</button>") + "</section>" +
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset
-          ? "<p>" + esc(T("Alle Einsätze, Einträge, Fotos, eigenen Listen, gelernten Wörter und Einstellungen auf diesem Gerät löschen und Beispiele neu laden? Sprache und Anzeige bleiben.")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
-          : '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Alles löschen")) + "</button>") + "</section>" +
+          ? "<p>" + esc(T("Alle Einsätze, Einträge, Fotos, eigenen Listen, gelernten Wörter und Einstellungen auf diesem Gerät löschen? Sprache und Anzeige bleiben.")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
+          : (S.jobs.some((j) => j.demo) ? "" : '<button class="btn ghost" data-a="demosload">' + ic("plus") + esc(T("Beispiel-Einsätze laden")) + "</button>") +
+            '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Alles löschen")) + "</button>") + "</section>" +
         legalCard() +
         '<div class="about">' + wordmark() + '<span class="small muted">' + esc((P.brand && P.brand.sub) || P.name) + " · Pack v" + esc(P.version) + "</span></div>",
       dock: "",
@@ -1807,20 +1817,39 @@
       await deliverFile(new Blob([data], { type: "application/json" }), T("Betriebsliste") + "_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", T("Eigene Artikel und Favoriten"));
     },
     extimport: () => { importInput.click(); },
+    demos1: () => { S.confirmDemos = true; render(); },
+    demos0: () => { S.confirmDemos = false; render(); },
+    demos2: async () => {
+      const old = { jobs: S.jobs, outbox: S.outbox, settings: S.settings };
+      const ids = new Set(S.jobs.filter((j) => j.demo).map((j) => j.id));
+      S.confirmDemos = false;
+      S.jobs = S.jobs.filter((j) => !ids.has(j.id)); S.outbox = S.outbox.filter((m) => !ids.has(m.jobId));
+      S.settings = Object.assign({}, S.settings, { demosOff: true });
+      if (!(await save())) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
+      if (ids.has(S.jobId)) Object.assign(S, { jobId: null, draft: null });
+      go("today"); toast(T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
+    },
+    demosload: async () => {
+      const old = { jobs: S.jobs, settings: S.settings };
+      S.jobs = S.jobs.concat(seed().filter((f) => !S.jobs.some((j) => j.id === f.id)));
+      S.settings = Object.assign({}, S.settings, { demosOff: false });
+      if (!(await save())) { Object.assign(S, old); render(); toast(T("Nicht gespeichert. Ist der Speicher des Handys voll?")); return; }
+      go("today"); toast(T("Beispiele geladen"));
+    },
     reset1: () => { S.confirmReset = true; render(); },
     reset0: () => { S.confirmReset = false; render(); },
     reset2: async () => {
       // erst speichern, dann Dateien löschen: scheitert das Speichern, bleibt alles, wie es war
       const old = { jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, ext: S.ext, settings: S.settings };
       S.confirmReset = false;
-      S.jobs = seed(); S.outbox = []; S.learned = {}; S.usage = {};
+      S.jobs = []; S.outbox = []; S.learned = {}; S.usage = {};
       S.ext = { articles: [], places: [], fav: { article: [], place: [] } }; applyExt();
       // nur Sprache und Anzeige bleiben
-      S.settings = { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: old.settings.theme || "auto", testCond: "normal", lang: old.settings.lang };
+      S.settings = { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: old.settings.theme || "auto", testCond: "normal", lang: old.settings.lang, demosOff: true };
       if (!(await save())) { Object.assign(S, old); applyExt(); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
       Object.assign(S, { draft: null, newJob: null, plate: null, importData: null, jobId: null, extNew: { article: "", articleUnit: "", place: "" } });
       const filesOk = await clearFiles(true);
-      go("today"); toast(filesOk ? T("Alles gelöscht, Beispieldaten geladen") : T("Daten gelöscht. Einige Dateien zum Teilen ließen sich nicht entfernen; die App versucht es beim nächsten Start wieder."));
+      go("today"); toast(filesOk ? T("Alles gelöscht. Jetzt den ersten eigenen Einsatz anlegen.") : T("Daten gelöscht. Einige Dateien zum Teilen ließen sich nicht entfernen; die App versucht es beim nächsten Start wieder."));
     },
     newjob: () => {
       const tr = (P.trades || [])[0] || null;
@@ -2055,7 +2084,9 @@
       if (!j.asset.history && f.asset.history) j.asset.history = f.asset.history;
       if (!j.customer.email && f.customer.email) j.customer.email = f.customer.email;
     });
-    if (S.jobs.some((j) => j.demo)) fresh.forEach((f) => { if (!S.jobs.some((j) => j.id === f.id)) S.jobs.push(Object.assign({ entries: [] }, f)); });
+    // seit Build 3 nur noch drei Beispiele: unberührte ältere Beispiele (ohne Eintrag, nicht begonnen) fallen weg
+    S.jobs = S.jobs.filter((j) => !j.demo || fresh.some((x) => x.id === j.id) || j.entries.length || j.arrivedAt || j.closedAt);
+    if (S.jobs.some((j) => j.demo) && !S.settings.demosOff) fresh.forEach((f) => { if (!S.jobs.some((j) => j.id === f.id)) S.jobs.push(Object.assign({ entries: [] }, f)); });
     // Beispiel-Einsätze auf heute ziehen, damit „Heute“ nie leer ist
     const today = new Date().toDateString();
     S.jobs.forEach((j) => { if (j.demo && !j.arrivedAt && new Date(j.scheduled).toDateString() !== today) { const d = new Date(j.scheduled), n = new Date(); n.setHours(d.getHours(), d.getMinutes(), 0, 0); j.scheduled = n.toISOString(); } });

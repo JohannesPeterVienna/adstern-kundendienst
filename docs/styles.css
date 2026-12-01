@@ -84,7 +84,9 @@ h3, .lbl { font-family: var(--f-head); font-size: .78rem; font-weight: 700; lett
 .wordmark .b { color: var(--water); }
 
 /* ---------- Gerüst ---------- */
-#app { min-height: 100%; display: flex; flex-direction: column; }
+/* Abstand für Statusleiste/Notch: ohne ihn rückt die klebende Kopfzeile (top: safe-area) beim Start um diese Höhe nach unten
+   und verdeckt den Anfang der ersten Karte (iPhone, Rückmeldung 01.12.2026) */
+#app { min-height: 100%; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
 .top {
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
   display: flex; align-items: center; gap: 8px;
@@ -126,10 +128,11 @@ main {
 .dock {
   padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  background: linear-gradient(to top, var(--bg) 70%, transparent);
+  /* feste Leiste mit Trennlinie: Inhalt verschwindet klar darunter, statt halb verdeckt hinter schwebenden Tasten zu liegen */
+  background: var(--bg); border-top: var(--bw) solid var(--line);
   display: flex; gap: 10px; justify-content: center;
 }
-.has-tabs .dock { padding-bottom: 10px; background: linear-gradient(to top, var(--bg) 60%, transparent); }
+.has-tabs .dock { padding-bottom: 10px; }
 .dock > * { max-width: 688px; }
 
 /* Leiste unten: Heute · Postausgang · Mehr */
@@ -191,6 +194,8 @@ main {
 .pill.ok { background: var(--ok-soft); color: var(--ok); }
 .pill.water { background: var(--water-soft); color: var(--water); }
 .pill.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.pill.demo { background: transparent; color: var(--muted); border: var(--bw) dashed var(--muted); padding: 2px 8px; }
+.democard { display: flex; flex-direction: column; gap: 10px; border-style: dashed; }
 
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: .98rem; }
 .kv dt { color: var(--muted); }

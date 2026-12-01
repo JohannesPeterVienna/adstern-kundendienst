@@ -115,3 +115,35 @@ test("Alter Versuch A (Stopp, dann Fehler) beendet das neue Diktat B nicht; alte
     assert.deepEqual(out.finals, ["Druck", "Ventil"]);
   } finally { global.setTimeout = real; }
 });
+
+test("iPhone, Tippen und Sprechen mit Pausen: Apple beginnt nach der Pause neu, der ganze Text bleibt", async () => {
+  const t = await setup("ios"); let opts = null; t.N.start = async (o) => { opts = o; };
+  t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
+  assert.equal(opts.continuousPTT, true); assert.deepEqual(t.calls.ptt, [true]);
+  t.L.listeningState({ status: "started", sessionId: 1 });
+  t.L.partialResults({ matches: ["Therme zeigt"] });
+  t.L.partialResults({ matches: ["Therme zeigt F28"] });
+  t.L.partialResults({ matches: ["Therme zeigt F 28 Zündelektrode verschlissen"] }); // Korrektur durch Apple: kein neuer Abschnitt
+  t.L.partialResults({ matches: ["Neue"] }); // nach der Pause: nur noch der neue Teil
+  t.L.partialResults({ matches: ["Neue eingebaut"] });
+  t.L.partialResults({ matches: ["Anlagendruck"] }); // zweite Pause
+  t.L.partialResults({ matches: ["Anlagendruck 1,4 bar"] });
+  t.S.stop(); assert.deepEqual(t.calls.ptt, [true, false]);
+  t.L.partialResults({ matches: ["Anlagendruck 1,4 bar"], accumulatedText: "Anlagendruck 1,4 bar" });
+  t.L.listeningState({ status: "stopped", sessionId: 1 });
+  assert.deepEqual(t.out.finals, ["Therme zeigt F 28 Zündelektrode verschlissen Neue eingebaut Anlagendruck 1,4 bar"]);
+});
+
+test("iPhone: neuer Abschnitt mit gleichem Anfangswort und Neustart nach Apples Zeitgrenze", async () => {
+  const t = await setup("ios"); t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
+  t.L.listeningState({ status: "started", sessionId: 1 });
+  t.L.partialResults({ matches: ["Therme gereinigt und Brenner geprüft"] });
+  t.L.partialResults({ matches: ["Therme"] }); // neuer Abschnitt, beginnt zufällig gleich
+  t.L.partialResults({ matches: ["Therme läuft wieder"] });
+  t.L.partialResults({ matches: ["Therme läuft wieder"], accumulated: "Therme läuft wieder", isRestarting: true });
+  t.L.listeningState({ status: "started", sessionId: 1 });
+  t.L.partialResults({ matches: ["Arbeitszeit"] });
+  t.L.partialResults({ matches: ["Arbeitszeit eine Stunde"], accumulated: "Therme läuft wieder" });
+  t.S.stop(); t.L.listeningState({ status: "stopped", sessionId: 1 });
+  assert.deepEqual(t.out.finals, ["Therme gereinigt und Brenner geprüft Therme läuft wieder Arbeitszeit eine Stunde"]);
+});

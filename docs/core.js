@@ -468,7 +468,12 @@
           // Abschnitt fertig nur accumulated, laufend accumulated (bisherige Abschnitte) + matches (laufender Abschnitt)
           N.addListener("partialResults", (e) => {
             if (!this._active) return;
-            const cur = (e.matches || [])[0] || "";
+            const cur = ((e.matches || [])[0] || "").trim();
+            if (this._ios) { // iPhone: Text selbst zusammensetzen, siehe _iosText
+              const t = this._iosText(cur, !!e.isRestarting);
+              if (!t) return;
+              this._last = t; this._handlers && this._handlers.partial(t); return;
+            }
             const t = (e.accumulatedText != null ? e.accumulatedText
               : e.isRestarting ? (e.accumulated || cur)
               : [e.accumulated || "", cur].filter(Boolean).join(" ")).trim();
@@ -510,6 +515,25 @@
       if (SR && !window.claude) this.kind = "webspeech";
     },
     available() { return this.kind !== "none"; },
+    // iPhone: Apples Erkennung beginnt nach einer Sprechpause oft einen neuen Abschnitt; „matches“ enthält dann nur noch den neuen
+    // Teil, das Plugin merkt sich den alten nicht. Darum hier: fertige Abschnitte in _done, der laufende in _seg.
+    // Neuer Abschnitt = Text schrumpft auf weniger als die Hälfte, oder er wird kürzer und beginnt mit einem anderen Wort.
+    // Eine bloße Korrektur durch Apple ändert einzelne Wörter, halbiert den Text aber nicht.
+    _iosText(cur, restarting) {
+      const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+      const join = (a, b) => [a, b].filter(Boolean).join(" ");
+      if (restarting) { this._done = join(this._done, cur || this._seg); this._seg = ""; return this._done; }
+      if (!cur) return join(this._done, this._seg);
+      const p = norm(this._seg || ""), c = norm(cur);
+      if (p && c) {
+        const w1 = (x) => x.split(" ")[0];
+        const shrunk = c.length < p.length * 0.5 && p.split(" ").length >= 2;
+        const other = c.length < p.length && w1(c) !== w1(p) && !w1(p).startsWith(w1(c)) && !w1(c).startsWith(w1(p));
+        if (shrunk || other) this._done = join(this._done, this._seg);
+      }
+      this._seg = cur;
+      return join(this._done, this._seg);
+    },
     // Sitzung beenden und den bis dahin erkannten Text abliefern (genau einmal)
     _finish() {
       clearTimeout(this._stopT); if (!this._active) return;
@@ -525,14 +549,16 @@
       }
       if (this.kind === "native") {
         clearTimeout(this._stopT); // ein Aufräum-Timer des vorigen Versuchs darf diesen nicht beenden
-        const N = this._nat; this._last = ""; this._active = true; if (this._sid != null) this._oldSid = this._sid; this._sid = null; handlers.state("starting");
+        const N = this._nat; this._last = ""; this._done = ""; this._seg = ""; this._active = true; if (this._sid != null) this._oldSid = this._sid; this._sid = null; handlers.state("starting");
         const my = this._try = (this._try || 0) + 1; const mine = () => this._active && my === this._try; // späte Antworten eines früheren Versuchs zählen nicht
         const opts = { language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 };
         const C = window.Capacitor, android = C && C.getPlatform && C.getPlatform() === "android";
         const av = android ? +((navigator.userAgent.match(/Android (\d+)/) || [])[1] || 0) : 0;
         // Android 13+: segmentierte Sitzung bis zu 2 Minuten; sonst neu starten, solange gesprochen wird.
         // Die Kennung im User-Agent ist oft auf „Android 10“ eingefroren: nur eine gemeldete 13+ gilt, alles andere nimmt den sicheren Weg
-        this._ptt = android && av < 13;
+        this._ios = !android;
+        // iPhone: ebenfalls mit Neustart, solange die Aufnahme läuft (Apple beendet eine Erkennung nach Pausen bzw. etwa einer Minute)
+        this._ptt = (android && av < 13) || !android;
         if (android && !this._ptt) opts.keepListeningMs = 120000;
         if (this._ptt) opts.continuousPTT = true;
         N.requestPermissions().then((p) => {
