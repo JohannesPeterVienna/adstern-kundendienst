@@ -21,5 +21,7 @@ test("Speicherschlüssel und Datenbankname bleiben, wie sie in Version 1.0 sind"
 
 test("Gespeichert wird in einem Zug (alles oder nichts)", () => {
   const app = fs.readFileSync(path.join(root, "docs/app.js"), "utf8");
-  assert.match(app, /Store\.setMany\(\{ jobs: S\.jobs, outbox: S\.outbox, learned: S\.learned, settings: S\.settings, usage: S\.usage, ext: S\.ext \}\)/);
+  assert.match(app, /Store\.setMany\(Object\.assign\(\{ jobs: S\.jobs, outbox: S\.outbox, learned: S\.learned, settings: S\.settings, usage: S\.usage, ext: S\.ext \}, extra \|\| \{\}\)\)/);
+  // „Alles löschen“ leert den gesicherten Entwurf in derselben Transaktion
+  assert.match(app, /save\(false, \{ work: null \}\)/);
 });

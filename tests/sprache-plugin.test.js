@@ -162,3 +162,9 @@ test("iPhone-Heuristik: Fortsetzung, Korrektur und neuer Abschnitt (Fälle aus K
   assert.equal(await run(["Druck", "Ventil ersetzt"]), "Druck Ventil ersetzt"); // neuer, längerer Abschnitt
   assert.equal(await run(["Ventil ersetzt", "Dichtung neu"]), "Ventil ersetzt Dichtung neu");
 });
+
+test("iPhone: scheitert das Setzen des Halten-Zustands, startet keine Erkennung und es gibt eine Meldung", async () => {
+  const t = await setup("ios"); t.N.setPTTState = async () => { throw new Error("nein"); };
+  t.S.start(t.h, "de-AT"); t.grant(); for (let i = 0; i < 5; i++) await tick();
+  assert.equal(t.calls.start, 0); assert.deepEqual(t.out.errors, ["upstream_error"]);
+});

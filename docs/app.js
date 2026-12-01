@@ -117,12 +117,12 @@
   const job = () => S.jobs.find((j) => j.id === S.jobId);
   // Speichert alles; liefert false, wenn ein Teil nicht dauerhaft gespeichert werden konnte (Speicher voll, nur Arbeitsspeicher)
   let saveWarned = 0;
-  async function save(force) {
+  async function save(force, extra) {
     // während eines Abschlusses speichert nur der Abschluss selbst (sonst landete ein halber Abschluss im Speicher)
     if (S.closing && !force) return false;
     // ließ sich der vorhandene Bestand beim Start nicht lesen, wird nichts überschrieben (sonst ersetzten Beispiele die echten Einsätze)
     if (Store.readFail) { toast(T("Die gespeicherten Einsätze ließen sich nicht lesen. Bitte die App neu starten. Bis dahin wird nichts überschrieben.")); return false; }
-    const ok = await Store.setMany({ jobs: S.jobs, outbox: S.outbox, learned: S.learned, settings: S.settings, usage: S.usage, ext: S.ext });
+    const ok = await Store.setMany(Object.assign({ jobs: S.jobs, outbox: S.outbox, learned: S.learned, settings: S.settings, usage: S.usage, ext: S.ext }, extra || {}));
     if (!ok && Date.now() - saveWarned > 60000) { saveWarned = Date.now(); toast(T("Speichern hat nicht geklappt. Ist der Speicher des Handys voll? Bitte unter „Mehr“ eine Sicherung speichern.")); }
     return ok;
   }
@@ -151,7 +151,11 @@
   function nativeBack() {
     const AppP = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (!AppP) return;
-    AppP.addListener("pause", () => { const heard = S.listen && S.listen.target === "draft" ? S.partial : ""; stopListening(); save(); saveWork(heard); });
+    AppP.addListener("pause", () => {
+      const heard = S.listen && S.listen.target === "draft" ? S.partial : "", before = S.draft ? S.draft.text : null;
+      stopListening();
+      save(); saveWork(heard && S.draft && S.draft.text === before ? heard : "");
+    });
     AppP.addListener("backButton", () => {
       if (S.listen) { stopListening(); return; }
       if (S.sheet) { A.closesheet(null); return; }
@@ -177,11 +181,12 @@
     return Store.set("work", w);
   }
   async function restoreWork() {
-    const w = await Store.get("work", null);
-    if (!w || Date.now() - w.at > 3 * 864e5) return;
+    const w = S.workRef;
+    if (!w || Store.readFail || Date.now() - w.at > 3 * 864e5) return;
     if (w.draft && S.jobs.some((j) => j.id === w.jobId && !j.closedAt)) { go("capture", { jobId: w.jobId, draft: w.draft }); toast(T("Der angefangene Eintrag ist wieder da.")); }
     else if (w.newJob) { go("newjob", { newJob: w.newJob }); toast(T("Der angefangene Einsatz ist wieder da.")); }
-    Store.set("work", null);
+    else return; // nicht zuzuordnen: liegen lassen (verfällt nach 3 Tagen)
+    S.workRef = null; Store.set("work", null);
   }
   const isNative = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
   function go(view, extra) { Object.assign(S, { view, sheet: null, markup: null, viewer: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
@@ -355,9 +360,19 @@
     };
   }
 
+  // Vergleichsform eines Beispiels: ohne Termin (wird täglich verschoben) und ohne bloß geöffnete, leere Checkliste
+  function demoPlain(x) {
+    const c = x.checklist && Object.keys(x.checklist.items || {}).length ? x.checklist : null;
+    return JSON.stringify(Object.assign({}, x, { scheduled: null, entries: (x.entries || []).length, checklist: c }));
+  }
   // ein Beispiel gilt als benutzt, sobald darin etwas erfasst, gestempelt, geprüft, unterschrieben oder abgeschlossen wurde
-  const demoUsed = (j) => !!((j.entries || []).length || j.departedAt || j.arrivedAt || j.leftAt || j.closedAt || j.signature || j.absent || j.checklist || (j.asset && j.asset.photo) ||
-    S.outbox.some((m) => m.jobId === j.id));
+  const demoUsed = (j) => {
+    const plain = demoPlain;
+    const orig = Object.values(window.DEMOS || {}).flatMap((f) => f()).filter((o) => o.id === j.id);
+    const changed = !orig.some((o) => plain(j) === plain(Object.assign({ entries: [] }, o)));
+    const w = S.workRef, inWork = (w && w.jobId === j.id) || (S.draft && S.jobId === j.id);
+    return changed || inWork || S.outbox.some((m) => m.jobId === j.id);
+  };
   // Beispiele löschen; keep: benutzte Beispiele bleiben als eigene Einsätze (ohne Beispiel-Kennzeichen)
   async function delDemos(keep) {
     const old = { jobs: S.jobs, outbox: S.outbox, settings: S.settings };
@@ -367,8 +382,9 @@
     S.jobs = S.jobs.filter((j) => !ids.has(j.id)).map((j) => kept.includes(j) ? Object.assign({}, j, { demo: false }) : j);
     S.outbox = S.outbox.filter((m) => !ids.has(m.jobId));
     S.settings = Object.assign({}, S.settings, { demosOff: true });
-    if (!(await save())) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
-    const w = await Store.get("work", null); if (w && ids.has(w.jobId)) await Store.set("work", null);
+    const dropWork = !!(S.workRef && ids.has(S.workRef.jobId)); // gesicherter Entwurf eines gelöschten Beispiels: in derselben Transaktion weg
+    if (!(await save(false, dropWork ? { work: null } : null))) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
+    if (dropWork) S.workRef = null;
     if (ids.has(S.jobId)) Object.assign(S, { jobId: null, draft: null });
     go("today"); toast(kept.length ? T("Beispiele gelöscht, {n} bearbeitete als eigene Einsätze behalten.", { n: kept.length }) : T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
   }
@@ -1860,9 +1876,9 @@
       S.ext = { articles: [], places: [], fav: { article: [], place: [] } }; applyExt();
       // nur Sprache und Anzeige bleiben
       S.settings = { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: old.settings.theme || "auto", testCond: "normal", lang: old.settings.lang, demosOff: true };
-      if (!(await save())) { Object.assign(S, old); applyExt(); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
+      if (!(await save(false, { work: null }))) { Object.assign(S, old); applyExt(); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
       Object.assign(S, { draft: null, newJob: null, plate: null, importData: null, jobId: null, extNew: { article: "", articleUnit: "", place: "" } });
-      await Store.set("work", null);
+      S.workRef = null;
       const filesOk = await clearFiles(true);
       go("today"); toast(filesOk ? T("Alles gelöscht. Jetzt den ersten eigenen Einsatz anlegen.") : T("Daten gelöscht. Einige Dateien zum Teilen ließen sich nicht entfernen; die App versucht es beim nächsten Start wieder."));
     },
@@ -2078,6 +2094,7 @@
     S.usage = await Store.get("usage", {});
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
     S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, await Store.get("ext", {}));
+    S.workRef = await Store.get("work", null); // einmal lesen: für den Startfilter und die Wiederherstellung
     if (Store.readFail) toast(T("Die gespeicherten Einsätze ließen sich nicht lesen. Bitte die App neu starten. Bis dahin wird nichts überschrieben."));
     // Einsätze und Nachrichten, die bei einem früheren Speicherproblem nur im Browser-Speicher landeten, übernehmen
     if (Store.lsLeft && !Store.readFail) {
@@ -2102,10 +2119,9 @@
     // seit Build 3 nur noch drei Beispiele: unberührte ältere Beispiele (ohne Eintrag, nicht begonnen) fallen weg
     {
       const olds = Object.values(window.DEMOS_OLD || {}).flatMap((f) => f());
-      const w = await Store.get("work", null), ref = new Set(S.outbox.map((m) => m.jobId).concat(w && w.jobId ? [w.jobId] : []));
-      const plain = (j) => JSON.stringify(Object.assign({}, j, { scheduled: null, entries: (j.entries || []).length }));
-      const gone = (j) => j.demo && !fresh.some((x) => x.id === j.id) && !ref.has(j.id) && olds.some((o) => o.id === j.id && plain(j) === plain(Object.assign({ entries: [] }, o)));
-      if (S.jobs.some(gone)) S.jobs = S.jobs.filter((j) => !gone(j));
+      const w = S.workRef, ref = new Set(S.outbox.map((m) => m.jobId).concat(w && w.jobId ? [w.jobId] : []));
+      const gone = (j) => j.demo && !fresh.some((x) => x.id === j.id) && !ref.has(j.id) && olds.some((o) => o.id === j.id && demoPlain(j) === demoPlain(Object.assign({ entries: [] }, o)));
+      if (!Store.readFail && S.jobs.some(gone)) S.jobs = S.jobs.filter((j) => !gone(j));
     }
     if (S.jobs.some((j) => j.demo) && !S.settings.demosOff) fresh.forEach((f) => { if (!S.jobs.some((j) => j.id === f.id)) S.jobs.push(Object.assign({ entries: [] }, f)); });
     // Beispiel-Einsätze auf heute ziehen, damit „Heute“ nie leer ist

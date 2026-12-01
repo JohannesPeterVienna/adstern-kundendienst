@@ -113,3 +113,18 @@ Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf4/`.
 | 4.8 | Kennzeichen „Beispiel“ fehlt in Schnellkachel, Erfassen-Taste und Einsatzkopf | Codex, DeepSeek | übernommen | überall ergänzt |
 | 4.9 | Safe-Area doppelt verrechnet (Padding an `#app` plus `top` der klebenden Kopfzeile) | DeepSeek | abgelehnt | `top` eines sticky-Elements bezieht sich auf den Sichtbereich, das Padding verschiebt nur die Ausgangslage; mit beiden steht die Kopfzeile am Start und beim Scrollen gleich unter der Statusleiste. Nachgestellt mit 47 px Einzug (Bildschirmfotos vorher/nachher); Codex bestätigt |
 | 4.10 | Zwei Tipps zum Löschen sind zu viel Reibung | DeepSeek | abgelehnt | eine Rückfrage bleibt, weil darin begonnene Arbeit stecken kann (4.2) |
+
+### Lauf 4b – Nachprüfung der Korrekturen, Stand fbc4dfd (01.12.2026)
+Codex: „keine Freigabe“, Rest-Befunde zu 4.1–4.7. Gemini (wieder verfügbar): keine Blocker, ein „sollte“ zu 4.2. DeepSeek: Blocker zu 4.1/4.2 (Fehlerpfad beim Entwurf), Hinweis zu 4.10.
+Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf4b/`.
+
+| # | Befund | Wer | Entscheidung | Umsetzung |
+|---|---|---|---|---|
+| 4b.1 | Lesefehler beim Entwurf: Filter räumt trotzdem, Wiederherstellung leert den Entwurf | Codex | übernommen | Entwurf wird beim Start einmal gelesen und für Filter und Wiederherstellung genutzt; bei Lesefehler kein Bereinigen und kein Wiederherstellen; nicht zuzuordnender Entwurf bleibt liegen (verfällt nach 3 Tagen) |
+| 4b.2 | „benutzt“ übersieht Typenschild, Mannschaft, Unterzeichner; bloß geöffnete Checkliste zählt als benutzt | Codex, Gemini | übernommen | benutzt = weicht in irgendeinem Feld vom Beispiel (beider Sprachen) ab, ohne Termin und ohne leere Checkliste, oder Entwurf/Postausgang zeigt darauf; Browser-Test „Checkliste nur ansehen“ |
+| 4b.3 | Entwurf eines gelöschten Beispiels bzw. bei „Alles löschen“ wird getrennt und ungeprüft geleert | Codex, DeepSeek | übernommen | in derselben Transaktion wie der Rest (`save(false, { work: null })`), Test prüft das |
+| 4b.4 | Pause: synchron eintreffendes Endergebnis wird doppelt gesichert | Codex | übernommen | gehörter Text wird nur angehängt, wenn das Endergebnis noch nicht im Entwurf steht |
+| 4b.5 | Abgelehntes `setPTTState` startet trotzdem | Codex | übernommen | Ablehnung = Startfehler mit Meldung; Test |
+| 4b.6 | Diktat: „Kessel und Pumpe geprüft“ → „Kessel“ verdoppelt, „Ventil zu“ → „Ventil ab“ verliert | Codex | begründet abgelehnt (Restgrenze) | Ohne Zeit- oder Abschnittsangaben des Plugins sind diese Folgen von einem neuen Abschnitt nicht zu unterscheiden; die Regel ist auf den gemeldeten Fehler (ganze Sätze gehen verloren) ausgelegt. Jeder Text erscheint vor dem Speichern im Prüfschritt. Nächster Schritt, falls Johannes am Gerät solche Fälle sieht: Plugin um Segment-Zeitstempel erweitern |
+| 4b.7 | Untere Leiste überdeckt beim Scrollen weiterhin Inhalt | Codex | abgelehnt | übliches Verhalten einer festen Leiste (wie die Tab-Leiste von iOS); jedes Element lässt sich vollständig darüber schieben. Gemeldet war die obere Überdeckung, die behoben ist |
+| 4b.8 | 4.10: Rückfrage hat jetzt bis zu drei Knöpfe | DeepSeek | zur Kenntnis | Drei Knöpfe nur, wenn in Beispielen schon etwas erfasst ist; sonst Abbrechen / Ja, Beispiele löschen |

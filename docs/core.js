@@ -572,7 +572,8 @@
           if (p && p.speechRecognition && p.speechRecognition !== "granted") { if (this._active) { this._active = false; handlers.error("not_granted"); } return; }
           if (!mine()) return; // schon wieder losgelassen
           // Halten-Zustand erst sicher setzen (löscht im Plugin alte Teilergebnisse), dann starten
-          return (this._ptt && N.setPTTState ? N.setPTTState({ held: true }).catch(() => {}) : Promise.resolve()).then(() => {
+          // scheitert das, gilt der Start als gescheitert (sonst endete das Diktat bei der ersten Pause)
+          return (this._ptt && N.setPTTState ? N.setPTTState({ held: true }) : Promise.resolve()).then(() => {
           if (!mine()) return;
           // iPhone: wenn die Sprache auf dem Gerät erkannt werden kann, dort erkennen (kein Ton an Apple, geht auch ohne Netz)
           if (android || !N.isOnDeviceRecognitionAvailable) return N.start(opts);
