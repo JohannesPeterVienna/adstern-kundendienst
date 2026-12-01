@@ -614,45 +614,40 @@
     return list.slice().sort((a, b) => rank(a.k || a.key) - rank(b.k || b.key));
   }
   // Gesagtes lesen, passend zur Art des Eintrags
-  // Erneutes Einlesen eines schon geprüften Entwurfs (Text ergänzt, Art geändert): was in der Prüfung geändert,
-  // ergänzt oder entfernt wurde, bleibt; Unberührtes folgt dem neuen Text; neu Erkanntes kommt dazu.
-  // base merkt sich je Wert, was das Einlesen ergab; from, aus welcher gelesenen Position ein Eintrag stammt.
-  // Status und Weiterleitung zählen nur als geändert, wenn der Nutzer sie selbst gesetzt hat (statusSet, routeAdd/routeDel).
-  // Ohne base (Entwurf aus älterer Version) gilt alles als geprüft.
-  const sig = (x) => JSON.stringify(x == null ? null : x, (k, v) => (k === "base" ? undefined : v));
-  const stampBase = (x, k) => { if (x) { if (k) x.from = x[k] || x.label; x.base = sig(x); } return x; };
-  const touched = (x) => x && (x.base === undefined || x.base === null || x.base !== sig(x));
-  const itemKey = (x) => x.key || x.id || x.label;
-  function mergeList(old, fresh, removed, k) {
-    const out = [], claimed = new Set(removed || []);
-    // geänderte oder von Hand ergänzte Einträge bleiben; geänderte belegen ihre gelesene Position (from)
-    (old || []).forEach((o) => { if (touched(o)) { out.push(o); if (o.from !== undefined) claimed.add(o.from); else if (o.base === undefined) claimed.add(itemKey(o)); } });
-    fresh.forEach((n) => { stampBase(n, k); if (!claimed.has(n.from)) { out.push(n); claimed.add(n.from); } });
-    return out;
+  // Erneutes Einlesen nach der Prüfung (Text geändert, Art geändert) – eine Regel:
+  // Hat der Nutzer in der Prüfung nichts geändert (Stand gleich dem Gelesenen, revRead), wird alles neu gelesen.
+  // Hat er etwas geändert, bleibt die Prüfung, wie sie ist. Nur ein angehängter Text wird zusätzlich gelesen und
+  // ergänzt: neue Felder und Material als neue Positionen, Empfänger dazu, Status höchstens auf „offen“.
+  // Ein schon vorhandenes Feld wird nicht überschrieben, aber zur Prüfung markiert. Ohne revRead (ältere Version) gilt die Prüfung als geändert.
+  const revSig = (r) => JSON.stringify(r);
+  const revEdited = (d) => !!d.rev && d.revRead !== revSig(d.rev);
+  function freshRev(d) {
+    const ex = readDraft(d);
+    d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
+    d.revRead = revSig(d.rev);
   }
-  function mergeRev(old, ex, typeOnly) {
-    const legacy = old && !old.base, b = (old && old.base) || {}, keep = (k) => legacy || (old && b[k] !== sig(old[k]));
-    const r = old && typeOnly ? old : { component: ex.component, place: ex.place, materials: ex.materials };
-    if (old && !typeOnly) {
-      if (keep("component")) r.component = old.component;
-      if (keep("place")) r.place = old.place;
-      r.materials = mergeList(old.materials, ex.materials, old.removedMat, "id");
-      r.removedMat = old.removedMat;
-    } else if (!old) r.materials.forEach((m) => stampBase(m, "id"));
-    r.fields = old ? mergeList(old.fields, ex.fields, old.removed, "key") : ex.fields.map((f) => stampBase(f, "key"));
-    r.removed = old && old.removed;
-    r.statusSet = !!(old && (old.statusSet || legacy));
-    r.status = r.statusSet ? old.status : ex.status;
-    const add = (old && (legacy ? old.route : old.routeAdd)) || [], del = (old && old.routeDel) || [];
-    r.routeAdd = add.slice(); r.routeDel = del.slice();
-    r.route = ex.route.concat(add).filter((x, i, a) => a.indexOf(x) === i && !del.includes(x));
-    r.base = {};
-    ["component", "place"].forEach((k) => { r.base[k] = (old && keep(k)) ? "\u0001" : sig(r[k]); });
-    return r;
+  function addSaid(d, said) {
+    const r = d.rev, ex = readDraft(Object.assign({}, d, { text: said }), true), removed = r.removed || [];
+    ex.fields.forEach((f) => {
+      const have = r.fields.find((x) => x.key === f.key);
+      if (have) { if (String(have.value) !== String(f.value)) have.sure = false; } else if (!removed.includes(f.key)) r.fields.push(f);
+    });
+    ex.materials.forEach((m) => r.materials.push(m));
+    if (!r.component && ex.component) r.component = ex.component;
+    if (!r.place && ex.place) r.place = ex.place;
+    if (ex.statusSure && ex.status === "offen") r.status = "offen";
+    ex.route.forEach((x) => { if (!r.route.includes(x)) r.route.push(x); });
   }
-  function readDraft(d) {
+  function rereadDraft(d, oldText, oldType) {
+    if (!d.rev || !revEdited(d)) return freshRev(d);
+    if (d.type !== oldType) addSaid(d, d.text); // andere Art: Felder der neuen Art kommen dazu, Geprüftes bleibt
+    else if (d.text.startsWith(oldText.replace(/\s+$/, ""))) addSaid(d, d.text.slice(oldText.replace(/\s+$/, "").length));
+    else toast(T("Text geändert. Deine Korrekturen bleiben, bitte die Prüfung kontrollieren."));
+  }
+  // onlySaid: nur das Gesagte, ohne Vorgaben der Art (Bauteil, Empfänger, Status) – für angehängten Text
+  function readDraft(d, onlySaid) {
     const j = job(), t = typeOf(d.type);
-    const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
+    const ex = extract(d.text, P, { learned: S.learned, defaultComponent: onlySaid ? null : j.asset.component, materialMode: !!t.materialMode, defaultRoute: onlySaid ? [] : t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
     // Personen nicht gesagt: so viele, wie beim Einsatz eingetragen sind
     if ((t.fields || []).includes("personen") && !ex.fields.some((f) => f.key === "personen")) ex.fields.push(Object.assign({}, FIELD_DEFS.personen, { value: String(Times.crew(j, P.crewRoles).length), sure: true, raw: "" }));
     return ex;
@@ -840,14 +835,20 @@
         f.value = nv.value; if (nv.unit) f.unit = nv.unit; f.sure = nv.sure !== false; sh.unclear = !f.sure;
         if (!f.sure) toast(T("Wert nicht eindeutig. Bitte prüfen."));
         // Status nur bei genau gesagtem Katalogwert (Synonym eines Auswahlwerts mit Status), wie beim Auswahltipp
-        if (nv.option && nv.option.status) { r.status = nv.option.status; r.statusSet = true; }
+        if (nv.option && nv.option.status) r.status = nv.option.status;
       }
       sh.typed = null; const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
       const hit = ex.materials[0];
       if (hit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hit.sure ? hit.qty : m.qty });
-      else { const n = normalize(text, P).match(/\d+(?:[.,]\d+)?/); if (n) m.qty = toNum(n[0]); }
+      else {
+        // Menge nur, wenn das Diktat genau aus Zahl und höchstens einem Mengenwort besteht; sonst bleibt die Menge zur Prüfung
+        const q = normalize(text, P).trim().toLowerCase().replace(/[.!?]+$/, "").match(/^(\d+(?:[.,]\d+)?)(?:\s+(\S+))?$/);
+        const qtyWords = (P.units || []).map((u) => u.toLowerCase()).concat(["stück", "stk", "liter", "litre", "litres", "liters", "meter", "metre", "metres", "meters", "kilo", "kilogramm", "packung", "packungen", "rollen", "piece", "pieces", "packs", "rolls"]);
+        if (q && (!q[2] || qtyWords.includes(q[2]))) { m.qty = toNum(q[1]); m.sure = true; }
+        else { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
+      }
     }
     void j;
     render();
@@ -1708,8 +1709,8 @@
       if (!hasContent(d)) { updateDock(); return; }
       // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen
       if (!(d.rev && d.revFor === d.text + "\u0000" + d.type)) {
-        const ex = readDraft(d);
-        d.rev = mergeRev(d.rev, ex, false);
+        const [oldText, oldType] = String(d.revFor || "").split("\u0000");
+        rereadDraft(d, oldText || "", oldType);
         d.revFor = d.text + "\u0000" + d.type;
       }
       go("review");
@@ -1717,7 +1718,7 @@
     sheet: (el) => {
       const kind = el.dataset.kind;
       S.sheet = { kind, i: el.dataset.i != null ? +el.dataset.i : null };
-      if (kind === "addmaterial") S.sheet.tmp = { id: null, label: "", qty: 1, unit: P.units[0], sure: true, raw: "", base: null }; // von Hand: base null, belegt keine gelesene Position
+      if (kind === "addmaterial") S.sheet.tmp = { id: null, label: "", qty: 1, unit: P.units[0], sure: true, raw: "" };
       render();
     },
     closesheet: (el, ev) => {
@@ -1735,9 +1736,8 @@
       const sh = S.sheet, r = S.draft.rev;
       if (sh.kind === "type" && el.dataset.v !== S.draft.type) {
         // andere Art: Felder, Status und Weiterleitung hängen an der Art und werden neu gelesen; Bauteil, Raum, Material bleiben
-        S.draft.type = el.dataset.v;
-        const ex = readDraft(S.draft);
-        mergeRev(r, ex, true);
+        const oldType = S.draft.type; S.draft.type = el.dataset.v;
+        rereadDraft(S.draft, S.draft.text, oldType);
         S.draft.revFor = S.draft.text + "\u0000" + S.draft.type;
       }
       if (sh.kind === "component") {
@@ -1772,15 +1772,15 @@
       const r = S.draft.rev, f = r.fields[S.sheet.i]; f.value = el.dataset.v; f.sure = true;
       // eine Auswahl mit Status (Pack: options[].status) setzt den Status wie beim Sprechen
       const o = (fieldDef(f.key).options || []).find((x) => x.value === f.value);
-      if (o && o.status) { r.status = o.status; r.statusSet = true; }
+      if (o && o.status) r.status = o.status;
       stopListening(); S.sheet = null; render();
     },
     funit: (el) => { const f = S.draft.rev.fields[S.sheet.i]; const inp = document.getElementById("fv"); if (inp) f.value = inp.value; S.sheet.typed = null; f.unit = el.dataset.u; render(); },
-    delfield: () => { stopListening(); const r = S.draft.rev, [g] = r.fields.splice(S.sheet.i, 1); if (g) (r.removed = r.removed || []).push(g.from !== undefined ? g.from : g.key); S.sheet = null; render(); },
+    delfield: () => { stopListening(); const r = S.draft.rev, [g] = r.fields.splice(S.sheet.i, 1); if (g) (r.removed = r.removed || []).push(g.key); S.sheet = null; render(); },
     addfield: (el) => {
       const key = el.dataset.k;
       const m = fieldDef(key);
-      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "", base: null, from: m.key }); if (S.draft.rev.removed) S.draft.rev.removed = S.draft.rev.removed.filter((k) => k !== m.key);
+      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "" }); if (S.draft.rev.removed) S.draft.rev.removed = S.draft.rev.removed.filter((k) => k !== m.key);
       S.sheet = { kind: "field", i: S.draft.rev.fields.length - 1 }; render();
       // Tastatur nur, wenn es keine Auswahl zum Antippen gibt
       if (!m.options && !m.presets) setTimeout(() => { const i = document.getElementById("fv"); if (i) i.focus(); }, 50);
@@ -1802,14 +1802,9 @@
       Object.assign(m, { id: a.id, label: a.label, unit: m.unit || a.unit, sure: true });
       S.extNew.article = ""; save(); render();
     },
-    delmaterial: () => { stopListening(); const r = S.draft.rev, [g] = r.materials.splice(S.sheet.i, 1); if (g && (g.from !== undefined || g.base === undefined)) (r.removedMat = r.removedMat || []).push(g.from !== undefined ? g.from : itemKey(g)); S.sheet = null; render(); },
-    setstatus: (el) => { S.draft.rev.status = el.dataset.s; S.draft.rev.statusSet = true; render(); },
-    route: (el) => {
-      const v = S.draft.rev, r = v.route, id = el.dataset.r, i = r.indexOf(id);
-      const add = v.routeAdd || (v.routeAdd = []), del = v.routeDel || (v.routeDel = []), drop = (a) => { const k = a.indexOf(id); if (k >= 0) a.splice(k, 1); };
-      if (i >= 0) { r.splice(i, 1); drop(add); del.push(id); } else { r.push(id); drop(del); add.push(id); }
-      render();
-    },
+    delmaterial: () => { stopListening(); const r = S.draft.rev, [g] = r.materials.splice(S.sheet.i, 1); S.sheet = null; render(); },
+    setstatus: (el) => { S.draft.rev.status = el.dataset.s; render(); },
+    route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
     saveentry: () => {
       const d = S.draft, r = d.rev, j = job();
       if (S.closing) return;

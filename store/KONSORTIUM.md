@@ -493,3 +493,22 @@ Codex: 94/94 Tests, die vier 5y-Fälle bestätigt behoben, 240 Messfeld-Kombinat
 | 5z.6 | ALT (SOLLTE) | Materialdialog: „1 Komma 5 Liter“ → 1 | Menge wird aus dem normalisierten Text gelesen → 1,5 |
 
 `tests/neu-einlesen.test.js` jetzt 13 Fälle. 100/100 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6a – sechsundzwanzigste Nachprüfung an frischer Kopie, Stand aa292b5 (01.12.2026)
+Codex: 100/100 Tests, die sechs 5z-Beispiele bestätigt behoben, 60 reine Zahlendiktate korrekt, 120 Varianten mit Zusatzwörtern offen gelassen, „FREIGABE: nein“ (vier Blocker: drei NEU, einer ALT). Gemini 3.5 Flash (EU): Antwort ohne Freigabezeile (unvollständig). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6a/`.
+
+**Ursache:** Läufe 5x–6a haben gezeigt, dass jedes Zusammenführen von alter Prüfung und neu gelesenem Gesamttext neue Randfälle erzeugt (Herkunft, Zwischenformate, gelernte Zuordnungen). **Neue, einfachere Regel (`rereadDraft` in app.js), ersetzt `mergeRev`:**
+1. Hat der Nutzer in der Prüfung nichts geändert (Prüfung = gespeichertes Leseergebnis `revRead`), wird alles neu gelesen.
+2. Hat er etwas geändert, bleibt die Prüfung, wie sie ist. Nur ein **angehängter** Text wird zusätzlich und ohne Vorgaben der Art gelesen und ergänzt: neue Felder, Material als neue Positionen, Empfänger dazu, Status höchstens auf „offen“. Ein schon vorhandenes Feld wird nicht überschrieben, aber zur Prüfung markiert.
+3. Andere Art nach Änderung: Geprüftes bleibt, Felder der neuen Art kommen dazu.
+4. Text in der Mitte geändert nach Änderung: Prüfung bleibt, Hinweis „Text geändert. Deine Korrekturen bleiben, bitte die Prüfung kontrollieren.“
+5. Entwürfe aus älteren Versionen (ohne `revRead`) gelten als geprüft → keine Zwischenformate mehr nötig.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6a.1 | NEU | Materialdialog: „ein Viertel Liter“ → 1 l sicher | Menge nur, wenn das Diktat genau aus Zahl und höchstens einem Mengenwort besteht; sonst bleibt die Menge, Hinweis „Wert nicht eindeutig“ |
+| 6a.2 | NEU | korrigierte Position verbraucht später diktierte Position desselben Artikels (1 + 1 statt 1 + 2) | angehängter Text wird für sich gelesen, Material kommt als neue Position dazu → 1 + 2. Test |
+| 6a.3 | NEU | Entwurf aus 887e737 verliert Prüfentscheidungen | Zwischenformat entfällt: Entwurf ohne `revRead` gilt als geprüft, bleibt. Test |
+| 6a.4 | ALT | Build-3-Entwurf: abgewähltes Büro kehrt nach Ergänzung zurück | angehängter Text wird ohne die Vorgabe-Empfänger der Art gelesen; bestehende Abwahl bleibt. Test |
+
+`tests/neu-einlesen.test.js` neu (8 Fälle, alle Befunde 5x–6a). 95/95 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
