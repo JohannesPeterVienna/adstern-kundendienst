@@ -397,3 +397,19 @@ Codex: 87/87 Tests, die sechs 5r-Fälle bestätigt behoben, „FREIGABE: nein“
 | 5s.10 | Gemini KANN | Umschaltmodus statt Halten für Handschuhe | begründet abgelehnt: vorhanden – kurzer Tipp startet, zweiter Tipp beendet; Halten ist nur die Zusatzbedienung |
 
 Alle Codex-/Gemini-Diktate als Tests (87/87), Browser-Abläufe ohne Fehler.
+
+### Lauf 5t – neunzehnte Nachprüfung an frischer Kopie, Stand 05714da (01.12.2026)
+Codex: 87/87 Tests, die 5s-Diktate bestätigt, „FREIGABE: nein“ (vier Blocker NEU, zwei SOLLTE ALT): weitere Codes, Tausenderpunkt „1.500 mbar“, „einen halben Bar“, „fünf Grad unter null“, „zweimal dreißig Minuten“, „140 Grad Fahrenheit“, „sechs bar nicht erreicht“. Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5t/`.
+
+**Ursache und endgültige Lösung.** Jede Regel, die aus einem freien Satz den richtigen Wert heraussucht, hat neue Gegenbeispiele erzeugt (Läufe 5h–5t). Die Feldkorrektur per Sprache ist deshalb jetzt **streng**: Übernommen wird nur, wenn das Diktat nach dem eigenen Feldnamen (und Füllwörtern wie „ist/beträgt/liegt bei“) **genau aus dem Wert besteht** – Zahl mit optionalem Vorzeichen und optionaler eigener Einheit („6 bar“, „minus 5 Grad“, „fünfzehn Millibar“) oder ein Ausdruck, den der Parser vollständig erkannt hat („anderthalb Stunden“, „kein Druckabfall“, „3 Personen“, „F28“). Jedes weitere Wort lässt das Feld zur Prüfung offen; der alte bzw. getippte Wert bleibt, Hinweis „Wert nicht eindeutig. Bitte prüfen.“. Ein Tausenderpunkt ist mehrdeutig → offen. Textfelder übernehmen den ganzen gesagten Text; Auswahlwert und Status nur bei genauem Treffer; mit anderer Feldangabe oder mehreren Codes wird der Text eingetragen, das Feld bleibt offen. Die zusätzlichen Regeln aus 5l–5s (Abschnitte, Kennungswörter, Gegenüberstellungswörter) sind damit überflüssig und entfernt.
+
+| # | Befund | Ergebnis mit der strengen Regel |
+|---|---|---|
+| 5t.1 | „Störung F28 und F29, Vorlauf lässt sich nicht ablesen“ → 29 °C | offen |
+| 5t.2 | „1.500 mbar“ → 1,5 mbar | offen (Tausenderpunkt) |
+| 5t.3 | „einen halben Bar“ → 1 bar; „fünf Grad unter null“ → +5 | offen |
+| 5t.4 | „zweimal dreißig Minuten“ → 30 min | offen |
+| 5t.5 | „F28 und F29“ → F28 sicher | eingetragen, offen |
+| 5t.6 | „140 Grad Fahrenheit“, „sechs bar nicht erreicht“ | offen |
+
+`tests/feld-einheit.test.js`: 19 genau gesagte Werte werden übernommen; **alle 43 Codex-/Gemini-Diktate aus 5h–5t** bleiben offen; Text-/Auswahlfelder inkl. Status. 87/87 Tests, Browser-Abläufe ohne Fehler.

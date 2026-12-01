@@ -748,62 +748,37 @@
   }
   // gesprochene Einheitswörter (Deutsch und Englisch) je Einheit; dazu die Wörter aus altUnits des Packs
   const UNIT_WORDS = { "°C": ["grad", "°c", "degrees", "degree"], "%": ["prozent", "%", "percent"], ppm: ["ppm"], min: ["min", "minute", "minuten", "minutes"],
-    bar: ["bar"], mbar: ["mbar", "millibar"], pa: ["pa", "pascal", "kpa", "kilopascal", "mpa", "psi", "°f", "fahrenheit"], "Std.": ["std", "stunde", "stunden", "hours", "hour"], h: ["std", "stunde", "stunden", "hours", "hour"], kW: ["kw", "kilowatt"], l: ["liter", "litre", "litres"] };
+    bar: ["bar"], mbar: ["mbar", "millibar"], "Std.": ["std", "stunde", "stunden", "hours", "hour"], h: ["std", "stunde", "stunden", "hours", "hour"], kW: ["kw", "kilowatt"], l: ["liter", "litre", "litres"] };
   const unitWords = (d) => d ? [].concat(UNIT_WORDS[d.unit] || (d.unit ? [d.unit.toLowerCase()] : []), ...(d.altUnits || []).map((u) => u.words || [u.unit.toLowerCase()])) : [];
   // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit. null = unklar (Feld bleibt zur Prüfung offen)
-  const TIME_WORDS = ["woche", "wochen", "week", "weeks", "monat", "monate", "monaten", "month", "months", "s", "sek", "sekunde", "sekunden", "second", "seconds", "min", "minute", "minuten", "minutes", "std", "stunde", "stunden", "hour", "hours", "uhr", "tag", "tage", "tagen", "day", "days", "jahr", "jahre", "jahren", "year", "years"];
   const labelAt = (t, l) => { const m = l ? t.match(new RegExp("(^|[^\\p{L}])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u")) : null; return m ? m.index + m[1].length : -1; };
-  // Feldkorrektur per Sprache, bewusst vorsichtig: übernommen wird nur ein eindeutiger Wert. Alles andere (mehrere Werte,
-  // Gegenüberstellungen, Spannen, andere Feldangaben im Satz, „noch nicht gemessen“) lässt das Feld zur Prüfung offen –
-  // wer erfasst, sieht den Wert und bestätigt selbst. Rückgabe: value null = alter Wert bleibt; sure false = Wert eingetragen, aber offen
-  const CONTRAST_RE = /(?:^|[^\p{L}])(?:oder|bis|zwischen|vorher|zuvor|davor|früher|jetzt|nun|nachher|danach|anfangs|or|between|before|now)(?![\p{L}])/u;
-  const UNCLEAR_RE = /(?:^|[^\p{L}])(?:ungefähr|circa|ca|etwa|noch nicht|nicht gemessen|nicht abgelesen|offen|unbekannt|about|approx|not measured|unknown)(?![\p{L}])/u;
+  // Feldkorrektur per Sprache, streng: Übernommen wird nur, wenn das Diktat (nach dem eigenen Feldnamen) GENAU aus dem Wert besteht –
+  // Zahl mit optionalem Vorzeichen und optionaler eigener Einheit („6 bar“, „minus 5 Grad“), oder ein vom Parser vollständig erkannter
+  // Ausdruck („anderthalb Stunden“, „kein …“, „3 Personen“). Jedes weitere Wort lässt das Feld zur Prüfung offen; wer erfasst, sieht
+  // den Wert und bestätigt selbst. Rückgabe: value null = alter (bzw. getippter) Wert bleibt; sure false = Text eingetragen, aber offen
   function fieldFromSpeech(f, text, ex) {
     const same = ex.fields.find((x) => x.key === f.key);
     const md = (P.measures || []).find((x) => x.key === f.key) || FIELD_DEFS[f.key];
     const lab = String(f.label || (md && md.label) || "").toLowerCase();
-    const t = String(normalize(text, P)).toLowerCase();
-    // andere Feldangabe im Satz: anderer Feldname oder vom Parser erkannte Angabe eines anderen Feldes mit Feldwort
-    const otherLabels = (P.measures || []).filter((x) => x.key !== f.key).map((x) => String(x.label || "").toLowerCase())
-      .concat(Object.keys(FIELD_DEFS).filter((k) => k !== f.key).map((k) => FIELD_DEFS[k].label.toLowerCase())).filter(Boolean);
-    const isField = (k) => !!FIELD_DEFS[k] || (P.measures || []).some((m) => m.key === k);
-    const sraw = same ? String(same.raw || "").toLowerCase() : "", si = sraw ? t.indexOf(sraw) : -1;
-    const otherField = otherLabels.some((l) => labelAt(t, l) >= 0) || ex.fields.some((x) => {
-      const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && isField(x.key) && /^\p{L}/u.test(raw) ? labelAt(t, raw) : -1;
-      return i >= 0 && !(si >= 0 && i < si + sraw.length && si < i + raw.length); });
-    const unclearWords = UNCLEAR_RE.test(t);
-    // Text- und Auswahlfeld: der ganze gesagte Wert (ohne den eigenen Feldnamen am Anfang). Katalogwert nur bei genauem Treffer
-    // (Synonym → Katalogwert). Mit anderer Feldangabe im Satz: Text eintragen, Feld aber zur Prüfung offen lassen
+    // Rest nach dem eigenen Feldnamen am Anfang und Füllwörtern („ist“, „beträgt“, „liegt bei“)
+    const rest = (s0) => { let r = String(s0).trim(); if (lab && r.toLowerCase().startsWith(lab)) r = r.slice(lab.length);
+      return r.replace(/^[\s:,.=]+/, "").replace(/^(?:ist|war|sind|waren|beträgt|betrug|liegt bei|lag bei|is|was)\s+/i, "").replace(/[\s.,;:!?]+$/, "").trim(); };
+    const said = rest(text), t = rest(normalize(text, P)).toLowerCase();
+    // Text- und Auswahlfeld: ganzer gesagter Wert; Auswahlwert (und dessen Status) nur bei genauem Treffer.
+    // Erkannter Code u. Ä. gilt sicher nur, wenn das Diktat genau daraus besteht
     if (!md || (!md.unit && !FIELD_DEFS[f.key])) {
-      if (same && !(md && md.options)) return { value: same.value, unit: null, sure: !otherField && ex.fields.filter((x) => x.key === f.key).length === 1 && !(f.key === "code" && CONTRAST_RE.test(t)) };
-      const o = String(text).trim(), ol = o.toLowerCase();
-      const v = (lab && ol.startsWith(lab) ? o.slice(lab.length) : o).replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[\s.,;:\-–]+$/, "").trim() || o;
-      const w = v.toLowerCase(), opt = ((md && md.options) || []).find((x) => w === x.value.toLowerCase() || (x.syn || []).includes(w));
+      const w = said.toLowerCase(), opt = ((md && md.options) || []).find((x) => w === x.value.toLowerCase() || (x.syn || []).includes(w));
       if (opt) return { value: opt.value, unit: null, sure: true, option: opt };
-      return { value: v, unit: null, sure: !otherField };
+      if (same && !(md && md.options)) return { value: same.value, unit: null, sure: String(same.raw || "").toLowerCase().trim() === t };
+      const otherField = (P.measures || []).concat(Object.values(FIELD_DEFS)).some((x) => x.key !== f.key && x.label && labelAt(said.toLowerCase(), x.label.toLowerCase()) >= 0);
+      return { value: said || String(text).trim(), unit: null, sure: !otherField };
     }
-    // Zahlenfeld: Zahlen im Satz ohne fremde Einheit (Zeit, andere Messgröße) und ohne Kennung davor (Nennweite, Nummer und Kennungswörter aus dem Pack)
-    if (otherField || unclearWords) return { value: null, unit: null };
-    const contrast = CONTRAST_RE.test(t);
-    const own = unitWords(md), all = [].concat(...Object.values(UNIT_WORDS), ...(P.measures || []).map(unitWords), TIME_WORDS).filter((w) => !own.includes(w));
-    const ids = ["nr", "nummer", "no", "number", "dn"].concat(P.idWords || []);
-    // erkannte Codes (z. B. Störcode) sind keine Messwerte: ihre Zeichen zählen nicht
-    let tc = t; ex.fields.forEach((x) => { if (x.key === "code" && x.raw) tc = tc.replace(String(x.raw).toLowerCase(), " ".repeat(String(x.raw).length)); });
-    const nums = [...tc.matchAll(/(minus\s+|[-−–]\s*)?(\d+(?:[.,]\d+)?)(?:\s*(%|°[cf]|\p{L}+))?/gu)].filter((m) => {
-      const before = tc.slice(Math.max(0, m.index - 16), m.index).replace(/[\s.:,;\-–#]+$/u, "").split(/[\s.:,;\-–#]+/).pop();
-      return !(m[3] && all.includes(m[3])) && !ids.includes(before); });
-    // verneinte Zahl („nicht sechs bar“) oder Nullangabe neben einer Zahl („Druck gehalten bei sechs bar“): unklar
-    if (nums.some((m) => /(?:^|[^\p{L}])(?:nicht|kein|keine|keinen|not|no)\s+$/u.test(tc.slice(Math.max(0, m.index - 10), m.index)))) return { value: null, unit: null };
-    if (same && !/\d/.test(sraw) && nums.length) return { value: null, unit: null };
-    // Gegenüberstellung („vorher … jetzt …“, „30 oder 45“) mit mehr als einer Angabe: unklar
-    if (contrast && ((tc.match(/\d+(?:[.,]\d+)?/g) || []).length + (same && !/\d/.test(sraw) ? 1 : 0) > 1 || FIELD_DEFS[f.key] || md.kind === "duration")) return { value: null, unit: null };
-    // Zeit, Personen, Dauer: der Parser rechnet („anderthalb Stunden“, „3 Personen“) – sein Treffer gilt bei höchstens einer Angabe
-    if (same && (FIELD_DEFS[f.key] || md.kind === "duration")) return nums.filter((m) => m[3] && own.includes(m[3])).length <= 1 ? { value: same.value, unit: null } : { value: null, unit: null };
-    // ausdrückliche Angabe ohne Ziffer („kein <Feld>“)
-    if (same && !/\d/.test(sraw) && !nums.length) return { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
-    if (nums.length !== 1) return { value: null, unit: null };
-    const m = nums[0];
-    return { value: fmtNum((m[1] ? -1 : 1) * toNum(m[2])), unit: md.unit ? spokenUnit(f.key, m[2] + " " + (m[3] || "")) : null };
+    // Zahlenfeld. Tausenderpunkt („1.500“) ist mehrdeutig: offen
+    if (/\d\.\d{3}(?!\d)/.test(text)) return { value: null, unit: null };
+    const own = unitWords(md), m = t.match(/^(minus\s*|[-−–]\s*)?(\d+(?:[.,]\d+)?)(?:\s*(.+))?$/u);
+    if (m && (!m[3] || own.includes(m[3].trim()))) return { value: fmtNum((m[1] ? -1 : 1) * toNum(m[2])), unit: md.unit && m[3] ? spokenUnit(f.key, m[2] + " " + m[3]) : null };
+    if (same && String(same.raw || "").toLowerCase().trim() === t) return { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
+    return { value: null, unit: null };
   }
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();

@@ -1,4 +1,4 @@
-// Konsortium Lauf 5e–5r: Feldkorrektur per Sprache – nur ein eindeutiger Wert wird übernommen, sonst bleibt das Feld zur Prüfung offen
+// Konsortium Lauf 5e–5t: Feldkorrektur per Sprache – übernommen wird nur ein Diktat, das genau aus dem Wert besteht; sonst bleibt das Feld zur Prüfung offen
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
@@ -15,56 +15,59 @@ test("Einheit nur, wenn gesagt: mbar/Millibar → mbar, bar → bar, ohne Einhei
     assert.equal(spokenUnit(k, "1,5 bar"), "bar"); assert.equal(spokenUnit(k, "Druckabfall 15"), null);
   }
 });
-test("eindeutige Diktate werden übernommen", () => {
+test("Diktat besteht genau aus dem Wert: wird übernommen", () => {
   assert.deepEqual(say("druckabfall", "mbar", "Druckabfall 15"), { value: "15", unit: null }); // gewählte Einheit bleibt
   assert.deepEqual(say("druckabfall", "bar", "fünfzehn Millibar"), { value: "15", unit: "mbar" });
   assert.deepEqual(say("pruefdruck", "bar", "15 mbar"), { value: "15", unit: "mbar" });
-  assert.equal(v("pruefdruck", "bar", "Prüfdruck nach zehn Minuten beträgt 2"), "2");
+  assert.deepEqual(say("pruefdruck", "bar", "Prüfdruck sechs bar."), { value: "6", unit: "bar" });
+  assert.equal(v("pruefdruck", "bar", "Prüfdruck beträgt 2"), "2");
   assert.equal(v("vorlauf", "°C", "Vorlauf minus fünf Grad"), "-5");
   assert.equal(v("vorlauf", "°C", "Vorlauf −5 Grad"), "-5");
   assert.equal(v("vorlauf", "°C", "Vorlauf - 5 Grad"), "-5");
-  assert.equal(v("druckabfall", "bar", "Ein halbes Bar Druckabfall"), "0,5");
-  assert.equal(v("pruefdruck", "bar", "Prüfdruck auf Strang: 2 sechs bar"), "6");
-  assert.equal(v("vorlauf", "°C", "Vorlauf bei Kessel Nr. 1 55 Grad"), "55");
-  assert.equal(v("vorlauf", "°C", "Vorlauf an Heizkreis 2 beträgt 55 Grad"), "55");
-  assert.equal(v("pruefdruck", "bar", "Prüfdruck auf Strang 2 sechs bar"), "6");
-  assert.equal(v("zeit", "Std.", "Es waren 2,5"), "2,5");
+  assert.equal(v("vorlauf", "°C", "55 Grad"), "55");
+  assert.equal(v("druckabfall", "bar", "Druckabfall 0,2 bar"), "0,2");
+  assert.equal(v("zeit", "Std.", "2,5"), "2,5");
   assert.equal(v("zeit", "Std.", "1 Stunde 30 Minuten"), "1,5");
   assert.equal(v("pruefzeit", "min", "Prüfdauer 1 Stunde 30 Minuten"), "90");
   assert.equal(v("pruefzeit", "min", "Prüfdauer anderthalb Stunden"), "90");
   assert.equal(v("pruefzeit", "min", "Prüfdauer eine Stunde fünfundvierzig Minuten"), "105");
-  assert.equal(v("personen", "", "Wir waren zu 3"), "3");
-  assert.equal(v("personen", "", "Wir waren 3 Personen, davon 2 Monteure"), "3");
-  assert.equal(v("druckabfall", "bar", "Kein messbarer Druckabfall"), "0");
-  assert.equal(v("druckabfall", "bar", "Druckabfall jetzt 0,2 bar"), "0,2");
+  assert.equal(v("personen", "", "3"), "3");
+  assert.equal(v("personen", "", "3 Personen"), "3");
+  assert.equal(v("druckabfall", "bar", "Kein Druckabfall"), "0");
+  assert.equal(v("druckabfall", "bar", "Ein halbes Bar"), "0,5");
 });
-test("mehrdeutige Diktate lassen das Feld offen (kein falscher Wert)", () => {
+test("jedes weitere Wort lässt das Feld offen (kein falscher Wert) – alle Codex-/Gemini-Diktate aus 5h–5t", () => {
   for (const [k, u, txt] of [
-    ["pruefdruck", "bar", "Prüfdruck 2 bar, Druckabfall 15 Millibar"], ["pruefdruck", "bar", "Prüfdruck 3 oder 4"], ["pruefdruck", "bar", "Prüfdruck 3 bar oder 4 bar"],
-    ["pruefdruck", "bar", "Prüfdruck und Druckabfall 0,1 bar"], ["vorlauf", "°C", "55, Rücklauf 42 Grad"], ["vorlauf", "°C", "Vorlauf 50 oder 55"],
+    ["pruefdruck", "bar", "Prüfdruck 2 bar, Druckabfall 15 Millibar"], ["pruefdruck", "bar", "Prüfdruck 2, Druckabfall 0,1 bar"], ["pruefdruck", "bar", "Prüfdruck 3 oder 4"],
+    ["pruefdruck", "bar", "Prüfdruck 3 bar oder 4 bar"], ["pruefdruck", "bar", "Prüfdruck und Druckabfall 0,1 bar"], ["pruefdruck", "bar", "Prüfdruck liegt heute bei 2, Druckabfall 0,1 bar"],
+    ["pruefdruck", "bar", "Prüfdruck nach zehn Minuten beträgt 2"], ["vorlauf", "°C", "55, Rücklauf 42 Grad"], ["vorlauf", "°C", "Vorlauf 50 oder 55"],
+    ["vorlauf", "°C", "Vorlauf liegt nach der Entlüftung bei 55 Grad an Heizkreis 2"], ["vorlauf", "°C", "Vorlauf an Heizkreis 2 beträgt 55 Grad"],
+    ["vorlauf", "°C", "55, Rücklauf am Verteiler im Keller 42 Grad"], ["vorlauf", "°C", "55, Rücklauf 42 Grad, nach zehn Minuten 40 Grad"], ["vorlauf", "°C", "Vorlauf 55, am Rücklauf 42 Grad"],
     ["pruefdruck", "bar", "Prüfdruck nach zehn Sekunden noch nicht abgelesen"], ["pruefdruck", "bar", "Prüfdruck bei Leitung DN 50 noch offen"],
     ["pruefdruck", "bar", "Prüfdruck nach 2 Wochen noch nicht gemessen"], ["pruefdruck", "bar", "Prüfdruck noch offen, Anlagendruck 1,5 bar"],
-    ["vorlauf", "°C", "Vorlauf im Heizkreis 2 noch nicht gemessen"], ["druckabfall", "bar", "Vorher kein messbarer Druckabfall, jetzt 0,2 bar"],
-    ["pruefdruck", "bar", "Prüfdruck zwischen 4 und 6 bar"], ["pruefzeit", "min", "Prüfdauer zwischen 30 und 45 Minuten"],
-    ["pruefzeit", "min", "Prüfdauer 30 oder 45 Minuten"], ["pruefzeit", "min", "Prüfdauer eine Stunde oder 45 Minuten"],
-    ["pruefdruck", "bar", "Prüfdruck auf Strang 2 am Vorlauf sechs bar"], ["druckabfall", "bar", "Kein Druckabfall bei sechs bar Prüfdruck"],
-    ["druckabfall", "bar", "Druck gehalten bei sechs bar"], ["vorlauf", "°C", "Störung F28, Vorlauf lässt sich nicht ablesen"],
-    ["pruefdruck", "bar", "Prüfdruck laut Manometer 600 kPa"], ["pruefdruck", "bar", "Prüfdruck nicht sechs bar, ich muss neu messen"],
-    ["pruefzeit", "min", "Prüfdauer dreiviertel Stunde oder anderthalb Stunden"],
+    ["vorlauf", "°C", "Vorlauf im Heizkreis 2 noch nicht gemessen"], ["vorlauf", "°C", "Vorlauf an DN 50 noch nicht gemessen"], ["vorlauf", "°C", "Vorlauf nach zwei Wochen noch offen"],
+    ["druckabfall", "bar", "Vorher kein messbarer Druckabfall, jetzt 0,2 bar"], ["druckabfall", "bar", "Kein Druckabfall bei sechs bar Prüfdruck"], ["druckabfall", "bar", "Druck gehalten bei sechs bar"],
+    ["druckabfall", "bar", "2, der Druckverlust liegt bei 15 Millibar"], ["pruefdruck", "bar", "Prüfdruck zwischen 4 und 6 bar"], ["pruefdruck", "bar", "Prüfdruck auf Strang 2 am Vorlauf sechs bar"],
+    ["pruefdruck", "bar", "Prüfdruck am Vorlauf sechs bar"], ["pruefdruck", "bar", "Prüfdruck laut Manometer 600 kPa"], ["pruefdruck", "bar", "Prüfdruck nicht sechs bar, ich muss neu messen"],
+    ["pruefdruck", "bar", "Prüfdruck laut Manometer 1.500 mbar"], ["pruefdruck", "bar", "Prüfdruck einen halben Bar"], ["pruefdruck", "bar", "Prüfdruck sechs bar nicht erreicht"],
+    ["vorlauf", "°C", "Fünf Grad unter null"], ["vorlauf", "°C", "Vorlauf 140 Grad Fahrenheit"], ["vorlauf", "°C", "Störung F28 und F29, Vorlauf lässt sich nicht ablesen"],
+    ["pruefzeit", "min", "Prüfdauer zwischen 30 und 45 Minuten"], ["pruefzeit", "min", "Prüfdauer 30 oder 45 Minuten"], ["pruefzeit", "min", "Prüfdauer eine Stunde oder 45 Minuten"],
+    ["pruefzeit", "min", "Prüfdauer dreiviertel Stunde oder anderthalb Stunden"], ["pruefzeit", "min", "Prüfdauer insgesamt zweimal dreißig Minuten"],
+    ["zeit", "Std.", "Zeit heute 2, Personen 3"], ["personen", "", "Wir waren 3 Personen, davon 2 Monteure"],
   ]) assert.equal(v(k, u, txt), null, txt);
 });
-test("Text- und Auswahlfelder: ganzer Wert, Katalogwert nur bei genauem Treffer", () => {
+test("Text- und Auswahlfelder: ganzer Wert, Auswahlwert und Status nur bei genauem Treffer", () => {
   assert.equal(v("werkstoff", null, "Rohrwerkstoff PE 100"), "PE 100");
   assert.equal(v("medium", null, "Prüfmedium Wasser mit Glykol"), "Wasser mit Glykol");
   assert.equal(v("medium", null, "Prüfmedium Stickstoff"), "Inertgas");
   assert.equal(v("ergebnis", null, "Nicht dicht am Rücklauf"), "Nicht dicht am Rücklauf");
   assert.equal(v("ergebnis", null, "Leckage unter dem Vorlauf festgestellt"), "Leckage unter dem Vorlauf festgestellt");
-  assert.equal(v("code", null, "Am Display steht F.28"), "F28");
+  assert.deepEqual([v("code", null, "F28"), sayDp("code", null, "F28").sure], ["F28", true]);
+  assert.equal(sayDp("code", null, "Am Display stehen F28 und F29").sure, false);
   assert.equal(sayDp("code", null, "Störcode war F28, jetzt steht F29 am Display").sure, false);
   const st = (txt) => (sayDp("ergebnis", null, txt).option || {}).status || null;
   assert.equal(st("nicht dicht"), "offen");
-  for (const txt of ["Keine Leckage festgestellt", "Leckage wurde nicht festgestellt", "Jetzt dicht, vorher undicht am Rücklauf", "Keine weitere Leckage festgestellt"]) assert.equal(st(txt), null, txt);
-  // andere Feldangabe im Satz: Text bleibt erhalten, Feld aber zur Prüfung offen
+  for (const txt of ["Keine Leckage festgestellt", "Leckage wurde nicht festgestellt", "Jetzt dicht, vorher undicht am Rücklauf", "Keine weitere Leckage festgestellt", "Nicht dicht am Rücklauf"]) assert.equal(st(txt), null, txt);
   const r = sayDp("medium", null, "Prüfmedium Wasser und Rohrwerkstoff Kupfer");
-  assert.equal(r.sure, false); assert.match(r.value, /Wasser/);
+  assert.equal(r.sure, false); assert.equal(r.value, "Wasser und Rohrwerkstoff Kupfer");
 });
