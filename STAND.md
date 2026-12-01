@@ -18,7 +18,7 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
   Umsetzung Build 3 (9e7d7d8): (a) Kopfzeile rutschte um die Notch-Höhe über die erste Karte (sticky top = safe-area ohne Abstand darüber) → Abstand oben; untere Tastenleiste fest mit Trennlinie. (b) Apples Erkennung beginnt nach Pausen einen neuen Abschnitt, das Plugin liefert dann nur den neuen Teil → App setzt Abschnitte selbst zusammen; zusätzlich Neustart-Modus des Plugins auf dem iPhone (Aufnahme läuft über Apples Zeitgrenze). (c) nur 3 Beispiele, als „Beispiel“ markiert, oben „Beispiele löschen“ (eigene Einsätze bleiben), unter Mehr wieder ladbar; „Alles löschen“ lädt keine Beispiele mehr.
 
 ## Kennung und Versionen
-- Bundle ID / applicationId `at.adstern.servicebericht`; Version 1.0.0, aktuell Build 2 (versionCode 2, CFBundleVersion 2).
+- Bundle ID / applicationId `at.adstern.servicebericht`; Version 1.0.0, aktuell Build 3 (versionCode 3, CFBundleVersion 3).
 - Capacitor 9, iOS über Swift Package Manager, Android Ziel-API 37.
 
 ## KI-Konsortium
@@ -30,7 +30,13 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
   - Konsolidierung und Erledigung: `store/KONSORTIUM.md`; umgesetzt in 6bae9c0.
 - Lauf 2 (Stand cfe1a5e): Codex 9 Blocker, DeepSeek 5 Blocker, Gemini nicht verfügbar. Alle behoben oder begründet abgelehnt → `store/KONSORTIUM.md`.
 - Lauf 3 (am hochgeladenen Build 1, Stand 6b6827a, 01.12.2026): Codex und DeepSeek (12 Blocker, 5 „sollte“), Gemini nicht verfügbar (Kontingent bis ca. 4.12.). 3.1–3.16 und 3.22 behoben (280e1a9, 305a202), 3.17–3.19 begründet abgelehnt, 3.20–3.21 auf 1.1. Die Korrekturen nach Lauf 3 sind durch 70 Tests, Browser-Klicktests und die Gerätetests belegt; Build 2 = Stand 03b72aa.
-- Offen: Lauf 4 „nach Fertigstellung“ inkl. Gemini, sobald verfügbar.
+- Läufe 4, 4b, 4c, 4d (01.12.2026, Build 3, Stände 9e7d7d8 bis 5e518b2): Lauf 4 Codex + DeepSeek; 4b Codex + DeepSeek + Gemini (Gemini: keine Blocker); 4c Codex + DeepSeek (Gemini lieferte nichts); 4d nur Codex (DeepSeek, Gemini lieferten nichts). Alle Befunde behoben (fbc4dfd, 96866d1, 5e518b2, 2f12750) oder begründet abgelehnt (4.9, 4.10, 4b.6, 4b.7, 4d.2) → `store/KONSORTIUM.md`. Danach nur noch 9d6beaf (Zurück-Taste Rechtsseiten, auf dem Android-Emulator belegt).
+- Offen: Lauf „nach Fertigstellung“ mit allen drei, sobald Gemini wieder zuverlässig antwortet.
+
+## Gerätetests Build 3 (01.12.2026, MacBook Air)
+- Android-Emulator (Debug 9d6beaf): Erfassen, Prüfen, Zurück, Speichern, Unterschrift, Abschluss, PDFs, Teilen, Neustart, Update-Installation, Entwurf nach Prozess-Abbruch – bestanden; Zurück-Taste auf der Datenschutzseite führt zurück in die App (09:20).
+- iOS-Simulator (9e7d7d8): Heute mit Beispielkarte, Schnellkarte und „Beispiel“-Marke vollständig unter der Kopfzeile.
+- Release-Build 3: 74/74 Tests, AAB und Archiv aus 9d6beaf.
 
 ## Gerätetests Build 2 (01.12.2026, MacBook Air)
 - Android-Emulator (AVD ServiceberichtQA, API 37, Debug-Build gleicher Stand): native Plugins, PDF offline, fester Ursprung https://localhost, keine Schein-Spracherkennung; Erfassen → Prüfen (F28, 1,4 bar) → Zurück-Taste → Speichern → Unterschrift → Abschluss → eingefrorene PDFs → System-Teilen. Im Vorlauf: Neustart, Update-Installation mit Datenerhalt, Entwurf nach Prozess-Abbruch wieder da, Zurück von Datenschutzseite. Ein Lauf blieb wegen Überlast des Macs (3 Emulatoren, Last >400) nach dem Teilen hängen – kein App-Fehler.
@@ -44,15 +50,19 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 
 - 01.12.2026 03:37 (Wien): iOS-Build 1.0.0 (2) zu App Store Connect hochgeladen (Stand 03b72aa). Keine Einreichung zur Prüfung.
 - 01.12.2026 ~03:36: Android 1.0.0 (2) per API in den internen Test: Release „completed“, Track aktiv, „Kandidat 2“. Datei `_builds/servicebericht/servicebericht-1.0.0-2.aab`.
+- 01.12.2026 09:23 (Wien): Android 1.0.0 (3) per API in den internen Test: versionCode 3, Release „completed“ (Stand 9d6beaf, `_builds/servicebericht/servicebericht-1.0.0-3.aab`).
+- 01.12.2026 09:22 und 09:24: iOS-Upload Build 3 zweimal abgelehnt: „App Store Connect access for CUB7689PVD is required“ – Xcode-Anmeldung (Settings › Accounts) am MacBook Air abgelaufen. Archiv /tmp/sb.xcarchive (CFBundleVersion 3, Stand 9d6beaf) liegt bereit.
 - Tester: TestFlight-Gruppe „AdStern intern“ (intern, Tester Johannes). Play: Liste „Bestandwerk – interner Eigentümertest“ (Johannes' Google-Konto); Teilnahme-Link https://play.google.com/apps/internaltest/4700267744565618272
 
 ## Worauf gewartet wird
+- Johannes: Xcode am MacBook Air neu anmelden (Passwort gibt nur er ein) oder Ja zu einem App-Store-Connect-API-Schlüssel – danach Build 3 hochladen und „AdStern intern“ zuweisen.
+- Johannes: Build 3 testen, vor allem Tippen-und-Sprechen mit Pausen. Bekannte Restunschärfe: wenn Apple nach der Pause den ganzen Satz neu schreibt und dabei Wörter ändert, kann ein Wort doppelt oder ersetzt erscheinen; der Prüfschritt zeigt den Text vor dem Speichern.
 - Johannes: TestFlight-Einladung (E-Mail von Apple, Status „eingeladen“) annehmen, Build 2 installieren; Android über den Play-Testlink. Dann Rückmeldung.
 - Build 2 ist in TestFlight „AdStern intern“ zugewiesen (01.12.2026 ~03:45, Status IN_BETA_TESTING, Verschlüsselung: keine nicht befreite).
 - Apple-Regel „nur eine neue App in Prüfung“: Lipödem / Kaution prüfen, bevor bei Apple eingereicht wird (TestFlight-Upload ist davon nicht betroffen).
 
 ## Nächster Schritt
-Rückmeldung von Johannes zu Build 2; Preise/Abos (5 Berichte/Monat gratis, 12,99 €/Monat oder 119 €/Jahr, weiterer Monteur 7,99 €) einbauen; Store-Eintrag (Screenshots, Texte) fertigstellen; Konsortium Lauf 4 mit Gemini; erst dann Einreichung zur Prüfung (Apple-Regel „eine neue App in Prüfung“ beachten).
+iOS-Upload Build 3 nach Xcode-Anmeldung; Rückmeldung von Johannes zu Build 3; Preise/Abos (5 Berichte/Monat gratis, 12,99 €/Monat oder 119 €/Jahr, weiterer Monteur 7,99 €) einbauen; Store-Eintrag (Screenshots, Texte) fertigstellen; Konsortium-Lauf mit Gemini nachholen (Läufe 4c/4d ohne Gemini); erst dann Einreichung zur Prüfung (Apple-Regel „eine neue App in Prüfung“ beachten).
 
 ## Belege und Dateien
 - Store: `store/STORE-TEXTE.md`, `store/KONSOLEN-ANGABEN.md`, `store/FUNKTIONSVERGLEICH.md`, `store/APPLE-9-FRAGEN.md`, `store/KONSORTIUM.md`
