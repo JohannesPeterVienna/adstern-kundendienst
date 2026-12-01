@@ -254,3 +254,12 @@ Codex: 85/85 Tests, beide 5h-Fälle bestätigt behoben, „FREIGABE: nein“ (zw
 | 5i.1 | NEU (5h.1) | „Prüfdruck liegt heute bei 2, Druckabfall 0,1 bar“ ergibt 0,1 bar (12-Zeichen-Grenze) | erste Zahl nach dem Feldnamen ohne Längengrenze, solange kein anderer Feldname davor steht; sonst bleibt der alte Wert und das Feld wird zur Prüfung offen markiert. Zwei Tests |
 | 5i.2 | NEU (5h.2) | Gelöschtes Baujahr kehrt nach Bearbeitung des Schildtexts zurück | bewusst geleerte Schildfelder werden gespeichert (`cleared`) und beim erneuten Lesen des alten Texts geschützt |
 | 5i.3 | ALT | Geleerter Hersteller/Typ bleibt im Berichtskopf | Gerätename wird auch leer übernommen |
+
+### Lauf 5j – neunte Nachprüfung an frischer Kopie, Stand 4c695eb (01.12.2026)
+Codex: 85/85 Tests, die 5i-Abläufe bestätigt behoben, „FREIGABE: nein“ (drei Blocker NEU). Gemini 3.5 Flash (EU): Anfrage ohne Antwort (Fehlermeldung statt Ergebnis), wird in Lauf 5k wiederholt. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5j/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5j.1 | NEU (5i.2) | Altdaten aus Build 3 ohne Löschvermerk: geleertes Baujahr kehrt nach Bearbeitung zurück | ohne Löschvermerk gilt der gespeicherte Feldstand für alle Schildfelder; Bearbeiten des alten Texts überschreibt nichts, nur angehängter Text wird gelesen |
+| 5j.2 | NEU (5i.1) | Text-/Auswahlfelder („Rohrwerkstoff PVC“) behalten den Altwert | Zahlensuche nach dem Feldnamen nur noch für Messfelder mit Einheit; Textfelder übernehmen wie bisher. Zwei Tests |
+| 5j.3 | NEU (5i.1) | „Übernehmen“ während des Diktats bestätigt einen ungeklärten Altwert | bei unklarem Schlusswert bleibt der Dialog offen, Hinweis „Wert nicht eindeutig. Bitte prüfen.“; Bestätigen erst mit erneutem Tipp |

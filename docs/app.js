@@ -750,9 +750,9 @@
     const same = ex.fields.find((x) => x.key === f.key);
     if (same) return { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
     const md = (P.measures || []).find((x) => x.key === f.key);
-    // Feldname gesagt („<Feld> liegt heute bei 2, <anderes Feld> 0,1 bar“): erste Zahl nach dem Feldnamen, solange kein anderer
+    // Messfeld mit Einheit, Feldname gesagt („<Feld> liegt heute bei 2, <anderes Feld> 0,1 bar“): erste Zahl nach dem Feldnamen, solange kein anderer
     // Feldname davor steht; gewählte Einheit bleibt, außer sie wird bei der Zahl gesagt. Unklar: alter Wert bleibt, Feld zur Prüfung offen
-    if (md && md.label) {
+    if (md && md.label && md.unit) {
       const t = String(normalize(text, P)).toLowerCase(), at = t.indexOf(md.label.toLowerCase());
       if (at >= 0) {
         const rest = t.slice(at + md.label.length), m = rest.match(/(\d+(?:[.,]\d+)?)(\s*\p{L}+)?/u);
@@ -776,7 +776,7 @@
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
-      const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) f.sure = false; else { f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; }
+      const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; }
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
@@ -1614,7 +1614,8 @@
       // „base“: schon gespeicherter Text wird nicht neu gelesen, sonst überschriebe er von Hand korrigierte Felder
       const base = (a.plate && a.plate.text) || "";
       // gespeicherte Angaben: wird der alte Text bearbeitet statt ergänzt, überschreibt er sie nicht
-      const saved = {}; if (a.plate) { a.plate.fields.forEach((f) => { saved[f.key] = true; }); (a.plate.cleared || []).forEach((k) => { saved[k] = true; }); }
+      // Altdaten ohne Löschvermerk: der gespeicherte Feldstand gilt für alle Felder
+      const saved = {}; if (a.plate) { a.plate.fields.forEach((f) => { saved[f.key] = true; }); (a.plate.cleared || plateFields().map((f) => f.key)).forEach((k) => { saved[k] = true; }); }
       S.plate = { text: base, base, saved, vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
     },
     platesave: () => {
@@ -1691,7 +1692,7 @@
     },
     savefield: () => {
       const sh = S.sheet; if (!sh || sh.kind !== "field") return;
-      if (S.listen && S.listen.target === "field") { S.afterStop = () => { if (S.sheet === sh) A.savefield(); }; stopListening(); return; }
+      if (S.listen && S.listen.target === "field") { S.afterStop = () => { if (S.sheet === sh && !sh.unclear) A.savefield(); else if (S.sheet === sh) render(); }; stopListening(); return; } // unklar: Dialog bleibt offen, Bestätigen erst nach erneutem Tipp
       const f = S.draft.rev.fields[S.sheet.i]; f.value = document.getElementById("fv").value.trim(); f.sure = true; S.sheet = null; render(); },
     fpreset: (el) => {
       const r = S.draft.rev, f = r.fields[S.sheet.i]; f.value = el.dataset.v; f.sure = true;

@@ -1,4 +1,4 @@
-// Konsortium Lauf 5e–5i: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
+// Konsortium Lauf 5e–5j: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
@@ -26,4 +26,7 @@ test("Feldkorrektur: Wert und Einheit gehören zusammen", () => {
   // Lauf 5i: längerer Satz zwischen Feldname und Zahl; unklarer Wert bleibt offen
   assert.deepEqual(say("pruefdruck", "bar", "Prüfdruck liegt heute bei 2, Druckabfall 0,1 bar"), { value: "2", unit: null });
   assert.deepEqual(say("pruefdruck", "bar", "Prüfdruck und Druckabfall 0,1 bar"), { value: null, unit: null });
+  // Lauf 5j: Text- und Auswahlfelder übernehmen frei Diktiertes
+  assert.notEqual(say("werkstoff", null, "Rohrwerkstoff PVC").value, null);
+  assert.match(String(say("medium", null, "Prüfmedium Glykol").value), /Glykol/);
 });
