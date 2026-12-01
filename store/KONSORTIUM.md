@@ -273,3 +273,16 @@ Codex: 85/85 Tests, die drei 5j-Fälle bestätigt behoben, „FREIGABE: nein“ 
 | 5k.2 | NEU | getippte Korrektur geht beim Übernehmen während des Diktats verloren | beim Tipp wird der sichtbare Wert gesichert; nur ein eindeutiger Schlusswert ersetzt ihn |
 | 5k.3 | ALT | Diktat ohne erkannten Text bestätigt den Wert | Dialog bleibt offen, Hinweis „Nichts gehört. Bitte prüfen.“ |
 | 5k.4 | ALT | „Rohrwerkstoff PE 100“ ergibt „100“ | Text- und Auswahlfelder ohne Katalogtreffer übernehmen den gesagten Wert vollständig (ohne Feldnamen). Test |
+
+### Lauf 5l – elfte Nachprüfung an frischer Kopie, Stand 72d9d52 (01.12.2026)
+Codex: 85/85 Tests, die vier 5k-Fälle bestätigt behoben, „FREIGABE: nein“ (drei Blocker NEU, zwei SOLLTE). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5l/`.
+
+Die Feldkorrektur per Sprache ist jetzt nach einer einzigen Regel aufgebaut statt durch Einzelfälle: Zahlenfelder (Messgrößen des Packs und die Kernfelder Zeit/Personen) werten nur den Abschnitt nach dem eigenen Feldnamen aus; eine Zahl mit eigener Einheit gilt, sonst eine Zahl ohne Einheit; Zahlen mit fremder Einheit zählen nicht; mehrere gleichwertige oder keine Zahl = unklar, Feld bleibt offen. Textfelder übernehmen den gesagten Wert ohne Feldnamen.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5l.1 | NEU (5k.1) | „Vorlauf … 55 Grad an Heizkreis 2“ ergibt 2 °C, ebenso Abgasverlust 7 % → 2 | Zahl mit eigener Einheit hat Vorrang (Einheitswörter je Einheit, Deutsch und Englisch). Tests |
+| 5l.2 | NEU (5k.4) | Kernfelder Zeit/Personen speichern den ganzen Satz | Zeit und Personen sind Zahlenfelder. Tests |
+| 5l.3 | NEU | „×“ während des Diktats mit unklarem Schlusswert verliert die getippte Korrektur | auch Schließen sichert den sichtbaren Wert vor dem Diktatstopp |
+| 5l.4 | ALT | „Prüfdruck 3 bar oder 4 bar“ bestätigt 3 bar | zwei Werte mit eigener Einheit = unklar. Test |
+| 5l.5 | NEU | „Für Leitung zehn Rohrwerkstoff PE 100“ ergibt „f PE 100“ | Feldname wird im Originaltext gesucht. Test |

@@ -746,36 +746,39 @@
     for (const a of m.altUnits || []) if ((a.words || [a.unit]).some(word)) return a.unit;
     return word(m.unit) ? m.unit : null;
   }
-  // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit
+  // gesprochene Einheitswörter (Deutsch und Englisch) je Einheit; dazu die Wörter aus altUnits des Packs
+  const UNIT_WORDS = { "°C": ["grad", "°c", "degrees", "degree"], "%": ["prozent", "%", "percent"], ppm: ["ppm"], min: ["min", "minute", "minuten", "minutes"],
+    bar: ["bar"], mbar: ["mbar", "millibar"], "Std.": ["std", "stunde", "stunden", "hours", "hour"], h: ["std", "stunde", "stunden", "hours", "hour"], kW: ["kw", "kilowatt"], l: ["liter", "litre", "litres"] };
+  const unitWords = (d) => d ? [].concat(UNIT_WORDS[d.unit] || (d.unit ? [d.unit.toLowerCase()] : []), ...(d.altUnits || []).map((u) => u.words || [u.unit.toLowerCase()])) : [];
+  // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit. null = unklar (Feld bleibt zur Prüfung offen)
   function fieldFromSpeech(f, text, ex) {
     const same = ex.fields.find((x) => x.key === f.key);
-    if (same) return { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
-    const md = (P.measures || []).find((x) => x.key === f.key);
-    const t = String(normalize(text, P)).toLowerCase(), lab = md && md.label ? md.label.toLowerCase() : "", at = lab ? t.indexOf(lab) : -1;
-    // Text- und Auswahlfeld ohne Katalogtreffer: gesagter Wert vollständig („PE 100“), ohne den Feldnamen davor
-    if (!md || !md.unit) {
-      const v = at >= 0 ? String(text).slice(at + lab.length).replace(/^[\s:,.\-–]+/, "").trim() : String(text).trim();
-      return { value: v || String(text).trim(), unit: null };
+    const md = (P.measures || []).find((x) => x.key === f.key) || FIELD_DEFS[f.key];
+    const sameRes = same && { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
+    if (same && (!md || (!md.unit && !FIELD_DEFS[f.key]))) return sameRes;
+    const lab = md && md.label ? md.label.toLowerCase() : "";
+    // Text- und Auswahlfeld ohne Katalogtreffer: gesagter Wert vollständig („PE 100“), ohne den Feldnamen davor (im Originaltext gesucht)
+    if (!md || (!md.unit && !FIELD_DEFS[f.key])) {
+      const o = String(text), at = lab ? o.toLowerCase().indexOf(lab) : -1;
+      const v = at >= 0 ? o.slice(at + lab.length).replace(/^[\s:,.\-–]+/, "").trim() : o.trim();
+      return { value: v || o.trim(), unit: null };
     }
-    // Messfeld, Feldname gesagt: Zahlen nach dem Feldnamen bis zum nächsten anderen Feldnamen; Zahlen mit fremder Einheit
-    // („nach zehn Minuten“) zählen nicht. Genau eine Zahl bleibt: sie gilt, gewählte Einheit bleibt außer sie wird gesagt.
-    // Sonst unklar: alter Wert bleibt, Feld zur Prüfung offen
+    // Zahlenfeld: Zahlen nach dem Feldnamen bis zum nächsten anderen Feldnamen (ohne Feldnamen: im ganzen Satz).
+    // Eine Zahl mit eigener Einheit („55 Grad“) gilt; sonst eine Zahl ohne Einheit; Zahlen mit fremder Einheit („nach 10 Minuten“) zählen nicht.
+    // Mehrere gleichwertige Zahlen oder keine: unklar
+    let t = String(normalize(text, P)).toLowerCase(); const at = lab ? t.indexOf(lab) : -1;
     if (at >= 0) {
-      let rest = t.slice(at + lab.length);
-      for (const x of P.measures || []) { const i = x.key !== f.key && x.label ? rest.indexOf(x.label.toLowerCase()) : -1; if (i >= 0) rest = rest.slice(0, i); }
-      const own = [md.unit].concat((md.altUnits || []).flatMap((u) => u.words || [u.unit])).map((w) => w.toLowerCase());
-      const foreign = ["min", "minute", "minuten", "sekunde", "sekunden", "sek", "stunde", "stunden", "std", "grad", "prozent", "ppm", "liter", "meter", "jahr", "jahre", "jahren", "uhr"]
-        .concat((P.measures || []).filter((x) => x.unit && x.unit !== md.unit).map((x) => x.unit.toLowerCase())).filter((w) => !own.includes(w));
-      const nums = [...rest.matchAll(/(\d+(?:[.,]\d+)?)(?:\s*(\p{L}+))?/gu)].filter((m) => !(m[2] && foreign.includes(m[2])));
-      if (nums.length !== 1) return { value: null, unit: null };
-      return { value: fmtNum(toNum(nums[0][1])), unit: spokenUnit(f.key, nums[0][1] + " " + (nums[0][2] || "")) };
+      t = t.slice(at + lab.length);
+      for (const x of P.measures || []) { const i = x.key !== f.key && x.label ? t.indexOf(x.label.toLowerCase()) : -1; if (i >= 0) t = t.slice(0, i); }
     }
-    // ohne Feldnamen („fünfzehn Millibar“): genau ein erkannter Messwert mit passender Einheit gilt für dieses Feld
-    const units = [md.unit].concat((md.altUnits || []).map((a) => a.unit));
-    const cand = ex.fields.filter((x) => units.includes(x.unit) && /\d/.test(String(x.value)));
-    if (cand.length === 1) return { value: cand[0].value, unit: spokenUnit(f.key, cand[0].raw || "") };
-    const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
-    return { value: n ? fmtNum(toNum(n[0])) : text, unit: null };
+    const own = unitWords(md), all = [].concat(...Object.values(UNIT_WORDS), ...(P.measures || []).map(unitWords));
+    const nums = [...t.matchAll(/(\d+(?:[.,]\d+)?)(?:\s*(%|°c|\p{L}+))?/gu)];
+    const strong = nums.filter((m) => m[2] && own.includes(m[2])), plain = nums.filter((m) => !m[2] || !all.includes(m[2]));
+    // Parsertreffer gilt, außer es wurden zwei Werte mit eigener Einheit gesagt („3 bar oder 4 bar“)
+    if (same) return strong.length > 1 ? { value: null, unit: null } : sameRes;
+    const pick = strong.length ? strong : plain;
+    if (pick.length !== 1) return { value: null, unit: null };
+    return { value: fmtNum(toNum(pick[0][1])), unit: md.unit ? spokenUnit(f.key, pick[0][1] + " " + (pick[0][2] || "")) : null };
   }
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();
@@ -1666,7 +1669,7 @@
     closesheet: (el, ev) => {
       if (ev && ev.target.closest("[data-stop]") && el.classList.contains("sheet-back")) return;
       // „Fertig“ während eines Feld-/Material-Diktats: erst den Schlusswert abwarten und anwenden, dann schließen
-      if (S.listen && S.listen.target === "field" && S.sheet) { const sh = S.sheet; S.afterStop = () => { if (S.sheet === sh) A.closesheet(null); }; stopListening(); return; }
+      if (S.listen && S.listen.target === "field" && S.sheet) { const sh = S.sheet, inp = document.getElementById("fv"), f0 = sh.kind === "field" && S.draft.rev.fields[sh.i]; if (inp && f0) f0.value = inp.value.trim(); S.afterStop = () => { if (S.sheet === sh) A.closesheet(null); }; stopListening(); return; }
       stopListening();
       if (S.sheet && S.sheet.kind === "plate") S.plate = null;
       if (S.sheet && S.sheet.kind === "addmaterial" && S.sheet.tmp.id) S.draft.rev.materials.push(S.sheet.tmp);

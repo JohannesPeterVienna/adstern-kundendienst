@@ -1,11 +1,11 @@
-// Konsortium Lauf 5e–5k: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
+// Konsortium Lauf 5e–5l: Feldkorrektur per Sprache übernimmt Wert und nur eine beim Wert gesagte Einheit
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
 const { P, Core } = require("./load");
 const src = fs.readFileSync(path.join(__dirname, "../docs/app.js"), "utf8");
 const part = src.slice(src.indexOf("  // Einheit, die im gesagten Text"), src.indexOf("  function applyFieldSpeech"));
-const { spokenUnit, fieldFromSpeech } = new Function("P", "normalize", "toNum", "fmtNum", part + "; return { spokenUnit, fieldFromSpeech };")(P, Core.normalize, (s) => parseFloat(String(s).replace(",", ".")), (n) => String(n).replace(".", ","));
+const { spokenUnit, fieldFromSpeech } = new Function("P", "normalize", "FIELD_DEFS", "toNum", "fmtNum", part + "; return { spokenUnit, fieldFromSpeech };")(P, Core.normalize, Core.FIELD_DEFS, (s) => parseFloat(String(s).replace(",", ".")), (n) => String(n).replace(".", ","));
 const say = (key, unit, text) => fieldFromSpeech({ key, unit }, text, Core.extract(text, P, { materialMode: true, extraFields: [], type: "druckprobe" }));
 test("Einheit nur, wenn gesagt: mbar/Millibar → mbar, bar → bar, ohne Einheit keine", () => {
   for (const k of ["druckabfall", "pruefdruck"]) {
@@ -32,5 +32,14 @@ test("Feldkorrektur: Wert und Einheit gehören zusammen", () => {
   assert.deepEqual(say("pruefdruck", "bar", "Prüfdruck nach zehn Minuten beträgt 2"), { value: "2", unit: null });
   assert.deepEqual(say("pruefdruck", "bar", "Prüfdruck 3 oder 4"), { value: null, unit: null });
   assert.equal(say("werkstoff", null, "Rohrwerkstoff PE 100").value, "PE 100");
+  // Lauf 5l: eigene Einheit gewinnt, Kernfelder Zeit/Personen bleiben Zahlen, Feldname im Originaltext
+  const sayAny = (key, unit, text) => fieldFromSpeech({ key, unit }, text, Core.extract(text, P, { materialMode: true, extraFields: [] }));
+  assert.equal(sayAny("vorlauf", "°C", "Vorlauf liegt nach der Entlüftung bei 55 Grad an Heizkreis 2").value, "55");
+  assert.equal(sayAny("abgasverlust", "%", "Abgasverlust liegt nach der Wartung bei 7 Prozent an Kessel 2").value, "7");
+  assert.equal(sayAny("zeit", "Std.", "Es waren 2,5").value, "2,5");
+  assert.equal(sayAny("personen", "", "Wir waren zu 3").value, "3");
+  assert.equal(say("werkstoff", null, "Für Leitung zehn Rohrwerkstoff PE 100").value, "PE 100");
+  assert.deepEqual(say("druckabfall", "bar", "Druckabfall 15"), { value: "15", unit: null });
+  assert.deepEqual(say("pruefdruck", "bar", "Prüfdruck 3 bar oder 4 bar"), { value: null, unit: null });
   assert.match(String(say("medium", null, "Prüfmedium Glykol").value), /Glykol/);
 });
