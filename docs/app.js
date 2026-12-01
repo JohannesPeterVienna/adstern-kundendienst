@@ -215,6 +215,7 @@
     S.listen = { target, t0: Date.now(), state: "starting" };
     // Feld- und Schild-Diktat gehören zu genau dem Feld bzw. Schild, für das sie gestartet wurden
     const ref = target === "field" ? S.sheet : target === "plate" ? S.plate : target === "draft" ? S.draft : target === "issue" ? S.newJob : null;
+    if (target === "field" && ref) { ref.heard = false; ref.unclear = false; }
     S.partial = "";
     paintTalk();
     const withAudio = target === "draft" && S.settings.recordAudio === true && Recorder.supported;
@@ -750,20 +751,27 @@
     const same = ex.fields.find((x) => x.key === f.key);
     if (same) return { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
     const md = (P.measures || []).find((x) => x.key === f.key);
-    // Messfeld mit Einheit, Feldname gesagt („<Feld> liegt heute bei 2, <anderes Feld> 0,1 bar“): erste Zahl nach dem Feldnamen, solange kein anderer
-    // Feldname davor steht; gewählte Einheit bleibt, außer sie wird bei der Zahl gesagt. Unklar: alter Wert bleibt, Feld zur Prüfung offen
-    if (md && md.label && md.unit) {
-      const t = String(normalize(text, P)).toLowerCase(), at = t.indexOf(md.label.toLowerCase());
-      if (at >= 0) {
-        const rest = t.slice(at + md.label.length), m = rest.match(/(\d+(?:[.,]\d+)?)(\s*\p{L}+)?/u);
-        const before = m ? rest.slice(0, m.index) : rest;
-        const other = (P.measures || []).some((x) => x.key !== f.key && x.label && before.includes(x.label.toLowerCase()));
-        if (!m || other) return { value: null, unit: null };
-        return { value: fmtNum(toNum(m[1])), unit: spokenUnit(f.key, m[1] + (m[2] || "")) };
-      }
+    const t = String(normalize(text, P)).toLowerCase(), lab = md && md.label ? md.label.toLowerCase() : "", at = lab ? t.indexOf(lab) : -1;
+    // Text- und Auswahlfeld ohne Katalogtreffer: gesagter Wert vollständig („PE 100“), ohne den Feldnamen davor
+    if (!md || !md.unit) {
+      const v = at >= 0 ? String(text).slice(at + lab.length).replace(/^[\s:,.\-–]+/, "").trim() : String(text).trim();
+      return { value: v || String(text).trim(), unit: null };
+    }
+    // Messfeld, Feldname gesagt: Zahlen nach dem Feldnamen bis zum nächsten anderen Feldnamen; Zahlen mit fremder Einheit
+    // („nach zehn Minuten“) zählen nicht. Genau eine Zahl bleibt: sie gilt, gewählte Einheit bleibt außer sie wird gesagt.
+    // Sonst unklar: alter Wert bleibt, Feld zur Prüfung offen
+    if (at >= 0) {
+      let rest = t.slice(at + lab.length);
+      for (const x of P.measures || []) { const i = x.key !== f.key && x.label ? rest.indexOf(x.label.toLowerCase()) : -1; if (i >= 0) rest = rest.slice(0, i); }
+      const own = [md.unit].concat((md.altUnits || []).flatMap((u) => u.words || [u.unit])).map((w) => w.toLowerCase());
+      const foreign = ["min", "minute", "minuten", "sekunde", "sekunden", "sek", "stunde", "stunden", "std", "grad", "prozent", "ppm", "liter", "meter", "jahr", "jahre", "jahren", "uhr"]
+        .concat((P.measures || []).filter((x) => x.unit && x.unit !== md.unit).map((x) => x.unit.toLowerCase())).filter((w) => !own.includes(w));
+      const nums = [...rest.matchAll(/(\d+(?:[.,]\d+)?)(?:\s*(\p{L}+))?/gu)].filter((m) => !(m[2] && foreign.includes(m[2])));
+      if (nums.length !== 1) return { value: null, unit: null };
+      return { value: fmtNum(toNum(nums[0][1])), unit: spokenUnit(f.key, nums[0][1] + " " + (nums[0][2] || "")) };
     }
     // ohne Feldnamen („fünfzehn Millibar“): genau ein erkannter Messwert mit passender Einheit gilt für dieses Feld
-    const units = md && md.unit ? [md.unit].concat((md.altUnits || []).map((a) => a.unit)) : [];
+    const units = [md.unit].concat((md.altUnits || []).map((a) => a.unit));
     const cand = ex.fields.filter((x) => units.includes(x.unit) && /\d/.test(String(x.value)));
     if (cand.length === 1) return { value: cand[0].value, unit: spokenUnit(f.key, cand[0].raw || "") };
     const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
@@ -776,7 +784,7 @@
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
-      const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; }
+      sh.heard = true; const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; }
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
@@ -1692,7 +1700,16 @@
     },
     savefield: () => {
       const sh = S.sheet; if (!sh || sh.kind !== "field") return;
-      if (S.listen && S.listen.target === "field") { S.afterStop = () => { if (S.sheet === sh && !sh.unclear) A.savefield(); else if (S.sheet === sh) render(); }; stopListening(); return; } // unklar: Dialog bleibt offen, Bestätigen erst nach erneutem Tipp
+      if (S.listen && S.listen.target === "field") {
+        // sichtbaren (ggf. getippten) Wert sichern; ein eindeutiger Schlusswert ersetzt ihn, sonst bleibt er im offenen Dialog
+        const inp = document.getElementById("fv"), f0 = S.draft.rev.fields[sh.i]; if (inp && f0) f0.value = inp.value.trim();
+        S.afterStop = () => {
+          if (S.sheet !== sh) return;
+          if (sh.heard && !sh.unclear) return A.savefield();
+          if (!sh.heard) toast(T("Nichts gehört. Bitte prüfen."));
+          render(); // unklar oder nichts gehört: Dialog bleibt offen, Bestätigen erst nach erneutem Tipp
+        };
+        stopListening(); return; }
       const f = S.draft.rev.fields[S.sheet.i]; f.value = document.getElementById("fv").value.trim(); f.sure = true; S.sheet = null; render(); },
     fpreset: (el) => {
       const r = S.draft.rev, f = r.fields[S.sheet.i]; f.value = el.dataset.v; f.sure = true;

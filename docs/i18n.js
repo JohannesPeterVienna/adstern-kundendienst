@@ -229,6 +229,7 @@
       "Nicht gespeichert. Ist der Speicher des Handys voll?": "Not saved. Is the phone storage full?",
       "Nicht gespeichert. Ist der Speicher des Handys voll? Der Eintrag bleibt offen.": "Not saved. Is the phone's storage full? The entry stays open.",
       "Nicht gespeichert. Ist der Speicher des Handys voll? Die Eingaben bleiben stehen.": "Not saved. Is the phone's storage full? Your input stays as it is.",
+      "Nichts gehört. Bitte prüfen.": "Nothing heard. Please check.",
       "Nichts gehört. Taste halten und deutlich reden.": "Didn't hear anything. Hold the button and speak clearly.",
       "Nichts in diesem Filter.": "Nothing in this filter.",
       "Noch kein Material erfasst.": "No parts recorded yet.",

@@ -263,3 +263,13 @@ Codex: 85/85 Tests, die 5i-Abläufe bestätigt behoben, „FREIGABE: nein“ (dr
 | 5j.1 | NEU (5i.2) | Altdaten aus Build 3 ohne Löschvermerk: geleertes Baujahr kehrt nach Bearbeitung zurück | ohne Löschvermerk gilt der gespeicherte Feldstand für alle Schildfelder; Bearbeiten des alten Texts überschreibt nichts, nur angehängter Text wird gelesen |
 | 5j.2 | NEU (5i.1) | Text-/Auswahlfelder („Rohrwerkstoff PVC“) behalten den Altwert | Zahlensuche nach dem Feldnamen nur noch für Messfelder mit Einheit; Textfelder übernehmen wie bisher. Zwei Tests |
 | 5j.3 | NEU (5i.1) | „Übernehmen“ während des Diktats bestätigt einen ungeklärten Altwert | bei unklarem Schlusswert bleibt der Dialog offen, Hinweis „Wert nicht eindeutig. Bitte prüfen.“; Bestätigen erst mit erneutem Tipp |
+
+### Lauf 5k – zehnte Nachprüfung an frischer Kopie, Stand fa517a8 (01.12.2026)
+Codex: 85/85 Tests, die drei 5j-Fälle bestätigt behoben, „FREIGABE: nein“ (zwei Blocker NEU, zwei ALT als SOLLTE). Gemini 3.5 Flash (EU, Wiederholung nach 429 in 5j): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5k/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5k.1 | NEU | „Prüfdruck nach zehn Minuten beträgt 2“ ergibt 10 bar | Zahlen mit fremder Einheit (Minuten, Grad, Prozent …) zählen nicht; nur wenn nach dem Feldnamen genau eine Zahl bleibt, gilt sie, sonst bleibt das Feld offen. Tests für beide Fälle |
+| 5k.2 | NEU | getippte Korrektur geht beim Übernehmen während des Diktats verloren | beim Tipp wird der sichtbare Wert gesichert; nur ein eindeutiger Schlusswert ersetzt ihn |
+| 5k.3 | ALT | Diktat ohne erkannten Text bestätigt den Wert | Dialog bleibt offen, Hinweis „Nichts gehört. Bitte prüfen.“ |
+| 5k.4 | ALT | „Rohrwerkstoff PE 100“ ergibt „100“ | Text- und Auswahlfelder ohne Katalogtreffer übernehmen den gesagten Wert vollständig (ohne Feldnamen). Test |
