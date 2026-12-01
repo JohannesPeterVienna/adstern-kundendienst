@@ -21,6 +21,7 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - 01.12.2026 11:47, Johannes: „Vielleicht sollte das nicht der Startscreen sein mit den Beispielen … wenn ich die Beispiele gelöscht habe … recht übersichtlich gegliedert.“ → Build 4: Erststart leer mit „Ersten Einsatz anlegen“, Beispiele per Knopf (d13742a).
 - 01.12.2026 11:48, Johannes: Erfassen braucht einen zweiten Tipp oben; „2 kleinen Buttons … Sprache bzw. … Foto“. 11:49: „wenn man da auf dauerhaft klicken muss, beziehungsweise Start und Stopp, dass man sich verklickt.“ → Build 4: unten „Sprechen“ (startet sofort) und Kamera (öffnet sofort); beim Diktat unten groß „Fertig“, Doppeltipp < 1,5 s und Tipps ins Textfeld beenden nicht, Laufzeit sichtbar (d13742a).
 - Spracherkennung: Build 4 nutzt ab iOS 26 Apples neue Erkennung am Gerät (SpeechAnalyzer) mit SHK-Fachwörtern (96dc5ca). Cloud-Korrektur/Fremdsprachen: Entscheidungskarte an Johannes 01.12. ~12:10, Empfehlung Hybrid (Gerät gratis, EU-Cloud mit KI-Korrektur und Übersetzung im Abo, ca. 1–2 Cent je Bericht).
+- 01.12.2026 11:57, Johannes wählt auf der Karte: „Hybrid: Gerät + Cloud im Abo“. Offen: Ja zur Nutzung seines Google-Cloud-Rechnungskontos (neues Projekt, Vertex AI Frankfurt, Budget 10 €/Monat) oder eigenes OpenAI-Konto – Karte 11:59.
 
 ## Kennung und Versionen
 - Bundle ID / applicationId `at.adstern.servicebericht`; Version 1.0.0, aktuell Build 3 (versionCode 3, CFBundleVersion 3).
