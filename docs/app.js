@@ -781,7 +781,7 @@
     bar: ["bar"], mbar: ["mbar", "millibar"], "Std.": ["std", "stunde", "stunden", "hours", "hour"], h: ["std", "stunde", "stunden", "hours", "hour"], kW: ["kw", "kilowatt"], l: ["liter", "litre", "litres"] };
   const unitWords = (d) => d ? [].concat(UNIT_WORDS[d.unit] || (d.unit ? [d.unit.toLowerCase()] : []), ...(d.altUnits || []).map((u) => u.words || [u.unit.toLowerCase()])) : [];
   // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit. null = unklar (Feld bleibt zur Prüfung offen)
-  const labelAt = (t, l) => { const m = l ? t.match(new RegExp("(^|[^\\p{L}])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u")) : null; return m ? m.index + m[1].length : -1; };
+  const labelAt = (t, l) => { const m = l ? t.match(new RegExp("(^|[^\\p{L}])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "u")) : null; return m ? m.index + m[1].length : -1; };
   // Feldkorrektur per Sprache, streng: Übernommen wird nur, wenn das Diktat (nach dem eigenen Feldnamen) GENAU aus dem Wert besteht –
   // Zahl mit optionalem Vorzeichen und optionaler eigener Einheit („6 bar“, „minus 5 Grad“), oder ein vom Parser vollständig erkannter
   // Ausdruck („anderthalb Stunden“, „kein …“, „3 Personen“). Jedes weitere Wort lässt das Feld zur Prüfung offen; wer erfasst, sieht
@@ -879,13 +879,15 @@
       const rest = hit ? (hit.raw ? normalize(text, P).toLowerCase().replace(String(hit.raw).toLowerCase(), " ") : normalize(text, P).toLowerCase()).replace(/[.!?,;:]+(?!\d)/g, " ").trim() : ""; // Dezimalzeichen vor einer Ziffer bleibt („,5“)
       // Menge nur vor dem Artikelwort („zwei <Artikel>“); eine Zahl dahinter kann ein Maß sein (Zoll, Grad, Nennweite).
       // Tausenderpunkt oder Maßzeichen im Original: offen
+      // Mengeneinheit des Artikels aus dem Pack, nicht die gesagte (eine gesagte Baugröße wie „25 Liter“ vor einem Stück-Artikel ist keine Menge)
       const tn = normalize(text, P).toLowerCase().trim(), numFirst = /^(?:[.,]?\d)/.test(tn) && hit && hit.raw && tn.indexOf(String(hit.raw).toLowerCase()) > 0;
-      const hq = hit && rest && numFirst && !/\d\.\d{3}(?!\d)|["″'′°]|zoll|grad/i.test(text) ? qtyFromSpeech(rest, hit.unit) : null;
-      if (hit && hq != null) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hq });
-      else if (hit && !rest && hit.unit === m.unit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true });
+      const art = hit ? ((P.articles || []).find((a) => a.id === hit.id) || hit) : null, measure = /\d\.\d{3}(?!\d)|["“”″'′°]|zoll|grad|inch/i.test(text);
+      const hq = hit && rest && numFirst && !measure ? qtyFromSpeech(rest, art.unit) : null;
+      if (hit && hq != null) Object.assign(m, { id: hit.id, label: hit.label, unit: art.unit, sure: true, qty: hq });
+      else if (hit && !rest && art.unit === m.unit) Object.assign(m, { id: hit.id, label: hit.label, unit: art.unit, sure: true });
       else if (hit) { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
       else {
-        const qv = qtyFromSpeech(text, m.unit);
+        const qv = measure ? null : qtyFromSpeech(text, m.unit);
         if (qv != null) { m.qty = qv; m.sure = true; }
         else { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
       }

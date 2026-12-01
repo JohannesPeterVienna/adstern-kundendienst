@@ -663,3 +663,14 @@ Codex: 97/97 Tests, 6k.1–6k.4 bestätigt behoben, „FREIGABE: nein“ (drei B
 | 6l.G | Gemini | Kurzname (erstes Wort) kann mehrere Prüfpunkte treffen | Kurzname zählt nur, wenn er genau einen Prüfpunkt trifft |
 
 Bewusst strenger: „Kupferrohr 2 Meter“ und „2 Sicherheitsventile“ bleiben zur Prüfung offen statt geraten zu werden. 97/97 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6m – achtunddreißigste Nachprüfung an frischer Kopie, Stand 1f9d216 (02.12.2026)
+Codex: 97/97 Tests, 6l.1–6l.3 bestätigt behoben, 100 Messfeld- und 40 Checklistenproben wie erwartet, „FREIGABE: nein“ (drei Blocker, alle ALT, schon in Build 3). Gemini 3.5 Flash (EU): keine Befunde, „FREIGABE: ja“. DeepSeek: nicht verfügbar. Build 4 aus diesem Stand (`/tmp/sb-build4zl.log`, SKRIPT_ENDE 0) wird wegen der Korrekturen unten nicht hochgeladen. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6m/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6m.1 | ALT | CO-Feld 45 ppm, Diktat „CO2“ → 2 ppm sicher | Feldname zählt nur als ganzes Wort, auch gegen Ziffern (`labelAt`). „CO2“ bleibt unklar, 45 ppm bleiben. Test |
+| 6m.2 | ALT | Materialmenge ohne Artikel: „1"“ bzw. „1” Kupferrohr“ → 1 m sicher | Maßzeichen (auch typografisch ” “) und „Zoll/Grad/inch“ werden am Originaldiktat geprüft, auch bei reiner Mengenkorrektur → offen |
+| 6m.3 | ALT | „25 Liter Ausdehnungsgefäß“ → 25 l sicher | Menge zählt nur in der Einheit des Artikels aus dem Pack (Stk.), die gesagte Einheit ersetzt sie nicht → offen |
+
+98/98 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler; Materialfälle per Skript (19 Diktate) geprüft.

@@ -101,3 +101,8 @@ test("Checkliste per Sprache: nur „Name Wert [eigene Einheit]“ zählt (Läuf
 test("Materialmenge mit führendem Dezimalzeichen", () => {
   assert.equal(qtyFromSpeech(",5 liter", "l"), 0.5);
 });
+test("Feldname endet als ganzes Wort: „CO2“ ist kein CO-Wert (Lauf 6m)", () => {
+  const r = fieldFromSpeech({ key: "co", unit: "ppm", label: "CO", value: "45" }, "CO2", { fields: [] });
+  assert.ok(r.value == null || r.sure === false, JSON.stringify(r));
+  assert.equal(fieldFromSpeech({ key: "co", unit: "ppm", label: "CO", value: "45" }, "CO 12 ppm", { fields: [] }).value, "12");
+});
