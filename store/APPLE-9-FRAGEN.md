@@ -1,6 +1,6 @@
 # Antworten auf Apples 9 Fragen (Guideline 4.3 / 4.2.6) – Servicebericht für SHK / Flowret
 
-Stand 01.12.2026, Version 1.0.0 (Build 2). Entwurf für die Prüfnotiz bzw. die Antwort, falls Apple den Fragenkatalog schickt.
+Stand 01.12.2026, Version 1.0.0 (Build 3). Entwurf für die Prüfnotiz bzw. die Antwort, falls Apple den Fragenkatalog schickt.
 Regeln: nur belegbare Aussagen, „we have not found“ statt „no other app“, Betatest ehrlich. Vor dem Absenden Build-Nummer
 und gegebenenfalls TestFlight-Angaben ergänzen.
 
@@ -19,7 +19,7 @@ We compared the apps a heating or plumbing engineer finds for "Servicebericht" o
 
 **4. Was the app beta tested?**
 [Vor dem Absenden ergänzen: TestFlight-Gruppe, Anzahl Tester, Zeitraum, Änderungen daraus. Bis dahin nur den folgenden Text verwenden.]
-Not with external testers yet; internal TestFlight and Google Play internal testing started on 1 December 2026 with build 2. Testing so far: 70 automated tests (speech parsing in German and English for readings, signs, units, parts, fault codes and times; report and checklist logic; translation completeness; the speech-plugin adapter including a stale-session case; data kept across updates), scripted browser tests through every screen in both languages including an update from the previous build with existing data and simulated storage failures, an automated run of the native Android build on an emulator (capture, review, back button, save, sign-off, frozen PDFs, system share sheet, restart, reinstall with data kept, draft kept after the process is killed), a run of the native iOS build in the iOS 27 simulator (capture, review, save, sign-off), and an independent read-only review of the code, store texts and privacy statements by external AI reviewers in three rounds, with every finding fixed or documented.
+Not with external testers yet; internal TestFlight and Google Play internal testing started on 1 December 2026 with build 2; build 3 the same day fixed what the first iPhone test found (header overlapping content, dictation with pauses keeping only the last sentence, too many sample jobs). Testing so far: 74 automated tests (speech parsing in German and English for readings, signs, units, parts, fault codes and times; report and checklist logic; translation completeness; the speech-plugin adapter including a stale-session case; data kept across updates), scripted browser tests through every screen in both languages including an update from the previous build with existing data and simulated storage failures, an automated run of the native Android build on an emulator (capture, review, back button, save, sign-off, frozen PDFs, system share sheet, restart, reinstall with data kept, draft kept after the process is killed), a run of the native iOS build in the iOS 27 simulator (capture, review, save, sign-off), and an independent read-only review of the code, store texts and privacy statements by external AI reviewers in seven rounds, with every finding fixed or documented.
 
 **5. Is the app a standalone product?**
 Yes. It has its own concept, code base, design and copy. Our account also publishes other unrelated utilities (for example a working-time record and a deposit-return assistant for tenants); none of them creates service reports.
@@ -40,5 +40,5 @@ No. Concept, content, design and brand are our own (AdStern, Vienna, Austria), p
 1. Was: Halten-und-Sprechen → erkannte SHK-Felder mit Prüfschritt, Fotos mit Markierung, Checklisten mit Bewertung durch die Fachkraft, Unterschrift (oder Grund), eingefrorene PDFs, Teilen, Lagerbestellung, CSV, Sicherung; alles am Gerät.
 2. Wer: Installateure, Heizungsbauer, Klimatechniker und kleine SHK-Betriebe in AT/DE/CH und UK/IE.
 3. Lücke: Vergleich mit 5 Apps (`FUNKTIONSVERGLEICH.md`): keine Spracherkennung zu geprüften Fachfeldern, kein fixiertes unterschriebenes PDF, ohne Konto/Server.
-4. Betatest: ehrlich „noch nicht extern“; intern TestFlight + Play-interner Test ab Build 2 (01.12.); 70 Tests, Klick-Tests, Android-Emulator, iOS-Simulator, Konsortium in drei Läufen. **Empfehlung:** kurze TestFlight-Gruppe mit 3–5 Installateuren vor der Store-Einreichung (kostet Zeit, kein Geld).
+4. Betatest: ehrlich „noch nicht extern“; intern TestFlight + Play-interner Test ab Build 2 (01.12.), Build 3 mit den Korrekturen aus dem ersten iPhone-Test; 74 Tests, Klick-Tests, Android-Emulator, iOS-Simulator, Konsortium in sieben Läufen (1–3, 4, 4b, 4c, 4d). **Empfehlung:** kurze TestFlight-Gruppe mit 3–5 Installateuren vor der Store-Einreichung (kostet Zeit, kein Geld).
 5.–9. Eigenständig, kein geteilter Code (andere Apps sind Expo/React Native), nur Open Source, kein Kundenauftrag.

@@ -13,6 +13,10 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - 30.11.2026, 23:35: „Mach du das alles autonom. Erst wenn du ein Problem siehst, dann komm zu mir.“ (Antwort auf die Bitte um Merge-Ja und App-Einträge)
 - 01.12.2026, 02:00: „Bearbeite weiter und stelle fertig. Ich bin bei Testflight registriert … schließe du alles ab, was notwendig ist, um dann diesen Flight hinaufzuladen … wirklich auf Herz und Nieren testen mit dem anderen KI-Konsortium und dann erst hochladen.“
 
+## Rückmeldungen aus Tests
+- 01.12.2026 08:09 (Wien), Johannes, Build 2 auf iPhone 13 Pro Max: (a) beim Öffnen eines Einsatzes werden Symbole verdeckt; (b) Tippen-und-Sprechen mit Denkpausen behält nur den letzten Satz, Gedrückthalten geht gut; (c) zu viele Vorlagen – höchstens 1–3 klar erkennbare Beispiele, schnell löschbar, um mit echten Kunden zu beginnen.
+  Umsetzung Build 3 (9e7d7d8): (a) Kopfzeile rutschte um die Notch-Höhe über die erste Karte (sticky top = safe-area ohne Abstand darüber) → Abstand oben; untere Tastenleiste fest mit Trennlinie. (b) Apples Erkennung beginnt nach Pausen einen neuen Abschnitt, das Plugin liefert dann nur den neuen Teil → App setzt Abschnitte selbst zusammen; zusätzlich Neustart-Modus des Plugins auf dem iPhone (Aufnahme läuft über Apples Zeitgrenze). (c) nur 3 Beispiele, als „Beispiel“ markiert, oben „Beispiele löschen“ (eigene Einsätze bleiben), unter Mehr wieder ladbar; „Alles löschen“ lädt keine Beispiele mehr.
+
 ## Kennung und Versionen
 - Bundle ID / applicationId `at.adstern.servicebericht`; Version 1.0.0, aktuell Build 2 (versionCode 2, CFBundleVersion 2).
 - Capacitor 9, iOS über Swift Package Manager, Android Ziel-API 37.
