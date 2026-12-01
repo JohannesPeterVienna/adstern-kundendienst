@@ -139,3 +139,14 @@ Codex: 4b.4 und 4b.5 behoben, 4b.6–4b.8 begründet; Rest zu 4b.1–4b.3. DeepS
 | 4c.3 | Seit dem Start gesicherter Entwurf fehlt in der Lösch-Transaktion | Codex | jede bestätigte Sicherung führt den gemerkten Entwurf mit |
 | 4c.4 | Vergleich nur gegen aktuelle Beispiele | DeepSeek | Vergleich gegen aktuelle (DE und EN) und frühere Beispiele |
 | 4c.5 | Gerätetest mit synchronisierten Web-Dateien | Codex | Gerätetest auf dem Android-Emulator nach `cap sync` mit genau diesem Stand |
+
+### Lauf 4d – dritte Nachprüfung, Stand 5e518b2 (01.12.2026)
+Codex: 4c.3, 4c.4, Startfilter, Diktatstart und Pause bestätigt; Rest-Befunde zum Entwurf (teils schon in Build 2 vorhanden). DeepSeek und Gemini: keine Antwort (leer). Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf4d/`.
+
+| # | Befund | Entscheidung | Umsetzung |
+|---|---|---|---|
+| 4d.1 | „Bearbeitete behalten“: Löschen von B leert den Entwurf von A | übernommen | Einsatz-ID und Entwurf werden getrennt, je nach eigener ID, geleert |
+| 4d.2 | Neuer Entwurf überschreibt einen liegengelassenen | abgelehnt | liegengelassen wird nur ein Entwurf, dessen Einsatz fehlt oder abgeschlossen ist; er ist nicht wiederherstellbar, Überschreiben verliert nichts Nutzbares |
+| 4d.3 | Sicherung verwirft Korrekturen aus „Prüfen“ | übernommen | Prüfstand wird mitgesichert; hat sich der Text geändert, verlangt Speichern ohnehin eine neue Prüfung |
+| 4d.4 | Gesicherte Kopie zu früh/zu spät gelöscht | übernommen | Kopie bleibt bis zum Speichern; Eintrag bzw. neuer Einsatz und das Löschen der Kopie in derselben Transaktion |
+| 4d.5 | iOS-Diktat am Gerät prüfen; Web-Dateien vor dem Build synchronisieren | übernommen | Build-Skript synchronisiert (`cap sync`) vor jedem Build; Diktat-Prüffälle gehen an Johannes |

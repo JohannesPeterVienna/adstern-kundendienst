@@ -176,7 +176,7 @@
   // Angefangene Eingabe (Eintrag oder neuer Einsatz) beim Wechsel in den Hintergrund sichern: beendet das System die App, kommt sie beim nächsten Start wieder
   // heard: bis eben gesprochener Text, der wegen des Wechsels noch nicht im Entwurf steht (sein Endergebnis kommt evtl. nicht mehr an)
   function saveWork(heard) {
-    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.draft.jobId || S.jobId, draft: Object.assign({}, S.draft, { rev: null }, heard ? { text: (S.draft.text.trim() + " " + heard).trim() } : {}) }
+    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.draft.jobId || S.jobId, draft: Object.assign({}, S.draft, heard ? { text: (S.draft.text.trim() + " " + heard).trim() } : {}) }
       : S.newJob && S.view === "newjob" ? { at: Date.now(), newJob: S.newJob } : null;
     if (Store.readFail) return Promise.resolve(false); // unlesbarer Bestand: auch den Entwurf nicht überschreiben
     if (!w && S.workOrphan) return Promise.resolve(true); // beim Start nicht zuzuordnender Entwurf bleibt, bis er verfällt
@@ -189,7 +189,7 @@
     if (w.draft && S.jobs.some((j) => j.id === w.jobId && !j.closedAt)) { go("capture", { jobId: w.jobId, draft: Object.assign({}, w.draft, { jobId: w.jobId }) }); toast(T("Der angefangene Eintrag ist wieder da.")); }
     else if (w.newJob) { go("newjob", { newJob: w.newJob }); toast(T("Der angefangene Einsatz ist wieder da.")); }
     else { S.workOrphan = true; return; } // nicht zuzuordnen: liegen lassen (verfällt nach 3 Tagen)
-    S.workRef = null; Store.set("work", null);
+    // die gesicherte Kopie bleibt, bis der Eintrag gespeichert ist oder die nächste Pause den neuen Stand sichert
   }
   const isNative = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
   function go(view, extra) { Object.assign(S, { view, sheet: null, markup: null, viewer: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
@@ -388,7 +388,8 @@
     const dropWork = !!(S.workRef && ids.has(S.workRef.jobId)); // gesicherter Entwurf eines gelöschten Beispiels: in derselben Transaktion weg
     if (!(await save(false, dropWork ? { work: null } : null))) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
     if (dropWork) S.workRef = null;
-    if (ids.has(S.jobId) || (S.draft && ids.has(S.draft.jobId))) Object.assign(S, { jobId: null, draft: null });
+    if (S.draft && ids.has(S.draft.jobId || S.jobId)) S.draft = null;
+    if (ids.has(S.jobId)) S.jobId = null;
     go("today"); toast(kept.length ? T("Beispiele gelöscht, {n} bearbeitete als eigene Einsätze behalten.", { n: kept.length }) : T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
   }
   // Hinweis, solange Beispiel-Einsätze da sind: klar als Beispiele erkennbar und mit zwei Tipps weg
@@ -1662,8 +1663,10 @@
         queue(to, subj, body, j.id);
       });
       S.closing = true;
-      save(true).then((ok) => {
+      const dropWork = !!S.workRef; // gesicherter Entwurf dieses Eintrags: zusammen mit dem Eintrag löschen, sonst käme er nach einem Absturz wieder
+      save(true, dropWork ? { work: null } : null).then((ok) => {
         S.closing = false;
+        if (ok && dropWork) S.workRef = null;
         if (!ok) {
           // nichts übernehmen: Eintrag und Nachrichten wieder heraus, der Entwurf bleibt offen
           const i = j.entries.indexOf(e); if (i >= 0) j.entries.splice(i, 1);
@@ -1904,7 +1907,9 @@
       const c = comp(n.component);
       const j = { id: uid(), kind: n.kind, trade: n.trade || c.trade || null, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim(), email: (n.email || "").trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
       S.jobs.push(j);
-      save().then((ok) => {
+      const dropWork = !!S.workRef; // gesicherter Entwurf des neuen Einsatzes: mit dem Einsatz löschen
+      save(false, dropWork ? { work: null } : null).then((ok) => {
+        if (ok && dropWork) S.workRef = null;
         if (!ok) { S.jobs.splice(S.jobs.indexOf(j), 1); render(); toast(T("Nicht gespeichert. Ist der Speicher des Handys voll? Die Eingaben bleiben stehen.")); return; }
         go("job", { jobId: j.id, newJob: null });
       });
