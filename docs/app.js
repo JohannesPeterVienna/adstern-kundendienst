@@ -153,7 +153,7 @@
     if (!AppP) return;
     AppP.addListener("pause", () => {
       // getippte, noch nicht übernommene Feldkorrektur in den Entwurf (unbestätigt), damit sie die Sicherung erreicht
-      const inp = document.getElementById("fv"), sf = S.sheet && S.sheet.kind === "field" && S.draft && S.draft.rev.fields[S.sheet.i];
+      const inp = document.getElementById("fv"), sf = S.sheet && S.sheet.kind === "field" && S.draft && S.draft.rev && S.draft.rev.fields[S.sheet.i];
       if (inp && sf && sf.value !== inp.value.trim()) { sf.value = inp.value.trim(); sf.sure = false; }
       const heard = S.listen && S.listen.target === "draft" ? S.partial : "", before = S.draft ? S.draft.text : null;
       stopListening();
@@ -700,7 +700,7 @@
       // Einheit umschalten, wenn das Pack mehrere kennt
       const units = def.altUnits ? '<div class="toggles">' + [def.unit].concat(def.altUnits.map((u) => u.unit)).map((u) => '<button class="toggle" data-a="funit" data-u="' + esc(u) + '" aria-pressed="' + (f.unit === u) + '">' + esc(u) + "</button>").join("") + "</div>" : "";
       const numeric = !def.options && !!(f.unit || FIELD_DEFS[f.key]);
-      body = talk + presets + units + '<div class="valrow"><input class="field' + (numeric ? " num" : "") + '" id="fv" inputmode="' + (numeric ? "decimal" : "text") + '" value="' + esc(f.value) + '" aria-label="' + esc(f.label) + '"' + (def.options ? ' placeholder="' + esc(T("oder selbst eintragen")) + '"' : "") + '><span class="unit">' + esc(f.unit) + "</span></div>" +
+      body = talk + presets + units + '<div class="valrow"><input class="field' + (numeric ? " num" : "") + '" id="fv" inputmode="' + (numeric ? "decimal" : "text") + '" value="' + esc(sh.typed != null ? sh.typed : f.value) + '" aria-label="' + esc(f.label) + '"' + (def.options ? ' placeholder="' + esc(T("oder selbst eintragen")) + '"' : "") + '><span class="unit">' + esc(f.unit) + "</span></div>" +
         '<div class="row"><button class="btn" data-a="delfield">' + ic("trash") + esc(T("Entfernen")) + '</button><button class="btn primary" data-a="savefield">' + ic("check") + esc(T("Übernehmen")) + "</button></div>";
     } else if (sh.kind === "addfield") {
       title = T("Messwert hinzufügen");
@@ -806,7 +806,7 @@
         // Status nur bei genau gesagtem Katalogwert (Synonym eines Auswahlwerts mit Status), wie beim Auswahltipp
         if (nv.option && nv.option.status) r.status = nv.option.status;
       }
-      const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
+      sh.typed = null; const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
       const hit = ex.materials[0];
@@ -1739,7 +1739,7 @@
       if (o && o.status) r.status = o.status;
       stopListening(); S.sheet = null; render();
     },
-    funit: (el) => { const f = S.draft.rev.fields[S.sheet.i]; const inp = document.getElementById("fv"); if (inp) f.value = inp.value; f.unit = el.dataset.u; render(); },
+    funit: (el) => { const f = S.draft.rev.fields[S.sheet.i]; const inp = document.getElementById("fv"); if (inp) f.value = inp.value; S.sheet.typed = null; f.unit = el.dataset.u; render(); },
     delfield: () => { stopListening(); S.draft.rev.fields.splice(S.sheet.i, 1); S.sheet = null; render(); },
     addfield: (el) => {
       const key = el.dataset.k;
@@ -2111,7 +2111,9 @@
     const fn = A[el.dataset.a]; if (fn) fn(el, ev);
   });
   document.addEventListener("input", (ev) => {
-    const el = ev.target; const b = el.dataset && el.dataset.bind; if (!b) return;
+    // getippter, noch nicht übernommener Feldwert überlebt jeden Neuaufbau (z. B. Wechsel online/offline)
+    const el = ev.target; if (el.id === "fv" && S.sheet && S.sheet.kind === "field") { S.sheet.typed = el.value; return; }
+    const b = el.dataset && el.dataset.bind; if (!b) return;
     if (b === "draft.text") { S.draft.text = el.value; updateDock(); }
     else if (b.startsWith("settings.")) { S.settings[b.slice(9)] = el.value; save(); }
     else if (b.startsWith("nj.")) { S.newJob[b.slice(3)] = el.value; }

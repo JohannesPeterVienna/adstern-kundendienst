@@ -436,3 +436,17 @@ Codex: 87/87 Tests, die vier 5u-Befunde bestätigt behoben, „FREIGABE: nein“
 | 5v.3 | ALT | „,5 bar“ → 5 bar | führendes Dezimalzeichen bleibt → 0,5. Test |
 
 87/87 Tests, Browser-Abläufe ohne Fehler.
+
+### Lauf 5w – zweiundzwanzigste Nachprüfung an frischer Kopie, Stand faf3542 (01.12.2026)
+Codex: 87/87 Tests, die drei 5v-Befunde bestätigt behoben, 240 zusätzliche Prüffälle zu Messfeldern korrekt, „FREIGABE: nein“ (ein Blocker ALT, drei SOLLTE ALT). Gemini 3.5 Flash (EU): „FREIGABE: nein“ (ein Blocker, ein KANN). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5w/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5w.1 | ALT (Codex, Blocker) | getippte Feldkorrektur (6 → 4,5 bar) geht verloren, wenn die App während des offenen Felds zwischen online/offline wechselt (Neuaufbau des Dialogs) | jede Eingabe im offenen Feld wird als unbestätigter Entwurf am Dialog gehalten und beim Neuaufbau wieder angezeigt; Sprache und Einheitenwechsel setzen ihn zurück. Browser-Ablauf `flow11`: vor dem Fix rot (6), danach grün (4,5 bleibt, wird übernommen) |
+| 5w.2 | Gemini (Blocker) | Pause-Handler: `S.draft.rev.fields` könne bei fehlendem `rev` abstürzen | begründet abgelehnt: ein Felddialog öffnet nur in der Prüfansicht, und die setzt `d.rev` beim Betreten (app.js „d.rev = { component …“). Trotzdem zusätzlich `S.draft.rev &&` vorgeschaltet, kostet nichts |
+| 5w.3 | Gemini (KANN) | `labelAt` könnte fehlen | abgelehnt: steht direkt vor `fieldFromSpeech` in app.js, 87/87 Tests rufen es auf |
+| 5w.4 | ALT (Codex, SOLLTE) | „Sicherheitsventil sechs bar“ → Artikel „Sicherheitsventil 3 bar“ | zurückgestellt auf Build 5: seit Build 3 vorhanden, kein Rückschritt; der Artikel steht sichtbar in der Prüfansicht und lässt sich antippen und ändern |
+| 5w.5 | ALT (Codex, SOLLTE) | Raumdialog: „Nicht im Keller, im Heizraum“ → Keller | zurückgestellt auf Build 5 (wie 5w.4); Raum bleibt in der Prüfansicht sichtbar und änderbar |
+| 5w.6 | ALT (Codex, SOLLTE) | „EA und A9“ im Störcodefeld bleibt vollständig, aber als sicher markiert | zurückgestellt auf Build 5: der ganze Wortlaut bleibt erhalten (kein Datenverlust), nur die Prüfmarkierung fehlt |
+
+87/87 Tests, Browser-Abläufe `flow10`, `flow7`, `flow11` ohne Fehler.
