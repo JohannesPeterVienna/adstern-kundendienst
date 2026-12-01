@@ -261,10 +261,21 @@
     document.querySelectorAll("[data-talk]").forEach((b) => {
       const live = !!S.listen && S.listen.target === b.dataset.talk;
       b.classList.toggle("live", live);
-      const l = b.querySelector(".tl"); if (l) l.textContent = live ? (S.listen.state === "starting" ? T("Mikrofon startet…") : T("Ich höre zu · loslassen oder tippen zum Beenden")) : b.dataset.idle;
+      const l = b.querySelector(".tl"); if (l) l.textContent = live ? (S.listen.state === "starting" ? T("Mikrofon startet…") : T("Ich höre zu · {t} · Pausen sind kein Problem", { t: mmss(Date.now() - S.listen.t0) })) : b.dataset.idle;
     });
     const p = document.getElementById("partial"); if (p) p.textContent = S.partial;
+    // während des Diktats: unten groß „Fertig“ (beendet und prüft); Start und Ende liegen so nie auf derselben Taste
+    const nx = document.getElementById("to-review");
+    if (nx && S.draft) {
+      const live = !!S.listen && S.listen.target === "draft";
+      if (live) nx.disabled = false; else updateDock();
+      const want = live ? "done" : "next";
+      if (nx.dataset.mode !== want) { nx.dataset.mode = want; nx.innerHTML = live ? ic("check") + esc(T("Fertig")) : esc(T("Weiter")) + ic("chev"); }
+    }
+    clearTimeout(talkTick);
+    if (S.listen && S.listen.state !== "starting") talkTick = setTimeout(paintTalk, 1000);
   }
+  let talkTick = 0;
   function onSpoken(target, text) {
     if (target === "draft" && S.draft) {
       S.draft.text = (S.draft.text ? S.draft.text : "") + (S.draft.text ? text : text.replace(/^\s+/, ""));
@@ -354,11 +365,14 @@
     return {
       top: '<div class="title"><h1>' + esc(dFmt(new Date().toISOString())) + '</h1><div class="sub">' + jobs.length + " " + esc(jobs.length === 1 ? P.labels.job : P.labels.jobs) + (done ? " · " + T("{n} fertig", { n: done }) : "") + (S.online ? "" : " · " + T("Offline, alles gespeichert")) + "</div></div>",
       main: demoCard() + (next ? quickCard(next) : "") +
-        (list ? '<section class="day" aria-label="' + esc(T("Tagesplan")) + '">' + list + "</section>" : '<div class="empty-state">' + esc(T("Keine Einsätze für heute.")) + "</div>") +
+        (list ? '<section class="day" aria-label="' + esc(T("Tagesplan")) + '">' + list + "</section>" : '<div class="empty-state">' + esc(T("Keine Einsätze für heute.")) + "</div>" +
+          (!all.length ? '<button class="btn block primary" data-a="newjob">' + ic("plus") + esc(T("Ersten {job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + '</button><button class="btn block ghost" data-a="demosload">' + esc(T("Erst ausprobieren: 3 Beispiel-Einsätze laden")) + "</button>" : "")) +
         more(T("Noch offen von früher"), earlier, true) + more(T("Später geplant"), later, false) + more(T("Frühere Berichte"), archive, false) +
         openList() +
-        '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>",
-      dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Erfassen")) + " · " + esc(next.customer.name) + (next.demo ? " (" + esc(T("Beispiel")) + ")" : "") + "</button>" : "",
+        (all.length ? '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>" : ""),
+      // ein Tipp startet gleich, was gewählt ist: Sprechen oder Foto (Johannes 01.12.)
+      dock: next ? '<button class="btn primary xl" data-a="capture" data-start="talk" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Sprechen")) + " · " + esc(next.customer.name) + (next.demo ? " (" + esc(T("Beispiel")) + ")" : "") + "</button>" +
+        '<button class="btn water xl sq" data-a="capture" data-start="photo" data-id="' + esc(next.id) + '" aria-label="' + esc(T("Foto aufnehmen")) + '">' + ic("camera") + "</button>" : "",
       tabs: "today",
     };
   }
@@ -528,7 +542,8 @@
         entriesSection(j),
       dock: j.closedAt
         ? '<button class="btn water xl" data-a="pdf">' + ic("file") + esc(T("Bericht als PDF")) + "</button>"
-        : '<button class="btn primary xl" data-a="capture" data-id="' + esc(j.id) + '">' + ic("mic") + esc(T("Erfassen")) + "</button>" +
+        : '<button class="btn primary xl" data-a="capture" data-start="talk" data-id="' + esc(j.id) + '">' + ic("mic") + esc(T("Sprechen")) + "</button>" +
+          '<button class="btn water xl sq" data-a="capture" data-start="photo" data-id="' + esc(j.id) + '" aria-label="' + esc(T("Foto aufnehmen")) + '">' + ic("camera") + "</button>" +
           '<button class="btn water xl" style="flex:.7" data-a="finish">' + ic("pen") + esc(T("Abschluss")) + "</button>",
     };
   }
@@ -1521,6 +1536,9 @@
       const type = el.dataset.type || kindOf(j.kind).firstEntry || P.entryTypes[0].id;
       // m = Feldtest-Messung: ab diesem Tipp bis „Passt“
       go("capture", { jobId: j.id, draft: Object.assign({ type, photos: [], text: "", jobId: j.id }, isNative() ? {} : { m: { t0: Date.now(), taps: 1 } }) });
+      // gleich loslegen: Diktat läuft bis zum nächsten Tipp auf das Mikrofon oder „Weiter“; Foto öffnet die Kamera
+      if (el.dataset.start === "talk" && !startListening("draft")) { const ta = document.getElementById("say"); if (ta) { ta.focus(); toast(T("Mikrofon-Taste der Tastatur antippen und reden.")); } }
+      else if (el.dataset.start === "photo") pickPhoto("draft");
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
     photo: () => pickPhoto("draft"),
@@ -2038,19 +2056,23 @@
   document.addEventListener("pointerdown", (ev) => {
     const b = ev.target.closest("[data-talk]"); if (!b) return;
     ev.preventDefault();
+    // eben erst gestartet (Doppeltipp, Handschuh): nicht gleich wieder beenden
+    if (S.listen && Date.now() - S.listen.t0 < 1500) { b.dataset.skipup = "1"; return; }
     if (S.listen) { stopListening(); b.dataset.skipup = "1"; return; }
     if (!startListening(b.dataset.talk)) {
       const ta = document.getElementById("say") || document.getElementById("nj-issue");
       if (ta) { ta.focus(); toast(T("Mikrofon-Taste der Tastatur antippen und reden.")); }
       return;
     }
-    b.dataset.skipup = "";
+    b.dataset.skipup = ""; S.listen.hold = true; // nur ein Diktat, das mit Drücken der Taste begann, endet beim Loslassen
   });
   document.addEventListener("pointerup", (ev) => {
     const b = ev.target.closest("[data-talk]");
     if (!S.listen) return;
     if (b && b.dataset.skipup === "1") { b.dataset.skipup = ""; return; }
-    if (Date.now() - S.listen.t0 > 650) stopListening();
+    // ein Tipp irgendwo sonst (Text, Blättern, Foto) beendet ein laufendes Diktat nicht
+    if (!S.listen.hold) return;
+    if (Date.now() - S.listen.t0 > 650) stopListening(); else S.listen.hold = false; // kurz getippt: läuft weiter, bis „Fertig“ oder erneut tippen
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && S.markup) { S.markup = null; render(); return; }
@@ -2096,7 +2118,8 @@
     await Store.init();
     // Speicher als dauerhaft anmelden, damit das System ihn bei Platzmangel nicht still räumt
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* */ }
-    S.jobs = await Store.get("jobs", null) || seed();
+    // Erststart ohne Beispiele: Johannes 01.12. – „nicht der Startscreen mit den Beispielen“; sie sind auf Heute und unter Mehr ladbar
+    S.jobs = await Store.get("jobs", null) || [];
     S.outbox = await Store.get("outbox", []);
     S.learned = await Store.get("learned", {});
     S.usage = await Store.get("usage", {});

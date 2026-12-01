@@ -157,6 +157,10 @@ main {
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.water { background: var(--water); border-color: var(--water); color: var(--surface); }
 .btn.xl { min-height: var(--tap-xl); font-size: 1.25rem; flex: 1; }
+.btn.xl.sq { flex: 0 0 var(--tap-xl); padding-inline: 0; }
+/* drei Tasten nebeneinander: dürfen schrumpfen, Text bleibt einzeilig */
+.dock .btn.xl { min-width: 0; padding-inline: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock:has(.sq ~ .btn, .btn ~ .sq ~ .btn) .btn.xl:not(.sq) { font-size: 1.08rem; gap: 8px; }
 .btn.block { width: 100%; }
 .btn.ghost { background: transparent; }
 .btn[disabled] { opacity: .45; pointer-events: none; }
