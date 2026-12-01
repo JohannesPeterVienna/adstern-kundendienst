@@ -477,3 +477,19 @@ Codex: 87/87 Tests, 5x.1–5x.3 bestätigt (5x.1 für neue Entwürfe), 108 zusä
 | 5y.5 | Gemini (KANN) | `stampBase` verändert die frisch gelesenen Objekte | abgelehnt: die Objekte stammen aus dem gerade erzeugten Leseergebnis und werden nirgends sonst verwendet |
 
 `tests/neu-einlesen.test.js` (7 Fälle, alle Befunde aus 5x/5y). 94/94 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 5z – fünfundzwanzigste Nachprüfung an frischer Kopie, Stand 887e737 (01.12.2026)
+Codex: 94/94 Tests, die vier 5y-Fälle bestätigt behoben, 240 Messfeld-Kombinationen korrekt, „FREIGABE: nein“ (vier Blocker NEU zum erneuten Einlesen, ein SOLLTE NEU, ein SOLLTE ALT). Gemini 3.5 Flash (EU): „FREIGABE: JA“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5z/`.
+
+**Nachschärfung der Regel:** Ob etwas „vom Nutzer geändert“ ist, wird nicht mehr am Wert erraten, sondern ausdrücklich vermerkt: Status (`statusSet`, auch wenn das Ergebnis ihn setzt), Weiterleitung je Empfänger (`routeAdd`/`routeDel`), und jede gelesene Position trägt ihre Herkunft (`from`). Eine geänderte Position belegt ihre Herkunft; von Hand ergänzte Positionen belegen nichts.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5z.1 | NEU | Ergebnis „undicht“ setzt Status „offen“, der schon offen war → später „erledigt“ | Status zählt als gesetzt, sobald Nutzer oder Ergebnis ihn setzt, auch bei gleichem Wert. Test |
+| 5z.2 | NEU | Mangel → Befund → Mangel ohne Eingriff: „erledigt“, ohne Empfänger | Status/Weiterleitung folgen ohne Nutzereingriff immer der aktuellen Art. Test (Art hin und zurück = direkt gelesen), Browser-Ablauf `flow12` |
+| 5z.3 | NEU | ersetzter Artikel (Eckventil → Flexschlauch) kommt nach Ergänzung zusätzlich zurück | Position behält ihre Herkunft; die geänderte Position belegt sie. Test |
+| 5z.4 | NEU | von Hand ergänzte Position desselben Artikels verdrängt die diktierte (3 → 1) | von Hand ergänzte Positionen belegen keine gelesene Position → 2 + 1 bleiben. Test |
+| 5z.5 | NEU (SOLLTE) | ergänzter Empfänger sperrt neu diktierten | Empfänger einzeln: ergänzt bleibt, abgewählt bleibt weg, neu diktiert kommt dazu. Test |
+| 5z.6 | ALT (SOLLTE) | Materialdialog: „1 Komma 5 Liter“ → 1 | Menge wird aus dem normalisierten Text gelesen → 1,5 |
+
+`tests/neu-einlesen.test.js` jetzt 13 Fälle. 100/100 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.

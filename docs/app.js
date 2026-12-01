@@ -616,32 +616,38 @@
   // Gesagtes lesen, passend zur Art des Eintrags
   // Erneutes Einlesen eines schon geprüften Entwurfs (Text ergänzt, Art geändert): was in der Prüfung geändert,
   // ergänzt oder entfernt wurde, bleibt; Unberührtes folgt dem neuen Text; neu Erkanntes kommt dazu.
-  // base merkt sich je Wert, was das Einlesen ergab. Ohne base (Entwurf aus älterer Version) gilt der Wert als geprüft.
+  // base merkt sich je Wert, was das Einlesen ergab; from, aus welcher gelesenen Position ein Eintrag stammt.
+  // Status und Weiterleitung zählen nur als geändert, wenn der Nutzer sie selbst gesetzt hat (statusSet, routeAdd/routeDel).
+  // Ohne base (Entwurf aus älterer Version) gilt alles als geprüft.
   const sig = (x) => JSON.stringify(x == null ? null : x, (k, v) => (k === "base" ? undefined : v));
-  const stampBase = (x) => { if (x) x.base = sig(x); return x; };
+  const stampBase = (x, k) => { if (x) { if (k) x.from = x[k] || x.label; x.base = sig(x); } return x; };
   const touched = (x) => x && (x.base === undefined || x.base === null || x.base !== sig(x));
   const itemKey = (x) => x.key || x.id || x.label;
-  function mergeList(old, fresh, removed) {
-    const out = [], seen = new Set();
-    (old || []).forEach((o) => { if (touched(o)) { out.push(o); seen.add(itemKey(o)); } });
-    fresh.forEach((n) => { stampBase(n); const k = itemKey(n); if (!seen.has(k) && !(removed || []).includes(k)) { out.push(n); seen.add(k); } });
+  function mergeList(old, fresh, removed, k) {
+    const out = [], claimed = new Set(removed || []);
+    // geänderte oder von Hand ergänzte Einträge bleiben; geänderte belegen ihre gelesene Position (from)
+    (old || []).forEach((o) => { if (touched(o)) { out.push(o); if (o.from !== undefined) claimed.add(o.from); else if (o.base === undefined) claimed.add(itemKey(o)); } });
+    fresh.forEach((n) => { stampBase(n, k); if (!claimed.has(n.from)) { out.push(n); claimed.add(n.from); } });
     return out;
   }
   function mergeRev(old, ex, typeOnly) {
-    const b = (old && old.base) || {}, keep = (k) => old && (b[k] === undefined || b[k] !== sig(old[k]));
+    const legacy = old && !old.base, b = (old && old.base) || {}, keep = (k) => legacy || (old && b[k] !== sig(old[k]));
     const r = old && typeOnly ? old : { component: ex.component, place: ex.place, materials: ex.materials };
     if (old && !typeOnly) {
       if (keep("component")) r.component = old.component;
       if (keep("place")) r.place = old.place;
-      r.materials = mergeList(old.materials, ex.materials, old.removedMat);
+      r.materials = mergeList(old.materials, ex.materials, old.removedMat, "id");
       r.removedMat = old.removedMat;
-    } else if (!old) r.materials.forEach(stampBase);
-    r.fields = old ? mergeList(old.fields, ex.fields, old.removed) : ex.fields.map(stampBase);
+    } else if (!old) r.materials.forEach((m) => stampBase(m, "id"));
+    r.fields = old ? mergeList(old.fields, ex.fields, old.removed, "key") : ex.fields.map((f) => stampBase(f, "key"));
     r.removed = old && old.removed;
-    r.status = old && keep("status") ? old.status : ex.status;
-    r.route = old && keep("route") ? old.route : ex.route;
+    r.statusSet = !!(old && (old.statusSet || legacy));
+    r.status = r.statusSet ? old.status : ex.status;
+    const add = (old && (legacy ? old.route : old.routeAdd)) || [], del = (old && old.routeDel) || [];
+    r.routeAdd = add.slice(); r.routeDel = del.slice();
+    r.route = ex.route.concat(add).filter((x, i, a) => a.indexOf(x) === i && !del.includes(x));
     r.base = {};
-    ["component", "place", "status", "route"].forEach((k) => { r.base[k] = (old && keep(k)) ? (b[k] === undefined ? "\u0001" : b[k]) : sig(r[k]); });
+    ["component", "place"].forEach((k) => { r.base[k] = (old && keep(k)) ? "\u0001" : sig(r[k]); });
     return r;
   }
   function readDraft(d) {
@@ -834,14 +840,14 @@
         f.value = nv.value; if (nv.unit) f.unit = nv.unit; f.sure = nv.sure !== false; sh.unclear = !f.sure;
         if (!f.sure) toast(T("Wert nicht eindeutig. Bitte prüfen."));
         // Status nur bei genau gesagtem Katalogwert (Synonym eines Auswahlwerts mit Status), wie beim Auswahltipp
-        if (nv.option && nv.option.status) r.status = nv.option.status;
+        if (nv.option && nv.option.status) { r.status = nv.option.status; r.statusSet = true; }
       }
       sh.typed = null; const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
       const hit = ex.materials[0];
       if (hit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hit.sure ? hit.qty : m.qty });
-      else { const n = text.match(/\d+(?:[.,]\d+)?/); if (n) m.qty = toNum(n[0]); }
+      else { const n = normalize(text, P).match(/\d+(?:[.,]\d+)?/); if (n) m.qty = toNum(n[0]); }
     }
     void j;
     render();
@@ -1711,7 +1717,7 @@
     sheet: (el) => {
       const kind = el.dataset.kind;
       S.sheet = { kind, i: el.dataset.i != null ? +el.dataset.i : null };
-      if (kind === "addmaterial") S.sheet.tmp = { id: null, label: "", qty: 1, unit: P.units[0], sure: true, raw: "" };
+      if (kind === "addmaterial") S.sheet.tmp = { id: null, label: "", qty: 1, unit: P.units[0], sure: true, raw: "", base: null }; // von Hand: base null, belegt keine gelesene Position
       render();
     },
     closesheet: (el, ev) => {
@@ -1720,7 +1726,7 @@
       if (S.listen && S.listen.target === "field" && S.sheet) { const sh = S.sheet, inp = document.getElementById("fv"), f0 = sh.kind === "field" && S.draft.rev.fields[sh.i]; if (inp && f0) f0.value = inp.value.trim(); S.afterStop = () => { if (S.sheet === sh) A.closesheet(null); }; stopListening(); return; }
       stopListening();
       if (S.sheet && S.sheet.kind === "plate") S.plate = null;
-      if (S.sheet && S.sheet.kind === "addmaterial" && S.sheet.tmp.id) { const r = S.draft.rev; r.materials.push(S.sheet.tmp); if (r.removedMat) r.removedMat = r.removedMat.filter((k) => k !== itemKey(S.sheet.tmp)); }
+      if (S.sheet && S.sheet.kind === "addmaterial" && S.sheet.tmp.id) S.draft.rev.materials.push(S.sheet.tmp);
       if (S.sheet && S.sheet.kind === "field") { const inp = document.getElementById("fv"); if (inp) { S.draft.rev.fields[S.sheet.i].value = inp.value; } }
       S.sheet = null; render();
     },
@@ -1766,15 +1772,15 @@
       const r = S.draft.rev, f = r.fields[S.sheet.i]; f.value = el.dataset.v; f.sure = true;
       // eine Auswahl mit Status (Pack: options[].status) setzt den Status wie beim Sprechen
       const o = (fieldDef(f.key).options || []).find((x) => x.value === f.value);
-      if (o && o.status) r.status = o.status;
+      if (o && o.status) { r.status = o.status; r.statusSet = true; }
       stopListening(); S.sheet = null; render();
     },
     funit: (el) => { const f = S.draft.rev.fields[S.sheet.i]; const inp = document.getElementById("fv"); if (inp) f.value = inp.value; S.sheet.typed = null; f.unit = el.dataset.u; render(); },
-    delfield: () => { stopListening(); const r = S.draft.rev, [g] = r.fields.splice(S.sheet.i, 1); if (g) (r.removed = r.removed || []).push(g.key); S.sheet = null; render(); },
+    delfield: () => { stopListening(); const r = S.draft.rev, [g] = r.fields.splice(S.sheet.i, 1); if (g) (r.removed = r.removed || []).push(g.from !== undefined ? g.from : g.key); S.sheet = null; render(); },
     addfield: (el) => {
       const key = el.dataset.k;
       const m = fieldDef(key);
-      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "", base: null }); if (S.draft.rev.removed) S.draft.rev.removed = S.draft.rev.removed.filter((k) => k !== m.key);
+      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "", base: null, from: m.key }); if (S.draft.rev.removed) S.draft.rev.removed = S.draft.rev.removed.filter((k) => k !== m.key);
       S.sheet = { kind: "field", i: S.draft.rev.fields.length - 1 }; render();
       // Tastatur nur, wenn es keine Auswahl zum Antippen gibt
       if (!m.options && !m.presets) setTimeout(() => { const i = document.getElementById("fv"); if (i) i.focus(); }, 50);
@@ -1796,9 +1802,14 @@
       Object.assign(m, { id: a.id, label: a.label, unit: m.unit || a.unit, sure: true });
       S.extNew.article = ""; save(); render();
     },
-    delmaterial: () => { stopListening(); const r = S.draft.rev, [g] = r.materials.splice(S.sheet.i, 1); if (g) (r.removedMat = r.removedMat || []).push(itemKey(g)); S.sheet = null; render(); },
-    setstatus: (el) => { S.draft.rev.status = el.dataset.s; render(); },
-    route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
+    delmaterial: () => { stopListening(); const r = S.draft.rev, [g] = r.materials.splice(S.sheet.i, 1); if (g && (g.from !== undefined || g.base === undefined)) (r.removedMat = r.removedMat || []).push(g.from !== undefined ? g.from : itemKey(g)); S.sheet = null; render(); },
+    setstatus: (el) => { S.draft.rev.status = el.dataset.s; S.draft.rev.statusSet = true; render(); },
+    route: (el) => {
+      const v = S.draft.rev, r = v.route, id = el.dataset.r, i = r.indexOf(id);
+      const add = v.routeAdd || (v.routeAdd = []), del = v.routeDel || (v.routeDel = []), drop = (a) => { const k = a.indexOf(id); if (k >= 0) a.splice(k, 1); };
+      if (i >= 0) { r.splice(i, 1); drop(add); del.push(id); } else { r.push(id); drop(del); add.push(id); }
+      render();
+    },
     saveentry: () => {
       const d = S.draft, r = d.rev, j = job();
       if (S.closing) return;

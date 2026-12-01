@@ -19,7 +19,7 @@ test("korrigierter Wert bleibt, unberührter folgt dem Text, neuer kommt dazu", 
 });
 test("Ergebnis und dadurch gesetzter Status bleiben gemeinsam", () => {
   const r = first({ fields: [F("erg", "dicht", "")], status: "erledigt" });
-  r.fields[0].value = "undicht"; r.status = "offen";
+  r.fields[0].value = "undicht"; r.status = "offen"; r.statusSet = true;
   const n = mergeRev(r, ex({ fields: [F("erg", "dicht", "")], status: "erledigt" }), false);
   assert.equal(n.fields[0].value, "undicht"); assert.equal(n.status, "offen");
   const t = mergeRev(n, ex({ fields: [F("erg", "dicht", "")], status: "erledigt" }), true);
@@ -50,4 +50,41 @@ test("von Hand ergänztes Feld bleibt", () => {
   const r = first({});
   r.fields.push(Object.assign(F("zeit", "", ""), { base: null }));
   assert.deepEqual(mergeRev(r, ex({}), false).fields.map((f) => f.key), ["zeit"]);
+});
+
+// Lauf 5z
+test("Status, den das Ergebnis gesetzt hat, bleibt auch bei gleichem Wert", () => {
+  const r = first({ fields: [F("erg", "dicht", "")], status: "offen" });
+  r.fields[0].value = "undicht"; r.status = "offen"; r.statusSet = true;
+  const n = mergeRev(r, ex({ fields: [F("erg", "dicht", "")], status: "erledigt" }), false);
+  assert.equal(n.fields[0].value, "undicht"); assert.equal(n.status, "offen");
+});
+test("Artwechsel hin und zurück ohne Eingriff: Status und Weiterleitung wie direkt gelesen", () => {
+  const r = first({ status: "offen", route: ["buero"] });
+  const a = mergeRev(r, ex({ status: "erledigt", route: [] }), true);
+  const z = mergeRev(a, ex({ status: "offen", route: ["buero"] }), true);
+  assert.equal(z.status, "offen"); assert.deepEqual(z.route, ["buero"]);
+});
+test("ersetzter Artikel kommt nicht zusätzlich zurück", () => {
+  const r = first({ materials: [M("eckventil", 2)] });
+  Object.assign(r.materials[0], { id: "flexschlauch", label: "flexschlauch" });
+  const n = mergeRev(r, ex({ materials: [M("eckventil", 2)] }), false);
+  assert.deepEqual(n.materials.map((m) => m.id + "×" + m.qty), ["flexschlauch×2"]);
+});
+test("zusätzliche Position desselben Artikels verdrängt die diktierte nicht", () => {
+  const r = first({ materials: [M("eckventil", 2)] });
+  r.materials.push(Object.assign(M("eckventil", 1), { base: null }));
+  const n = mergeRev(r, ex({ materials: [M("eckventil", 2)] }), false);
+  assert.equal(n.materials.reduce((s, m) => s + m.qty, 0), 3);
+});
+test("ergänzter Empfänger bleibt, neu diktierter kommt dazu, abgewählter bleibt weg", () => {
+  const r = first({ route: ["buero"] });
+  r.route = ["meister"]; r.routeAdd = ["meister"]; r.routeDel = ["buero"];
+  const n = mergeRev(r, ex({ route: ["buero", "lager"] }), false);
+  assert.deepEqual(n.route.sort(), ["lager", "meister"]);
+});
+test("entferntes, zuvor ersetztes Material kommt nicht wieder", () => {
+  const r = first({ materials: [M("eckventil", 2)] });
+  r.removedMat = [r.materials[0].from]; r.materials = [];
+  assert.equal(mergeRev(r, ex({ materials: [M("eckventil", 2)] }), false).materials.length, 0);
 });
