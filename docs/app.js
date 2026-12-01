@@ -752,68 +752,53 @@
   const unitWords = (d) => d ? [].concat(UNIT_WORDS[d.unit] || (d.unit ? [d.unit.toLowerCase()] : []), ...(d.altUnits || []).map((u) => u.words || [u.unit.toLowerCase()])) : [];
   // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit. null = unklar (Feld bleibt zur Prüfung offen)
   const TIME_WORDS = ["woche", "wochen", "week", "weeks", "monat", "monate", "monaten", "month", "months", "s", "sek", "sekunde", "sekunden", "second", "seconds", "min", "minute", "minuten", "minutes", "std", "stunde", "stunden", "hour", "hours", "uhr", "tag", "tage", "tagen", "day", "days", "jahr", "jahre", "jahren", "year", "years"];
-  // Ortsangabe: Feldwort nach „am/an/im/vom/beim …“ (z. B. „am <Feldwort>“) ist keine neue Angabe
-  const isLoc = (t, i) => /(?:^|[^\p{L}])(?:am|an|im|vom|beim|zum|zur|at|on|in)\s+$/u.test(t.slice(Math.max(0, i - 8), i));
   const labelAt = (t, l) => { const m = l ? t.match(new RegExp("(^|[^\\p{L}])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u")) : null; return m ? m.index + m[1].length : -1; };
+  // Feldkorrektur per Sprache, bewusst vorsichtig: übernommen wird nur ein eindeutiger Wert. Alles andere (mehrere Werte,
+  // Gegenüberstellungen, Spannen, andere Feldangaben im Satz, „noch nicht gemessen“) lässt das Feld zur Prüfung offen –
+  // wer erfasst, sieht den Wert und bestätigt selbst. Rückgabe: value null = alter Wert bleibt; sure false = Wert eingetragen, aber offen
+  const CONTRAST_RE = /(?:^|[^\p{L}])(?:oder|bis|zwischen|vorher|zuvor|davor|früher|jetzt|nun|nachher|danach|anfangs|or|between|before|now)(?![\p{L}])/u;
+  const UNCLEAR_RE = /(?:^|[^\p{L}])(?:ungefähr|circa|ca|etwa|noch nicht|nicht gemessen|nicht abgelesen|offen|unbekannt|about|approx|not measured|unknown)(?![\p{L}])/u;
   function fieldFromSpeech(f, text, ex) {
     const same = ex.fields.find((x) => x.key === f.key);
     const md = (P.measures || []).find((x) => x.key === f.key) || FIELD_DEFS[f.key];
     const lab = String(f.label || (md && md.label) || "").toLowerCase();
+    const t = String(normalize(text, P)).toLowerCase();
+    // andere Feldangabe im Satz: anderer Feldname oder vom Parser erkannte Angabe eines anderen Feldes mit Feldwort
     const otherLabels = (P.measures || []).filter((x) => x.key !== f.key).map((x) => String(x.label || "").toLowerCase())
       .concat(Object.keys(FIELD_DEFS).filter((k) => k !== f.key).map((k) => FIELD_DEFS[k].label.toLowerCase())).filter(Boolean);
-    // Text- und Auswahlfeld: gesagter Wert ohne den Feldnamen davor, bis zum nächsten anderen Feldnamen (im Originaltext).
-    // Erkannter Wert ohne Katalog (z. B. Code) gilt; ein Katalogwert nur, wenn er den ganzen gesagten Wert abdeckt
-    // (Synonym → Katalogwert); Zusätze („<Wert> mit <Zusatz>“) bleiben als Text
-    if (!md || (!md.unit && !FIELD_DEFS[f.key])) {
-      if (same && !(md && md.options)) return { value: same.value, unit: null };
-      let o = String(text).trim(); const at = labelAt(o.toLowerCase(), lab);
-      if (at >= 0) o = o.slice(at + lab.length);
-      // ein weiterer Feldname oder ein vom Parser erkanntes Feldwort beendet den Wert, außer als Ortsangabe („am/zwischen <Feldwort> und …“)
-      const words = otherLabels.concat(ex.fields.filter((x) => x.key !== f.key && /^\p{L}/u.test(String(x.raw || ""))).map((x) => String(x.raw).toLowerCase().split(/\s+/)[0]));
-      const conn = (ol, i) => isLoc(ol, i) || /(?:^|[^\p{L}])(?:zwischen|und|bis|von|and|between)\s+$/u.test(ol.slice(Math.max(0, i - 10), i));
-      for (const l of words) { const ol = o.toLowerCase(), i = labelAt(ol, l); if (i > 0 && !conn(ol, i)) o = o.slice(0, i); }
-      const v = o.replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[\s.,;:\-–]+$/, "").trim();
-      if (same) {
-        const opt = (md.options || []).find((x) => x.value === same.value), w = v.toLowerCase();
-        if (!v || w === String(same.value).toLowerCase() || (opt && (opt.syn || []).includes(w))) return { value: same.value, unit: null };
-      }
-      return { value: v || String(text).trim(), unit: null };
-    }
-    // Zahlenfeld: Angaben anderer Felder (vom Parser erkannt, mit Feldwort, z. B. „<Synonym> liegt bei 15 Millibar“) und andere
-    // Feldnamen werden ausgeblendet; ist der eigene Feldname gesagt, zählt nur der Teil danach bis zum nächsten anderen Feldnamen. Darin gilt eine Zahl mit eigener
-    // Einheit („55 Grad“), sonst eine Zahl ohne Einheit; Zahlen mit fremder Einheit (Zeit, andere Messgröße) und Nennweiten (DN 50)
-    // zählen nicht; „minus“ gilt als Vorzeichen. Mehrere gleichwertige Zahlen oder keine: unklar (Feld bleibt offen).
-    // Der Parsertreffer für dieses Feld gilt, wenn er im eigenen Teil liegt und nicht widerspricht (Zeitangaben, Personen, Vorzeichen, Nullwert)
-    const t = String(normalize(text, P)).toLowerCase();
-    const sraw = same ? String(same.raw || "").toLowerCase() : "", si = sraw ? t.indexOf(sraw) : -1;
-    // Grenzen: andere Feldnamen und vom Parser erkannte Angaben anderer Felder mit Feldwort – im vollständigen Text, außer als
-    // Ortsangabe („am <Feldwort>“) oder wenn sie den eigenen Treffer überdecken (gleiche Wörter für zwei Felder)
-    const bounds = [];
-    otherLabels.forEach((l) => { const re = new RegExp("(^|[^\\p{L}])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "gu"); let m; while ((m = re.exec(t))) bounds.push(m.index + m[1].length); });
     const isField = (k) => !!FIELD_DEFS[k] || (P.measures || []).some((m) => m.key === k);
-    ex.fields.forEach((x) => { const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && isField(x.key) && /^\p{L}/u.test(raw) ? t.indexOf(raw) : -1;
-      if (i >= 0 && !(si >= 0 && i < si + sraw.length && si < i + raw.length)) bounds.push(i); });
-    const at = labelAt(t, lab), from = at >= 0 ? at + lab.length : 0;
-    // Ortsangabe nur, solange vor ihr im Abschnitt noch keine Zahl steht („<Feld> am <Ort> sechs bar“); danach beginnt dort eine neue Angabe
-    const to = Math.min(t.length, ...bounds.filter((i) => i >= from && !(isLoc(t, i) && !/\d/.test(t.slice(from, i)))));
-    // sonstige erkannte Angaben (z. B. Folgetermin „heute“) sind keine Grenze, ihre Wörter zählen aber nicht mit
-    let seg = t.slice(from, to);
-    ex.fields.forEach((x) => { const raw = String(x.raw || "").toLowerCase(); if (raw && !isField(x.key)) seg = seg.replace(raw, " ".repeat(raw.length)); });
+    const sraw = same ? String(same.raw || "").toLowerCase() : "", si = sraw ? t.indexOf(sraw) : -1;
+    const otherField = otherLabels.some((l) => labelAt(t, l) >= 0) || ex.fields.some((x) => {
+      const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && isField(x.key) && /^\p{L}/u.test(raw) ? t.indexOf(raw) : -1;
+      return i >= 0 && !(si >= 0 && i < si + sraw.length && si < i + raw.length); });
+    const unclearWords = UNCLEAR_RE.test(t);
+    // Text- und Auswahlfeld: der ganze gesagte Wert (ohne den eigenen Feldnamen am Anfang). Katalogwert nur bei genauem Treffer
+    // (Synonym → Katalogwert). Mit anderer Feldangabe im Satz: Text eintragen, Feld aber zur Prüfung offen lassen
+    if (!md || (!md.unit && !FIELD_DEFS[f.key])) {
+      if (same && !(md && md.options)) return { value: same.value, unit: null, sure: !otherField };
+      const o = String(text).trim(), ol = o.toLowerCase();
+      const v = (lab && ol.startsWith(lab) ? o.slice(lab.length) : o).replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[\s.,;:\-–]+$/, "").trim() || o;
+      const w = v.toLowerCase(), opt = ((md && md.options) || []).find((x) => w === x.value.toLowerCase() || (x.syn || []).includes(w));
+      if (opt) return { value: opt.value, unit: null, sure: true, option: opt };
+      return { value: v, unit: null, sure: !otherField };
+    }
+    // Zahlenfeld: Zahlen im Satz ohne fremde Einheit (Zeit, andere Messgröße) und ohne Kennung davor (Nennweite, Nummer und Kennungswörter aus dem Pack)
+    if (otherField || unclearWords) return { value: null, unit: null };
+    const contrast = CONTRAST_RE.test(t);
     const own = unitWords(md), all = [].concat(...Object.values(UNIT_WORDS), ...(P.measures || []).map(unitWords), TIME_WORDS).filter((w) => !own.includes(w));
-    const nums = [...seg.matchAll(/(minus\s+|-)?(\d+(?:[.,]\d+)?)(?:\s*(%|°c|\p{L}+))?/gu)].filter((m) => !/(?:^|[^\p{L}])dn\s*$/u.test(seg.slice(0, m.index)));
-    const val = (m) => (m[1] ? -1 : 1) * toNum(m[2]);
-    const strong = nums.filter((m) => m[3] && own.includes(m[3])), plain = nums.filter((m) => !m[3] || (!own.includes(m[3]) && !all.includes(m[3])));
-    const pick = strong.length ? strong : plain;
-    const sameOk = same && (sraw === "" ? !nums.length : si >= 0 && si < to && si + sraw.length >= from);
-    const sameRes = sameOk && { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
-    // Gegenüberstellungen („vorher … jetzt …“, „30 oder 45“) im Abschnitt: unklar, das Feld bleibt zur Prüfung offen
-    if (/(?:^|[^\p{L}])(?:oder|vorher|zuvor|davor|früher|jetzt|nun|nachher|danach|anfangs|or|before|now|previously)(?![\p{L}])/u.test(seg + " " + (sraw || "")) && (nums.length + (same ? 1 : 0)) > 1) return { value: null, unit: null };
-    if (sameOk && (FIELD_DEFS[f.key] || md.kind === "duration")) return strong.length > 1 ? { value: null, unit: null } : sameRes; // „30 oder 45 Minuten“: unklar
-    // Angabe ohne Ziffer („kein <Feld>“) ist ausdrücklich; Zahl im Treffer gilt nur, wenn die Feldregel dieselbe Zahl findet
-    if (sameOk && !/\d/.test(sraw)) return sameRes;
-    if (sameOk && pick.length === 1 && Math.abs(val(pick[0])) === Math.abs(toNum(same.value))) return sameRes;
-    if (pick.length !== 1) return { value: null, unit: null };
-    return { value: fmtNum(val(pick[0])), unit: md.unit ? spokenUnit(f.key, pick[0][2] + " " + (pick[0][3] || "")) : null };
+    const ids = ["nr", "nummer", "no", "number", "dn"].concat(P.idWords || []);
+    const nums = [...t.matchAll(/(minus\s+|-)?(\d+(?:[.,]\d+)?)(?:\s*(%|°c|\p{L}+))?/gu)].filter((m) => {
+      const before = t.slice(Math.max(0, m.index - 14), m.index).trim().split(/\s+/).pop();
+      return !(m[3] && all.includes(m[3])) && !ids.includes(before); });
+    // Gegenüberstellung („vorher … jetzt …“, „30 oder 45“) mit mehr als einer Angabe: unklar
+    if (contrast && (t.match(/\d+(?:[.,]\d+)?/g) || []).length + (same && !/\d/.test(sraw) ? 1 : 0) > 1) return { value: null, unit: null };
+    // Zeit, Personen, Dauer: der Parser rechnet („anderthalb Stunden“, „3 Personen“) – sein Treffer gilt bei höchstens einer Angabe
+    if (same && (FIELD_DEFS[f.key] || md.kind === "duration")) return nums.filter((m) => m[3] && own.includes(m[3])).length <= 1 ? { value: same.value, unit: null } : { value: null, unit: null };
+    // ausdrückliche Angabe ohne Ziffer („kein <Feld>“)
+    if (same && !/\d/.test(sraw) && !nums.length) return { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
+    if (nums.length !== 1) return { value: null, unit: null };
+    const m = nums[0];
+    return { value: fmtNum((m[1] ? -1 : 1) * toNum(m[2])), unit: md.unit ? spokenUnit(f.key, m[2] + " " + (m[3] || "")) : null };
   }
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();
@@ -822,14 +807,14 @@
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
-      sh.heard = true; const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) { const vis = document.getElementById("fv"); if (vis) f.value = vis.value.trim(); f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } else { sh.unclear = false; f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; const hit = ex.fields.find((x) => x.key === f.key) || {}, opts = fieldDef(f.key).options || [], o = opts.find((x) => x.value === f.value || x.value === hit.value);
-        // Status nur, wenn keine gegenteilige Auswahl im selben Satz vorkommt („jetzt <A>, vorher <B>“)
-        const restTxt = String(normalize(text, P)).replace(String(hit.raw || "").toLowerCase(), " ");
-        const contra = opts.some((x) => x !== o && (x.syn || []).concat(x.value.toLowerCase()).some((w) => labelAt(restTxt, w) >= 0));
-        // verneinter Treffer („keine <Mangel>“) ändert den Status nicht
-        const nt = String(normalize(text, P)), hi = hit.raw ? nt.indexOf(String(hit.raw).toLowerCase()) : -1;
-        const neg = hi > 0 && /(?:^|[^\p{L}])(?:kein|keine|keinen|keiner|ohne|no|without)\s+$/u.test(nt.slice(Math.max(0, hi - 10), hi));
-        if (o && o.status && !contra && !neg) r.status = o.status; }
+      sh.heard = true; const nv = fieldFromSpeech(f, text, ex);
+      if (nv.value == null) { const vis = document.getElementById("fv"); if (vis) f.value = vis.value.trim(); f.sure = false; sh.unclear = true; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
+      else {
+        f.value = nv.value; if (nv.unit) f.unit = nv.unit; f.sure = nv.sure !== false; sh.unclear = !f.sure;
+        if (!f.sure) toast(T("Wert nicht eindeutig. Bitte prüfen."));
+        // Status nur bei genau gesagtem Katalogwert (Synonym eines Auswahlwerts mit Status), wie beim Auswahltipp
+        if (nv.option && nv.option.status) r.status = nv.option.status;
+      }
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;

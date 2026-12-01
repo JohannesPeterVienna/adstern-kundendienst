@@ -363,3 +363,19 @@ Grundsatz ab hier: Bei Gegenüberstellungen in einem Satz („vorher … jetzt �
 | 5q.5 | ALT | „30 oder 45 Minuten“, „eine Stunde oder 45 Minuten“ | durch 5q.2 unklar |
 
 Alle Fälle als Tests (85/85), Browser-Abläufe ohne Fehler.
+
+### Lauf 5r – siebzehnte Nachprüfung an frischer Kopie, Stand f07b860 (01.12.2026)
+Codex: 85/85 Tests, die 5q-Fälle bestätigt behoben, „FREIGABE: nein“ (drei Blocker NEU, drei SOLLTE). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5r/`.
+
+**Neuaufbau statt weiterer Einzelregeln.** Seit Lauf 5h hat jede Regel für zusammengesetzte Sätze neue Randfälle erzeugt. Die Feldkorrektur per Sprache ist deshalb jetzt bewusst vorsichtig: Übernommen wird nur ein eindeutiger Wert. Steht im Satz eine andere Feldangabe, eine Gegenüberstellung mit mehreren Angaben („vorher … jetzt …“, „oder“, „zwischen … und …“, „bis“) oder „noch nicht gemessen/offen/ungefähr“, bleibt das Feld zur Prüfung offen (alter bzw. getippter Wert bleibt, Hinweis „Wert nicht eindeutig. Bitte prüfen.“). Kennungen vor einer Zahl (DN, Nr., Heizkreis, Strang … – als `idWords` im Pack) und Zahlen mit fremder Einheit zählen nicht. Textfelder übernehmen den ganzen gesagten Wert; ein Auswahlwert (und dessen Status) nur bei genauem Treffer. Steht in einem Textfeld-Diktat eine andere Feldangabe, wird der Text eingetragen, das Feld bleibt aber offen.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5r.1 | NEU | „Prüfdruck auf Strang 2 am Vorlauf sechs bar“ → 2 bar | andere Feldangabe im Satz → offen; „Strang 2“ ist Kennung („Prüfdruck auf Strang 2 sechs bar“ → 6) |
+| 5r.2 | NEU | Textfeldgrenzen („Leckage unter dem Vorlauf“, „Wasser und Rohrwerkstoff Kupfer“) | Textfelder schneiden nicht mehr; bei anderer Feldangabe ganzer Text, Feld offen |
+| 5r.3 | NEU | „Leckage wurde nicht festgestellt“ setzt Status offen | Status nur bei genauem Auswahltreffer |
+| 5r.4 | NEU | „Druckabfall jetzt 0,2 bar“ bleibt offen | Gegenüberstellung nur bei mehr als einer Angabe → 0,2 |
+| 5r.5 | ALT | „zwischen 4 und 6 bar“, „zwischen 30 und 45 Minuten“ | Spannen → offen |
+| 5r.6 | ALT | „Vorlauf im Heizkreis 2 noch nicht gemessen“ → 2 °C | „noch nicht gemessen“ → offen; Heizkreis ist Kennung |
+
+`tests/feld-einheit.test.js` neu gegliedert: eindeutige Diktate (16 Fälle), mehrdeutige Diktate bleiben offen (alle Codex-Fälle aus 5h–5r, 18 Fälle), Text- und Auswahlfelder inkl. Status. 87/87 Tests, Browser-Abläufe ohne Fehler.
