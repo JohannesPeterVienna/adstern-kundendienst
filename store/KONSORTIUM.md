@@ -192,3 +192,14 @@ Codex: „FREIGABE: nein“, drei Blocker. Gemini (3.5 Flash über Vertex AI, EU
 | 5c.5 | Zweiter Finger auf „Fertig“/„Foto“ beim Halten | Codex | übernommen | beim Halten der Sprechtaste ignorieren „Fertig“ und „Foto“ jeden Tipp |
 | 5c.6 | Sprachreservierung im alten Patchstand am Mac | Codex | zur Kenntnis | betrifft die alte, nicht neu installierte Kopie am Mac; frische Installation gibt frei (Test prüft den Patch) |
 | 5c.7 | 3-s-Grenze, Textereignisse ohne Sitzungs-ID | Codex | zurückgestellt | wie 5.5: Gerätetest bei Johannes; danach ggf. Plugin um Sitzungs-ID in Textereignissen erweitern |
+
+### Lauf 5d – dritte Nachprüfung an frischer Kopie (npm ci), Stand 472fe5f (01.12.2026)
+Codex: 80/80 Tests, 5c.1/5c.4/5c.5 bestätigt, „FREIGABE: nein“ (drei Blocker, davon zwei schon vor Build 4 vorhanden). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5d/`.
+
+| # | Befund | Entscheidung | Umsetzung |
+|---|---|---|---|
+| 5d.1 | Startmeldung von A kommt erst nach dem Start von B, dann „stopped(A)“ → B endet | übernommen | Sitzungs-IDs werden den Startaufrufen in Reihenfolge zugeordnet (das Plugin vergibt sie auf iOS und Android fortlaufend nur in start(), abgelehnte Aufrufe bekommen keine); Meldungen fremder Versuche zählen nicht. Zwei Regressionstests (einer schlug ohne die Änderung fehl) |
+| 5d.2 | Feld-„Übernehmen“ während des Diktats: Schlusswert landet im nächsten geöffneten Feld | übernommen | Diktat ist an das Feld gebunden, für das es gestartet wurde; „Übernehmen“ beendet erst das Diktat und übernimmt nach dem Schlusswert |
+| 5d.3 | Typenschild-„Übernehmen“ verwirft den Schlusstext | übernommen | wie 5d.2 für das Schild |
+| 5d.4 | „Aus der Galerie“ ohne denselben Schutz wie „Foto“ | übernommen | gemeinsame Prüfung für Foto und Galerie |
+| 5d.5 | Patch-Test prüft die Sprachfreigabe nicht | übernommen | Test prüft beide frühen Rücksprünge auf `releaseLocales()` |

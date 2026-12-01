@@ -482,7 +482,8 @@
           });
           N.addListener("listeningState", (e) => {
             const h = this._handlers; if (!h) return;
-            // Versuche, die schon beendet wurden (auch solche, die nie „started“ meldeten): ihre späten Meldungen zählen nicht
+            // Meldungen eines früheren Versuchs zählen nicht, auch wenn sie erst nach dem neuen Start eintreffen (siehe _owner)
+            if (e.sessionId != null && this._owner(e.sessionId) !== this._try) return;
             if (e.sessionId != null && this._dead && this._dead.has(e.sessionId)) return;
             if (e.state === "startingListening" && e.sessionId != null) { this._pend = e.sessionId; return; }
             if (e.status === "started") { if (e.sessionId != null && e.sessionId === this._oldSid) return; this._sid = e.sessionId; if (this._active) h.state("listening"); }
@@ -496,6 +497,7 @@
           // iOS nach Apples Liste: 1110 nichts erkannt, 1700/201 nicht erlaubt bzw. Diktat aus, kLSR 301 abgebrochen (kein Fehler)
           N.addListener("error", (e) => {
             const h = this._handlers; if (!h || !this._active) return; const c = String((e && e.code) || "").toUpperCase();
+            if (e && e.sessionId != null && this._owner(e.sessionId) !== this._try) return;
             if (e && e.sessionId != null && this._dead && this._dead.has(e.sessionId)) return;
             if (e && e.sessionId != null && this._sid != null && e.sessionId !== this._sid) return; // alte Sitzung
             if (e && e.sessionId != null && this._sid == null && e.sessionId === this._oldSid) return;
@@ -519,6 +521,20 @@
       if (SR && !window.claude) this.kind = "webspeech";
     },
     available() { return this.kind !== "none"; },
+    // Wem gehört eine Sitzungs-ID? Das Plugin vergibt sie (iOS und Android) fortlaufend und nur in start(), in der Reihenfolge
+    // der Aufrufe; abgelehnte Aufrufe bekommen keine. Darum: jede neue ID gehört zum ältesten Startaufruf ohne ID.
+    _nstart(opts, my) {
+      (this._calls = this._calls || []).push(my);
+      return this._nat.start(opts).catch((err) => {
+        const i = this._calls.indexOf(my); if (i >= 0) this._calls.splice(i, 1); // abgelehnt: hat keine ID bekommen
+        throw err;
+      });
+    },
+    _owner(sid) {
+      const m = (this._sidTry = this._sidTry || new Map());
+      if (!m.has(sid)) { const t = (this._calls || []).shift(); if (t == null) return this._try; m.set(sid, t); } // unbekannt: wie bisher behandeln
+      return m.get(sid);
+    },
     // iPhone: Apples Erkennung beginnt nach einer Sprechpause oft einen neuen Abschnitt; „matches“ enthält dann nur noch den neuen
     // Teil, das Plugin merkt sich den alten nicht. Darum hier: fertige Abschnitte in _done, der laufende in _seg.
     // Neuer Abschnitt = Text schrumpft auf weniger als die Hälfte, oder er wird kürzer und beginnt mit einem anderen Wort.
@@ -599,7 +615,7 @@
           // iPhone: wenn die Sprache auf dem Gerät erkannt werden kann, dort erkennen (kein Ton an Apple, geht auch ohne Netz).
           // Ab iOS 26 die neue Erkennung von Apple (SpeechAnalyzer): für lange Diktate mit Pausen gebaut und deutlich genauer.
           // Lieferte sie auf diesem Gerät einmal gar nichts, bleibt es bei der bisherigen.
-          if (android || !N.isOnDeviceRecognitionAvailable) return N.start(opts);
+          if (android || !N.isOnDeviceRecognitionAvailable) return this._nstart(opts, my);
           const legacy = this.legacyOnly(), key = opts.language + (legacy ? "|alt" : "|neu");
           // Antwort { available, modern }: „modern“ meldet das Plugin selbst (die Systemversion im User-Agent bleibt ab iOS 26 auf 18)
           const ond = this._ond && key in this._ond ? Promise.resolve(this._ond[key])
@@ -610,7 +626,7 @@
             const on = !!(res && res.on);
             if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = legacy; }
             this._modern = on && !legacy && res.modern; this._heard = false; this._t0 = Date.now();
-            return N.start(opts);
+            return this._nstart(opts, my);
           });
           });
         }).catch((err) => {

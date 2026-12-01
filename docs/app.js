@@ -203,20 +203,25 @@
   /* ---------- Sprache ---------- */
   // „Weiter“ während des Diktats: erst den letzten erkannten Text abwarten, dann prüfen
   // nur prüfen, wenn es etwas zu prüfen gibt (sonst bleibt die Erfassung offen)
-  function afterListen() { if (S.reviewAfter) { S.reviewAfter = false; if (S.view === "capture" && S.draft && hasContent(S.draft)) setTimeout(() => A.review(), 0); } }
+  function afterListen() {
+    // „Übernehmen“ während des Diktats: erst nach dem Schlusstext ausführen (siehe savefield/platesave)
+    if (S.afterStop) { const f = S.afterStop; S.afterStop = null; setTimeout(f, 0); }
+    if (S.reviewAfter) { S.reviewAfter = false; if (S.view === "capture" && S.draft && hasContent(S.draft)) setTimeout(() => A.review(), 0); } }
   const hasContent = (d) => !!(d && (d.text.trim() || d.photos.length || (d.audio || []).length));
   // eben erst gestartet: ein zweiter Tipp (Doppeltipp, Handschuh) auf eine andere Taste an derselben Stelle zählt nicht
   const justStarted = () => !!S.listen && Date.now() - S.listen.t0 < 1500;
   function startListening(target) {
     if (!Speech.available()) return false;
     S.listen = { target, t0: Date.now(), state: "starting" };
+    // Feld- und Schild-Diktat gehören zu genau dem Feld bzw. Schild, für das sie gestartet wurden
+    const ref = target === "field" ? S.sheet : target === "plate" ? S.plate : null;
     S.partial = "";
     paintTalk();
     const withAudio = target === "draft" && S.settings.recordAudio === true && Recorder.supported;
     const ended = () => { if (withAudio) finishRecording(); };
     Speech.start({
       partial: (t) => { S.partial = t || ""; const el = document.getElementById("partial"); if (el) el.textContent = S.partial; },
-      final: (t) => onSpoken(target, t),
+      final: (t) => onSpoken(target, t, ref),
       state: (st, reason) => {
         if (!S.listen) return;
         if (st === "listening" && S.listen.state !== "listening") buzz(25);
@@ -289,16 +294,16 @@
     if (S.listen && S.listen.state !== "starting") talkTick = setTimeout(paintTalk, 1000);
   }
   let talkTick = 0;
-  function onSpoken(target, text) {
+  function onSpoken(target, text, ref) {
     if (target === "draft" && S.draft) {
       S.draft.text = (S.draft.text ? S.draft.text : "") + (S.draft.text ? text : text.replace(/^\s+/, ""));
       const ta = document.getElementById("say"); if (ta) ta.value = S.draft.text;
       updateDock();
-    } else if (target === "field" && S.draft && S.sheet) {
+    } else if (target === "field" && S.draft && S.sheet && S.sheet === ref) {
       applyFieldSpeech(text.trim());
     } else if (target === "check") {
       applyChecklistSpeech(text);
-    } else if (target === "plate" && S.plate) {
+    } else if (target === "plate" && S.plate && S.plate === ref) {
       S.plate.text = ((S.plate.text || "") + " " + text).trim();
       recognizePlate(); render();
     } else if (target === "issue" && S.newJob) {
@@ -1252,6 +1257,15 @@
     });
     return n;
   }
+  // Foto oder Galerie aus der Erfassung
+  function photoDuringTalk(gallery) {
+    if (justStarted() || (S.listen && S.listen.hold)) return; // gehaltene Sprechtaste: ein zweiter Finger zählt nicht
+    // während des Diktats: erst nur beenden, damit der Schlusstext sicher im Entwurf landet (Kamera bzw. Galerie würden die App
+    // sonst in den Hintergrund schicken, bevor er ankommt). Der nächste Tipp öffnet sie – das Handy lässt sie nur direkt aus
+    // einem Tipp heraus öffnen, nicht automatisch danach
+    if (S.listen && S.listen.target === "draft") { stopListening(); toast(T("Diktat beendet. Für das Foto nochmal tippen.")); return; }
+    pickPhoto("draft", gallery);
+  }
   function pickPhoto(target, gallery) {
     photoTarget = target; const inp = gallery ? galleryInput : fileInput;
     inp.multiple = target === "draft"; photoWait = gallery ? 0 : Date.now(); inp.click();
@@ -1554,15 +1568,8 @@
       else if (el.dataset.start === "photo") pickPhoto("draft");
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
-    photo: () => {
-      if (justStarted() || (S.listen && S.listen.hold)) return; // gehaltene Sprechtaste: ein zweiter Finger zählt nicht
-      // während des Diktats: erst nur beenden, damit der Schlusstext sicher im Entwurf landet (die Kamera würde die App
-      // sonst in den Hintergrund schicken, bevor er ankommt). Die Kamera öffnet der nächste Tipp – das Handy lässt sie nur
-      // direkt aus einem Tipp heraus öffnen, nicht automatisch danach
-      if (S.listen && S.listen.target === "draft") { stopListening(); toast(T("Diktat beendet. Für das Foto nochmal tippen.")); return; }
-      pickPhoto("draft");
-    },
-    gallery: () => pickPhoto("draft", true),
+    photo: () => photoDuringTalk(false),
+    gallery: () => photoDuringTalk(true),
     assetphoto: () => pickPhoto("asset"),
     plate: () => {
       const a = job().asset, vals = {};
@@ -1576,6 +1583,7 @@
     },
     platesave: () => {
       const a = job().asset, pl = S.plate; if (!pl) return;
+      if (S.listen && S.listen.target === "plate") { S.afterStop = () => { if (S.plate === pl) A.platesave(); }; stopListening(); return; }
       const fields = plateFields().map((f) => ({ key: f.key, label: f.label, value: String(pl.vals[f.key] || "").trim(), unit: f.unit || "" })).filter((f) => f.value);
       const g = (k) => (fields.find((f) => f.key === k) || {}).value || "";
       a.plate = { at: new Date().toISOString(), by: S.settings.tech || "", text: (pl.text || "").trim(), fields };
@@ -1640,7 +1648,10 @@
       }
       S.sheet = null; render();
     },
-    savefield: () => { const f = S.draft.rev.fields[S.sheet.i]; f.value = document.getElementById("fv").value.trim(); f.sure = true; S.sheet = null; render(); },
+    savefield: () => {
+      const sh = S.sheet; if (!sh || sh.kind !== "field") return;
+      if (S.listen && S.listen.target === "field") { S.afterStop = () => { if (S.sheet === sh) A.savefield(); }; stopListening(); return; }
+      const f = S.draft.rev.fields[S.sheet.i]; f.value = document.getElementById("fv").value.trim(); f.sure = true; S.sheet = null; render(); },
     fpreset: (el) => {
       const r = S.draft.rev, f = r.fields[S.sheet.i]; f.value = el.dataset.v; f.sure = true;
       // eine Auswahl mit Status (Pack: options[].status) setzt den Status wie beim Sprechen

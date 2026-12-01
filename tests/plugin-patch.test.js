@@ -8,6 +8,7 @@ test("iOS-Plugin: Stopp während der Modellvorbereitung, Schlussabschnitte, spä
   const plug = fs.readFileSync(path.join(dir, "SpeechRecognitionPlugin.swift"), "utf8");
   assert.equal((sess.match(/if stopRequested/g) || []).length, 3);
   assert.match(sess, /func stop\(\) async \{\n\s+stopRequested = true/);
+  assert.equal((sess.match(/if stopRequested \{ self.transcriber = nil; self.analyzer = nil; await modelManager.releaseLocales\(\); return \}/g) || []).length, 2, "frühe Rücksprünge geben die Sprache frei");
   assert.match(plug, /feldapp-segmentFinal/);
   assert.equal((plug.match(/feldapp-staleStart/g) || []).length, 2);
   assert.match(plug, /feldapp-afterSupports/);

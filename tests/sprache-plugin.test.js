@@ -239,3 +239,27 @@ test("iPhone: spätes „stopped“ eines vor dem Start beendeten Versuchs beend
   t.L.listeningState({ status: "stopped", sessionId: 2 });
   assert.deepEqual(t.out.finals, ["Kessel entlüftet"]);
 });
+
+test("iPhone: Startmeldung von A kommt erst nach dem Start von B, dann sein „stopped“ – B läuft weiter", async () => {
+  const t = await setup("ios"); t.N.start = async () => {};
+  t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
+  t.S.stop();
+  t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
+  const n = t.out.states.length;
+  t.L.listeningState({ state: "startingListening", sessionId: 7 });
+  t.L.listeningState({ state: "stopped", status: "stopped", sessionId: 7 });
+  assert.equal(t.out.states.length, n, "B läuft weiter");
+  t.L.listeningState({ state: "startingListening", sessionId: 8 }); t.L.listeningState({ status: "started", sessionId: 8 });
+  assert.equal(t.out.states[t.out.states.length - 1], "listening");
+  t.L.partialResults({ matches: ["Pumpe geprüft"] });
+  t.L.listeningState({ status: "stopped", sessionId: 8 });
+  assert.deepEqual(t.out.finals, ["Pumpe geprüft"]);
+});
+test("iPhone: ein abgelehnter Startaufruf verschiebt die Zuordnung nicht", async () => {
+  const t = await setup("ios"); let k = 0; t.N.start = async () => { if (k++ === 0) throw new Error("Speech recognition is already running."); };
+  t.S.start(t.h, "de-AT"); t.grant(); for (let i = 0; i < 5; i++) await tick();
+  t.S.start(t.h, "de-AT"); t.grant(); for (let i = 0; i < 5; i++) await tick();
+  t.L.listeningState({ state: "startingListening", sessionId: 3 }); t.L.listeningState({ status: "started", sessionId: 3 });
+  t.L.partialResults({ matches: ["Ventil dicht"] }); t.L.listeningState({ status: "stopped", sessionId: 3 });
+  assert.deepEqual(t.out.finals, ["Ventil dicht"]);
+});
