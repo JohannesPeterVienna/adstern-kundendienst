@@ -62,6 +62,8 @@
 
 <footer>Anbieter: Johannes Peter, Einzelunternehmer (AdStern) · Seilerstätte 8/8, 1010 Wien, Österreich · <a href="mailto:office@adstern.com">office@adstern.com</a></footer>
 </main>
-<script>if (/[?&]app\b/.test(location.search)) { document.querySelector(".zurueck").hidden = false; document.querySelectorAll("nav a[href$='.html']").forEach(function (a) { if (!/^https?:/.test(a.getAttribute("href"))) a.href += "?app"; }); }</script>
+<script>if (/[?&]app\b/.test(location.search)) { document.querySelector(".zurueck").hidden = false; document.querySelectorAll("nav a[href$='.html']").forEach(function (a) { if (!/^https?:/.test(a.getAttribute("href"))) a.href += "?app"; }); } // Zurück-Taste (Android) in der App: zurück zur App bzw. zur vorigen Rechtsseite. Ohne eigenen Empfänger schluckt Capacitor die Taste hier
+  try { var C = window.Capacitor, AP = C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.App;
+    if (AP) AP.addListener("backButton", function (e) { if (e && e.canGoBack) history.back(); else location.href = "../index.html"; }); } catch (e) {}</script>
 </body>
 </html>
