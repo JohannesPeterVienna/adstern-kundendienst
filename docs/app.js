@@ -260,7 +260,7 @@
   // Fingerabdruck dessen, was die Unterschrift bestätigt: ändert sich danach etwas, muss neu unterschrieben werden
   function contentKey(j) {
     const s = JSON.stringify([j.customer, j.asset, j.issue, j.kind, j.crew, j.checklist,
-      j.entries.map((e) => [e.id, e.type, e.text, e.component, e.place, e.fields, e.materials, e.status, (e.photos || []).length])]);
+      j.entries.map((e) => [e.id, e.type, e.text, e.component, e.place, e.fields, e.materials, e.status, (e.photos || []).map((p) => [p.data, p.marked]), (e.audio || []).length])]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
     return s.length + ":" + h.toString(36);
   }
@@ -1115,7 +1115,7 @@
       if (!["issue", "kind", "trade", "scheduled", "arrivedAt", "leftAt", "departedAt", "closedAt", "signer", "absentReason", "sigFor"].every((k) => str(j[k]))) return false;
       if (j.crew != null && !(Array.isArray(j.crew) && j.crew.every(obj))) return false;
       if (j.checklist != null && (!obj(j.checklist) || !obj(j.checklist.items || {}) || !Object.values(j.checklist.items || {}).every((v) => obj(v) && medias(v.photos)))) return false;
-      if (j.frozen != null && (!obj(j.frozen) || !Object.values(j.frozen).every((f) => obj(f) && typeof f.name === "string" && /^data:application\/pdf;[^,]*base64,[A-Za-z0-9+/=]+$/.test(f.data || "")))) return false;
+      if (j.frozen != null && (!obj(j.frozen) || !Object.values(j.frozen).every((f) => obj(f) && typeof f.name === "string" && /^data:application\/pdf;[^,]*base64,[A-Za-z0-9+/=]+$/.test(f.data || "") && f.data.split(",")[1].length % 4 === 0))) return false;
       for (const e of j.entries) {
         if (!obj(e) || typeof e.id !== "string" || typeof e.type !== "string" || typeof e.at !== "string" || !str(e.text) || !str(e.status) || !medias(e.photos) || !medias(e.audio)) return false;
         if (!(e.fields == null || (Array.isArray(e.fields) && e.fields.every((f) => obj(f) && typeof f.key === "string")))) return false;
@@ -1155,7 +1155,7 @@
     const N = nativeShare();
     if (!N) return navigator.share(d);
     const files = [];
-    if ((d.files || []).length) await clearFiles(false);
+    // alte Freigabe-Ordner räumt erst der nächste Start: ein noch offenes Mail-Programm braucht seine Datei vielleicht noch
     const dir = "teilen/" + uid();
     for (const f of d.files || []) files.push((await N.Filesystem.writeFile({ path: dir + "/" + f.name, data: await b64(f), directory: "CACHE", recursive: true })).uri);
     try { await N.Share.share(Object.assign({ title: d.title, text: d.text, dialogTitle: d.title }, files.length ? { files } : {})); }
@@ -1193,9 +1193,12 @@
   function pdfFile(j, t) {
     const f = j.frozen && j.frozen[t.id];
     if (f && /^data:application\/pdf;[^,]*base64,/.test(f.data)) {
-      const bin = atob(f.data.split(",")[1]); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      let bin; try { bin = atob(f.data.split(",")[1]); } catch (e) { return null; }
+      const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       return { blob: new Blob([u], { type: "application/pdf" }), name: f.name };
     }
+    // abgeschlossener Einsatz ohne aufbewahrtes PDF: nicht neu erzeugen, das wäre nicht mehr das Unterschriebene
+    if (j.closedAt && j.frozen) return null;
     const blob = makePdf(j, t); return blob ? { blob, name: pdfName(j, t) } : null;
   }
   let sigFail = false;
@@ -1671,8 +1674,9 @@
       const docs = Reports.forJob(j, P);
       // Die unterschriebenen Berichte werden jetzt einmal erzeugt und unverändert aufbewahrt: spätere Änderungen an Name, Betrieb oder Sprache ändern sie nicht mehr
       const frozen = {}; sigFail = false;
-      for (const t of docs) { const uri = makePdf(j, t, true); if (!uri) break; frozen[t.id] = { name: pdfName(j, t), data: uri }; }
-      if (Object.keys(frozen).length !== docs.length || sigFail) {
+      try { for (const t of docs) { const uri = makePdf(j, t, true); if (!uri) break; frozen[t.id] = { name: pdfName(j, t), data: uri }; } }
+      catch (e) { /* z. B. zu wenig Arbeitsspeicher: dann gilt es als nicht erzeugt */ }
+      if (!docs.length || Object.keys(frozen).length !== docs.length || sigFail) {
         undoClose(); render(); toast(sigFail ? T("Die Unterschrift ließ sich nicht in den Bericht übernehmen. Bitte nochmal unterschreiben lassen.") : T("Der Bericht konnte nicht erzeugt werden. Es ist noch nichts abgeschlossen.")); return;
       }
       j.frozen = frozen;
