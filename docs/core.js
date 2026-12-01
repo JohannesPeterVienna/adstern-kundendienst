@@ -472,7 +472,7 @@
             if (this._ios) { // iPhone: Text selbst zusammensetzen, siehe _iosText
               const t = this._iosText(cur, !!e.isRestarting);
               if (!t) return;
-              this._last = t; this._handlers && this._handlers.partial(t); return;
+              this._heard = true; this._last = t; this._handlers && this._handlers.partial(t); return;
             }
             const t = (e.accumulatedText != null ? e.accumulatedText
               : e.isRestarting ? (e.accumulated || cur)
@@ -541,13 +541,23 @@
       return join(this._done, this._seg);
     },
     // Sitzung beenden und den bis dahin erkannten Text abliefern (genau einmal)
+    // neue Apple-Erkennung: zwei Diktate über 4 s ohne ein einziges Wort → auf diesem Gerät die bisherige nehmen
+    // (manche iOS-26-Geräte starten sie, liefern aber nie Text)
+    legacyOnly() { try { return +localStorage.getItem("feldapp-sprache-leer") >= 2; } catch (e) { return false; } },
+    _noteModern() {
+      if (!this._modern) return; this._modern = false;
+      try {
+        if (this._heard) localStorage.removeItem("feldapp-sprache-leer");
+        else if (Date.now() - this._t0 > 4000) localStorage.setItem("feldapp-sprache-leer", String((+localStorage.getItem("feldapp-sprache-leer") || 0) + 1));
+      } catch (e) { /* ohne Speicher: nichts merken */ }
+    },
     _finish() {
-      clearTimeout(this._stopT); if (!this._active) return;
+      clearTimeout(this._stopT); this._noteModern(); if (!this._active) return;
       this._active = false; const h = this._handlers, t = this._last; this._last = "";
       if (h) { h.partial(""); if (t) h.final(" " + t); h.state("idle", "stopped"); }
     },
     // muss synchron aus einem Tipp heraus aufgerufen werden
-    start(handlers, lang) {
+    start(handlers, lang, hints) {
       this._handlers = handlers;
       if (this.kind === "dictation") {
         this._dict.start().catch((err) => handlers.error(err && err.code || "upstream_error"));
@@ -558,6 +568,8 @@
         const N = this._nat; this._last = ""; this._done = ""; this._seg = ""; this._active = true; if (this._sid != null) this._oldSid = this._sid; this._sid = null; handlers.state("starting");
         const my = this._try = (this._try || 0) + 1; const mine = () => this._active && my === this._try; // späte Antworten eines früheren Versuchs zählen nicht
         const opts = { language: lang || "de-AT", partialResults: true, popup: false, maxResults: 1 };
+        // Fachwörter des Packs: Apples Erkennung trifft sie damit öfter (Android ignoriert sie)
+        if (hints && hints.length) opts.contextualStrings = hints.slice(0, 100);
         const C = window.Capacitor, android = C && C.getPlatform && C.getPlatform() === "android";
         const av = android ? +((navigator.userAgent.match(/Android (\d+)/) || [])[1] || 0) : 0;
         // Android 13+: segmentierte Sitzung bis zu 2 Minuten; sonst neu starten, solange gesprochen wird.
@@ -575,15 +587,18 @@
           // scheitert das, gilt der Start als gescheitert (sonst endete das Diktat bei der ersten Pause)
           return (this._ptt && N.setPTTState ? N.setPTTState({ held: true }) : Promise.resolve()).then(() => {
           if (!mine()) return;
-          // iPhone: wenn die Sprache auf dem Gerät erkannt werden kann, dort erkennen (kein Ton an Apple, geht auch ohne Netz)
+          // iPhone: wenn die Sprache auf dem Gerät erkannt werden kann, dort erkennen (kein Ton an Apple, geht auch ohne Netz).
+          // Ab iOS 26 die neue Erkennung von Apple (SpeechAnalyzer): für lange Diktate mit Pausen gebaut und deutlich genauer.
+          // Lieferte sie auf diesem Gerät einmal gar nichts, bleibt es bei der bisherigen.
           if (android || !N.isOnDeviceRecognitionAvailable) return N.start(opts);
-          const key = opts.language;
+          const legacy = this.legacyOnly(), key = opts.language + (legacy ? "|alt" : "|neu");
           const ond = this._ond && key in this._ond ? Promise.resolve(this._ond[key])
-            : N.isOnDeviceRecognitionAvailable({ language: key, preferLegacyRecognizer: true }).then((r) => !!(r && r.available)).catch(() => null);
+            : N.isOnDeviceRecognitionAvailable({ language: opts.language, preferLegacyRecognizer: legacy }).then((r) => !!(r && r.available)).catch(() => null);
           return ond.then((on) => {
             if (on !== null) (this._ond = this._ond || {})[key] = on; // nur eine sichere Antwort merken
             if (!mine()) return;
-            if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = true; }
+            if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = legacy; }
+            this._modern = !!on && !legacy; this._heard = false; this._t0 = Date.now();
             return N.start(opts);
           });
           });

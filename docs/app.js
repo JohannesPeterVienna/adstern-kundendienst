@@ -234,7 +234,7 @@
         else if (code === "unavailable") { Speech.kind = "none"; toast(T("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen.")); render(); }
         else if (code !== "stopped" && code !== "dismissed") toast(T("Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal."));
       },
-    }, P.locale);
+    }, P.locale, speechHints());
     if (withAudio) Recorder.start();
     // einmal sagen, wer die Sprache erkennt (Datenschutz)
     if ((Speech.kind === "native" || Speech.kind === "webspeech") && !S.settings.speechInfo) {
@@ -242,6 +242,15 @@
       toast(Speech.kind === "native" ? T("Die Sprache erkennt die Spracherkennung des Handys (Apple bzw. Google), je nach Gerät auch über deren Server. Details: „Mehr“ → Datenschutz.") : T("Die Sprache erkennt die Spracherkennung des Browsers, meist über den Server des Browser-Anbieters. Details: „Mehr“ → Datenschutz."));
     }
     return true;
+  }
+  // Fachwörter für die Erkennung: Bauteile, Material, Messgrößen und Werkstoffe des Packs, dazu die eigenen Artikel (höchstens 100)
+  function speechHints() {
+    const out = [], add = (x) => { x = String(x || "").split(/\s*[\/(]/)[0].trim(); if (x.length > 2 && !out.includes(x)) out.push(x); };
+    (P.components || []).forEach((c) => add(c.label));
+    (P.articles || []).forEach((a) => add(a.label));
+    (P.measures || []).forEach((m) => { add(m.label); (m.options || []).forEach((o) => add(o.value)); });
+    ((S.ext && S.ext.articles) || []).forEach((a) => add(a.label || a.name));
+    return out.slice(0, 100);
   }
   function stopListening() { if (S.listen) { Speech.stop(); } }
   async function finishRecording() {

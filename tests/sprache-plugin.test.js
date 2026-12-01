@@ -168,3 +168,26 @@ test("iPhone: scheitert das Setzen des Halten-Zustands, startet keine Erkennung 
   t.S.start(t.h, "de-AT"); t.grant(); for (let i = 0; i < 5; i++) await tick();
   assert.equal(t.calls.start, 0); assert.deepEqual(t.out.errors, ["upstream_error"]);
 });
+
+test("iPhone ab iOS 26: neue Apple-Erkennung am Gerät mit Fachwörtern; zwei leere Diktate → bisherige Erkennung", async () => {
+  const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const { S, N, L, h, grant } = await setup("ios");
+  const asked = []; N.isOnDeviceRecognitionAvailable = async (o) => { asked.push(o.preferLegacyRecognizer); return { available: true }; };
+  let opts = null; N.start = async (o) => { opts = o; };
+  let sid = 0;
+  const run = async (speak) => {
+    S.start(h, "de-AT", ["Ausdehnungsgefäß", "Umwälzpumpe"]); grant(); await tick(); await tick(); await tick();
+    sid++; L.listeningState({ status: "started", sessionId: sid });
+    if (speak) L.partialResults({ matches: ["Ausdehnungsgefäß getauscht"] });
+    S._t0 -= 5000; // länger als 4 s
+    L.listeningState({ status: "stopped", sessionId: sid });
+  };
+  await run(true);
+  assert.equal(opts.useOnDeviceRecognition, true); assert.equal(opts.preferLegacyRecognizer, false);
+  assert.deepEqual(opts.contextualStrings, ["Ausdehnungsgefäß", "Umwälzpumpe"]);
+  await run(false); assert.equal(S.legacyOnly(), false); // ein leeres Diktat: noch nicht umstellen (vielleicht nichts gesagt)
+  await run(false); assert.equal(S.legacyOnly(), true);
+  await run(true);
+  assert.equal(opts.preferLegacyRecognizer, true); assert.equal(asked[asked.length - 1], true);
+  delete global.localStorage;
+});
