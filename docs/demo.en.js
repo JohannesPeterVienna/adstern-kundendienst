@@ -28,3 +28,31 @@
     },
   ];
 };
+// Beispiele aus Build 1/2, die es nicht mehr gibt: nur zum Erkennen unberührter Altbestände beim Update
+(window.DEMOS_OLD = window.DEMOS_OLD || {}).en = function () {
+  const d = new Date();
+  const at = (h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x.toISOString(); };
+  return [
+    {
+      id: "demo-3", demo: true, kind: "reparatur", scheduled: at(13, 30),
+      customer: { name: "Barker Ltd, 2nd floor office", address: "9 Park Row, Leeds LS1 5HD", phone: "+44 113 000 0003", email: "office@barker.example.com" },
+      asset: { component: "boiler", label: "Unvented cylinder 120 l", maker: "Megaflo", year: "2009",
+        history: [{ date: "2023-03-07", kind: "reparatur", text: "Anode replaced, cylinder descaled." }] },
+      issue: "Pressure relief valve dripping constantly.",
+    },
+    {
+      id: "demo-4", demo: true, kind: "reparatur", scheduled: at(15, 0),
+      customer: { name: "Kendal Lettings, Flat 7", address: "21 Cross Street, York YO1 7AB", phone: "+44 1904 000004" },
+      asset: { component: "spuelkasten", label: "Concealed WC cistern", maker: "Geberit Sigma", year: "2012",
+        history: [{ date: "2024-06-03", kind: "reparatur", text: "Fill valve replaced, cistern descaled." }] },
+      issue: "Toilet keeps running. Tenant is home from 2 pm.",
+    },
+    {
+      id: "demo-5", demo: true, kind: "wartung", scheduled: at(16, 30),
+      customer: { name: "Dr Ahmed, Surgery", address: "88 Otley Road, Leeds LS16 5AA", phone: "+44 113 000 0005" },
+      asset: { component: "klima", label: "Split air con unit", maker: "Mitsubishi Electric", year: "2019",
+        history: [{ date: "2025-05-12", kind: "wartung", text: "Filters cleaned, condensate drain cleared." }] },
+      issue: "Annual service. Indoor unit in the treatment room drips slightly.",
+    },
+  ];
+};

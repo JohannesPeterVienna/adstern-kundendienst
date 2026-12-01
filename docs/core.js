@@ -520,16 +520,22 @@
     // Neuer Abschnitt = Text schrumpft auf weniger als die Hälfte, oder er wird kürzer und beginnt mit einem anderen Wort.
     // Eine bloße Korrektur durch Apple ändert einzelne Wörter, halbiert den Text aber nicht.
     _iosText(cur, restarting) {
-      const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+      const words = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
       const join = (a, b) => [a, b].filter(Boolean).join(" ");
       if (restarting) { this._done = join(this._done, cur || this._seg); this._seg = ""; return this._done; }
       if (!cur) return join(this._done, this._seg);
-      const p = norm(this._seg || ""), c = norm(cur);
-      if (p && c) {
-        const w1 = (x) => x.split(" ")[0];
-        const shrunk = c.length < p.length * 0.5 && p.split(" ").length >= 2;
-        const other = c.length < p.length && w1(c) !== w1(p) && !w1(p).startsWith(w1(c)) && !w1(c).startsWith(w1(p));
-        if (shrunk || other) this._done = join(this._done, this._seg);
+      const p = words(this._seg || ""), c = words(cur);
+      if (p.length && c.length) {
+        // Wörter gelten als gleich, wenn eines mit dem anderen beginnt (Ventil/Ventile, 28/F28 nicht) – Apple korrigiert oft nur Endungen
+        const same = (x, y) => x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x)));
+        const pool = p.slice(); let hit = 0;
+        c.forEach((w) => { const i = pool.findIndex((x) => same(x, w)); if (i >= 0) { hit++; pool.splice(i, 1); } });
+        // Fortsetzung oder Korrektur: der bisherige Text steckt großteils im neuen (er wächst), der neue großteils im bisherigen
+        // (Apple bessert nach), oder beide beginnen gleich (z. B. „Druck eins Komma vier bar“ → „Druck 1,4 bar“).
+        // Neuer Abschnitt: kaum gemeinsame Wörter und anderer Anfang, oder der Text fällt von mindestens drei Wörtern
+        // auf weniger als die Hälfte (Apple beginnt nach der Pause von vorn)
+        const fresh = (hit / c.length < 0.6 && hit / p.length < 0.6 && !same(c[0], p[0])) || (p.length >= 3 && c.length * 2 < p.length);
+        if (fresh) this._done = join(this._done, this._seg);
       }
       this._seg = cur;
       return join(this._done, this._seg);
@@ -565,7 +571,9 @@
           if (my !== this._try) return;
           if (p && p.speechRecognition && p.speechRecognition !== "granted") { if (this._active) { this._active = false; handlers.error("not_granted"); } return; }
           if (!mine()) return; // schon wieder losgelassen
-          if (this._ptt && N.setPTTState) N.setPTTState({ held: true }).catch(() => {});
+          // Halten-Zustand erst sicher setzen (löscht im Plugin alte Teilergebnisse), dann starten
+          return (this._ptt && N.setPTTState ? N.setPTTState({ held: true }).catch(() => {}) : Promise.resolve()).then(() => {
+          if (!mine()) return;
           // iPhone: wenn die Sprache auf dem Gerät erkannt werden kann, dort erkennen (kein Ton an Apple, geht auch ohne Netz)
           if (android || !N.isOnDeviceRecognitionAvailable) return N.start(opts);
           const key = opts.language;
@@ -576,6 +584,7 @@
             if (!mine()) return;
             if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = true; }
             return N.start(opts);
+          });
           });
         }).catch((err) => {
           // stop() während „Mikrofon startet…“ lehnt den Start ab: das ist kein Fehler

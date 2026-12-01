@@ -151,7 +151,7 @@
   function nativeBack() {
     const AppP = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (!AppP) return;
-    AppP.addListener("pause", () => { stopListening(); save(); saveWork(); });
+    AppP.addListener("pause", () => { const heard = S.listen && S.listen.target === "draft" ? S.partial : ""; stopListening(); save(); saveWork(heard); });
     AppP.addListener("backButton", () => {
       if (S.listen) { stopListening(); return; }
       if (S.sheet) { A.closesheet(null); return; }
@@ -170,8 +170,9 @@
     });
   }
   // Angefangene Eingabe (Eintrag oder neuer Einsatz) beim Wechsel in den Hintergrund sichern: beendet das System die App, kommt sie beim nächsten Start wieder
-  function saveWork() {
-    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.jobId, draft: Object.assign({}, S.draft, { rev: null }) }
+  // heard: bis eben gesprochener Text, der wegen des Wechsels noch nicht im Entwurf steht (sein Endergebnis kommt evtl. nicht mehr an)
+  function saveWork(heard) {
+    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.jobId, draft: Object.assign({}, S.draft, { rev: null }, heard ? { text: (S.draft.text.trim() + " " + heard).trim() } : {}) }
       : S.newJob && S.view === "newjob" ? { at: Date.now(), newJob: S.newJob } : null;
     return Store.set("work", w);
   }
@@ -349,18 +350,39 @@
         more(T("Noch offen von früher"), earlier, true) + more(T("Später geplant"), later, false) + more(T("Frühere Berichte"), archive, false) +
         openList() +
         '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>",
-      dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Erfassen")) + " · " + esc(next.customer.name) + "</button>" : "",
+      dock: next ? '<button class="btn primary xl" data-a="capture" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Erfassen")) + " · " + esc(next.customer.name) + (next.demo ? " (" + esc(T("Beispiel")) + ")" : "") + "</button>" : "",
       tabs: "today",
     };
   }
 
+  // ein Beispiel gilt als benutzt, sobald darin etwas erfasst, gestempelt, geprüft, unterschrieben oder abgeschlossen wurde
+  const demoUsed = (j) => !!((j.entries || []).length || j.departedAt || j.arrivedAt || j.leftAt || j.closedAt || j.signature || j.absent || j.checklist || (j.asset && j.asset.photo) ||
+    S.outbox.some((m) => m.jobId === j.id));
+  // Beispiele löschen; keep: benutzte Beispiele bleiben als eigene Einsätze (ohne Beispiel-Kennzeichen)
+  async function delDemos(keep) {
+    const old = { jobs: S.jobs, outbox: S.outbox, settings: S.settings };
+    const demos = S.jobs.filter((j) => j.demo), kept = keep ? demos.filter(demoUsed) : [];
+    const ids = new Set(demos.filter((j) => !kept.includes(j)).map((j) => j.id));
+    S.confirmDemos = false;
+    S.jobs = S.jobs.filter((j) => !ids.has(j.id)).map((j) => kept.includes(j) ? Object.assign({}, j, { demo: false }) : j);
+    S.outbox = S.outbox.filter((m) => !ids.has(m.jobId));
+    S.settings = Object.assign({}, S.settings, { demosOff: true });
+    if (!(await save())) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
+    const w = await Store.get("work", null); if (w && ids.has(w.jobId)) await Store.set("work", null);
+    if (ids.has(S.jobId)) Object.assign(S, { jobId: null, draft: null });
+    go("today"); toast(kept.length ? T("Beispiele gelöscht, {n} bearbeitete als eigene Einsätze behalten.", { n: kept.length }) : T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
+  }
   // Hinweis, solange Beispiel-Einsätze da sind: klar als Beispiele erkennbar und mit zwei Tipps weg
   function demoCard() {
     const n = S.jobs.filter((j) => j.demo).length; if (!n) return "";
     return '<section class="card democard" aria-label="' + esc(T("Beispiele")) + '"><p style="margin:0"><b>' + esc(T("{n} Beispiel-Einsätze zum Ausprobieren.", { n })) + "</b> " +
       esc(T("Vor dem ersten echten Kunden die Beispiele löschen. Eigene Einsätze bleiben.")) + "</p>" +
       (S.confirmDemos
-        ? '<div class="row"><button class="btn" data-a="demos0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="demos2">' + ic("trash") + esc(T("Ja, Beispiele löschen")) + "</button></div>"
+        ? (() => { const used = S.jobs.filter((j) => j.demo && demoUsed(j)).length;
+            return (used ? '<p class="small" style="margin:0">' + esc(T("In {n} Beispielen wurde schon etwas erfasst. Das wird mitgelöscht, auch Berichte und Nachrichten dazu im Postausgang. Wer darin schon echte Arbeit hat: „Bearbeitete behalten“.", { n: used })) + "</p>" : "") +
+              '<div class="row"><button class="btn" data-a="demos0">' + esc(T("Abbrechen")) + "</button>" +
+              (used ? '<button class="btn" data-a="demoskeep">' + esc(T("Bearbeitete behalten")) + "</button>" : "") +
+              '<button class="btn primary" data-a="demos2">' + ic("trash") + esc(used ? T("Alle löschen") : T("Ja, Beispiele löschen")) + "</button></div>"; })()
         : '<button class="btn block" data-a="demos1">' + ic("trash") + esc(T("Beispiele löschen")) + "</button>") + "</section>";
   }
 
@@ -370,7 +392,7 @@
     if (!types.length) return "";
     const tr = tradeOf(j);
     return '<section class="quickcard"' + mkStyle(tr) + ' aria-label="' + esc(T("Schnell erfassen")) + '"><div class="section-head"><h3>' + esc(T("Schnell erfassen")) + "</h3>" +
-      '<button class="linkbtn" data-a="open" data-id="' + esc(j.id) + '">' + mkIcon(tr) + "<span>" + esc(j.customer.name) + "</span>" + ic("chev") + "</button></div>" +
+      '<button class="linkbtn" data-a="open" data-id="' + esc(j.id) + '">' + mkIcon(tr) + "<span>" + esc(j.customer.name) + "</span>" + (j.demo ? '<span class="pill demo">' + esc(T("Beispiel")) + "</span>" : "") + ic("chev") + "</button></div>" +
       '<div class="quick">' + types.map((t) => '<button class="qt' + toneCls(t) + '" data-a="capture" data-id="' + esc(j.id) + '" data-type="' + esc(t.id) + '">' + ic(t.icon) + "<b>" + esc(t.label) + "</b></button>").join("") + "</div></section>";
   }
 
@@ -463,7 +485,7 @@
     const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(j.customer.address);
     const tr = tradeOf(j);
     return {
-      top: '<button class="iconbtn" data-a="home" aria-label="' + esc(T("Zurück")) + '">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
+      top: '<button class="iconbtn" data-a="home" aria-label="' + esc(T("Zurück")) + '">' + ic("back") + '</button><div class="title"><h1>' + esc(j.customer.name) + '</h1><div class="sub">' + (j.demo ? esc(T("Beispiel")) + " · " : "") + esc(k.label) + " · " + tFmt(j.scheduled) + "</div></div>" + syncPill(),
       main:
         (j.closedAt ? docsCard(j) : "") +
         '<section class="card"><div class="pills">' + kindPill(k) + (j.closedAt ? '<span class="pill ok">' + ic("check") + esc(T("fertig")) + "</span>" : "") + '</div><dl class="kv"><dt>' + esc(T("Adresse")) + "</dt><dd>" + esc(j.customer.address) + "</dd><dt>" + esc(T("Telefon")) + "</dt><dd class=\"num\">" + esc(j.customer.phone || "–") + "</dd>" + (j.customer.email ? "<dt>" + esc(T("E-Mail")) + "</dt><dd>" + esc(j.customer.email) + "</dd>" : "") + "<dt>" + esc(T("Anliegen")) + "</dt><dd>" + esc(j.issue || "–") + "</dd></dl>" +
@@ -870,7 +892,7 @@
           '<div class="row"><button class="btn" data-a="import0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="import2">' + esc(T("Ja, einspielen")) + "</button></div>"
           : '<button class="btn ghost" data-a="import1">' + ic("tray") + esc(T("Sicherung einspielen")) + "</button>") + "</section>" +
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset
-          ? "<p>" + esc(T("Alle Einsätze, Einträge, Fotos, eigenen Listen, gelernten Wörter und Einstellungen auf diesem Gerät löschen? Sprache und Anzeige bleiben.")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
+          ? "<p>" + esc(T("Alle Einsätze, Einträge, Fotos, Nachrichten im Postausgang, Entwürfe, eigenen Listen, gelernten Wörter und Einstellungen auf diesem Gerät löschen? Sprache und Anzeige bleiben.")) + '</p><div class="row"><button class="btn" data-a="reset0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="reset2">' + esc(T("Ja, alles löschen")) + "</button></div>"
           : (S.jobs.some((j) => j.demo) ? "" : '<button class="btn ghost" data-a="demosload">' + ic("plus") + esc(T("Beispiel-Einsätze laden")) + "</button>") +
             '<button class="btn" data-a="reset1">' + ic("trash") + esc(T("Alles löschen")) + "</button>") + "</section>" +
         legalCard() +
@@ -1819,16 +1841,8 @@
     extimport: () => { importInput.click(); },
     demos1: () => { S.confirmDemos = true; render(); },
     demos0: () => { S.confirmDemos = false; render(); },
-    demos2: async () => {
-      const old = { jobs: S.jobs, outbox: S.outbox, settings: S.settings };
-      const ids = new Set(S.jobs.filter((j) => j.demo).map((j) => j.id));
-      S.confirmDemos = false;
-      S.jobs = S.jobs.filter((j) => !ids.has(j.id)); S.outbox = S.outbox.filter((m) => !ids.has(m.jobId));
-      S.settings = Object.assign({}, S.settings, { demosOff: true });
-      if (!(await save())) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
-      if (ids.has(S.jobId)) Object.assign(S, { jobId: null, draft: null });
-      go("today"); toast(T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
-    },
+    demos2: (el) => delDemos(false),
+    demoskeep: (el) => delDemos(true),
     demosload: async () => {
       const old = { jobs: S.jobs, settings: S.settings };
       S.jobs = S.jobs.concat(seed().filter((f) => !S.jobs.some((j) => j.id === f.id)));
@@ -1848,6 +1862,7 @@
       S.settings = { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: old.settings.theme || "auto", testCond: "normal", lang: old.settings.lang, demosOff: true };
       if (!(await save())) { Object.assign(S, old); applyExt(); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
       Object.assign(S, { draft: null, newJob: null, plate: null, importData: null, jobId: null, extNew: { article: "", articleUnit: "", place: "" } });
+      await Store.set("work", null);
       const filesOk = await clearFiles(true);
       go("today"); toast(filesOk ? T("Alles gelöscht. Jetzt den ersten eigenen Einsatz anlegen.") : T("Daten gelöscht. Einige Dateien zum Teilen ließen sich nicht entfernen; die App versucht es beim nächsten Start wieder."));
     },
@@ -2085,7 +2100,13 @@
       if (!j.customer.email && f.customer.email) j.customer.email = f.customer.email;
     });
     // seit Build 3 nur noch drei Beispiele: unberührte ältere Beispiele (ohne Eintrag, nicht begonnen) fallen weg
-    S.jobs = S.jobs.filter((j) => !j.demo || fresh.some((x) => x.id === j.id) || j.entries.length || j.arrivedAt || j.closedAt);
+    {
+      const olds = Object.values(window.DEMOS_OLD || {}).flatMap((f) => f());
+      const w = await Store.get("work", null), ref = new Set(S.outbox.map((m) => m.jobId).concat(w && w.jobId ? [w.jobId] : []));
+      const plain = (j) => JSON.stringify(Object.assign({}, j, { scheduled: null, entries: (j.entries || []).length }));
+      const gone = (j) => j.demo && !fresh.some((x) => x.id === j.id) && !ref.has(j.id) && olds.some((o) => o.id === j.id && plain(j) === plain(Object.assign({ entries: [] }, o)));
+      if (S.jobs.some(gone)) S.jobs = S.jobs.filter((j) => !gone(j));
+    }
     if (S.jobs.some((j) => j.demo) && !S.settings.demosOff) fresh.forEach((f) => { if (!S.jobs.some((j) => j.id === f.id)) S.jobs.push(Object.assign({ entries: [] }, f)); });
     // Beispiel-Einsätze auf heute ziehen, damit „Heute“ nie leer ist
     const today = new Date().toDateString();

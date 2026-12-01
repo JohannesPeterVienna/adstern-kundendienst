@@ -147,3 +147,18 @@ test("iPhone: neuer Abschnitt mit gleichem Anfangswort und Neustart nach Apples 
   t.S.stop(); t.L.listeningState({ status: "stopped", sessionId: 1 });
   assert.deepEqual(t.out.finals, ["Therme gereinigt und Brenner geprüft Therme läuft wieder Arbeitszeit eine Stunde"]);
 });
+
+test("iPhone-Heuristik: Fortsetzung, Korrektur und neuer Abschnitt (Fälle aus Konsortium Lauf 4)", async () => {
+  const run = async (seq) => {
+    const t = await setup("ios"); t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
+    t.L.listeningState({ status: "started", sessionId: 1 });
+    seq.forEach((m) => t.L.partialResults({ matches: [m] }));
+    t.S.stop(); t.L.listeningState({ status: "stopped", sessionId: 1 });
+    return t.out.finals[0];
+  };
+  assert.equal(await run(["Der Druck ist stabil", "Druck ist stabil"]), "Druck ist stabil"); // Apple bessert nach
+  assert.equal(await run(["Gas", "Gasdruck 20 mbar"]), "Gasdruck 20 mbar"); // wächst um mehrere Wörter
+  assert.equal(await run(["Druck eins Komma vier bar", "Druck 1,4 bar"]), "Druck 1,4 bar"); // Zahl umgeschrieben
+  assert.equal(await run(["Druck", "Ventil ersetzt"]), "Druck Ventil ersetzt"); // neuer, längerer Abschnitt
+  assert.equal(await run(["Ventil ersetzt", "Dichtung neu"]), "Ventil ersetzt Dichtung neu");
+});

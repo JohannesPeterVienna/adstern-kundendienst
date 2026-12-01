@@ -95,3 +95,21 @@ Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf3/`. Ums
 | 3.22 | Gerätetest bis zum Empfänger | Codex | übernommen | Android-Emulator und iOS-Simulator, Ergebnis in STAND.md |
 
 Ergebnis: alle Blocker behoben oder begründet abgelehnt. Tests 70/70; Browser-Tests (Update, Fehlerfälle, PDF-Entwurf, Sprachwechsel) ohne Fehler.
+
+## Lauf 4 – Build 3 nach Johannes' iPhone-Test, Stand 9e7d7d8 (01.12.2026)
+Anlass: Rückmeldung zu Build 2 auf iPhone 13 Pro Max (Überdeckung, Diktat mit Pausen, zu viele Vorlagen). Prüfgegenstand: Diff c9de90c..9e7d7d8 plus iOS-Quelltext des Sprach-Plugins.
+Codex (read-only, 72/72 Tests, Diktatfälle mit der echten Funktion nachgespielt): 3 Blocker, 4 „sollte“, 1 „kann“. DeepSeek (deepseek-chat): Einwände zu (a) und (b), (c) weitgehend erfüllt. Gemini: nicht verfügbar (Kontingent bis ca. 4.12.2026).
+Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf4/`.
+
+| # | Befund | Wer | Entscheidung | Umsetzung |
+|---|---|---|---|---|
+| 4.1 | Startfilter entfernt bearbeitete Alt-Beispiele (z. B. nur „Losgefahren“) und damit evtl. einen wiederherstellbaren Entwurf | Codex | übernommen | entfernt wird nur, was genau dem alten Beispiel (Build 1/2, DE und EN) entspricht und auf das weder Entwurf noch Postausgang zeigt; Browser-Test mit „nur Abfahrt“ |
+| 4.2 | „Beispiele löschen“ löscht auch darin begonnene echte Arbeit samt Nachrichten | Codex | übernommen | Rückfrage nennt die Zahl benutzter Beispiele; Wahl „Bearbeitete behalten“ (werden eigene Einsätze) oder „Alle löschen“; Entwurf eines gelöschten Beispiels wird mit geräumt |
+| 4.3 | iPhone-Heuristik verdoppelt Korrekturen bzw. verliert kurze Abschnitte | Codex, DeepSeek | übernommen | Entscheidung über Wortüberdeckung in beide Richtungen und gleichen Anfang statt Anfangswort/Länge; Fälle aus dem Bericht als Test (Korrektur, Wachsen um mehrere Wörter, Zahl umgeschrieben, neuer längerer Abschnitt). Grenze bleibt: ohne Zeitangaben des Plugins kann ein neuer Abschnitt, der mit denselben Wörtern beginnt, als Korrektur gelten – Gerätetest durch Johannes |
+| 4.4 | Untere Leiste überlagert beim Scrollen weiter Inhalt | Codex | teilweise | Leiste ist jetzt deckend mit Trennlinie, Inhalt lässt sich vollständig darüber schieben; eigener Scrollbereich nur für `main` wäre ein Umbau → nach Rückmeldung von Johannes |
+| 4.5 | Wechsel in den Hintergrund während des Diktats: zuletzt gesprochener Teil fehlt im gesicherten Entwurf | Codex | übernommen | der gerade gehörte Text wird beim Sichern an den Entwurf angehängt |
+| 4.6 | `setPTTState` nicht abgewartet | Codex | übernommen | Start erst nach gesetztem Halten-Zustand, Versuch wird danach erneut geprüft |
+| 4.7 | „Alles löschen“ lässt gespeicherten Entwurf stehen, Bestätigung nennt Postausgang/Entwürfe nicht | Codex | übernommen | gespeicherter Entwurf wird geleert; Text nennt Postausgang und Entwürfe |
+| 4.8 | Kennzeichen „Beispiel“ fehlt in Schnellkachel, Erfassen-Taste und Einsatzkopf | Codex, DeepSeek | übernommen | überall ergänzt |
+| 4.9 | Safe-Area doppelt verrechnet (Padding an `#app` plus `top` der klebenden Kopfzeile) | DeepSeek | abgelehnt | `top` eines sticky-Elements bezieht sich auf den Sichtbereich, das Padding verschiebt nur die Ausgangslage; mit beiden steht die Kopfzeile am Start und beim Scrollen gleich unter der Statusleiste. Nachgestellt mit 47 px Einzug (Bildschirmfotos vorher/nachher); Codex bestätigt |
+| 4.10 | Zwei Tipps zum Löschen sind zu viel Reibung | DeepSeek | abgelehnt | eine Rückfrage bleibt, weil darin begonnene Arbeit stecken kann (4.2) |
