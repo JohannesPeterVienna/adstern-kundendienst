@@ -150,3 +150,18 @@ Codex: 4c.3, 4c.4, Startfilter, Diktatstart und Pause bestätigt; Rest-Befunde z
 | 4d.3 | Sicherung verwirft Korrekturen aus „Prüfen“ | übernommen | Prüfstand wird mitgesichert; hat sich der Text geändert, verlangt Speichern ohnehin eine neue Prüfung |
 | 4d.4 | Gesicherte Kopie zu früh/zu spät gelöscht | übernommen | Kopie bleibt bis zum Speichern; Eintrag bzw. neuer Einsatz und das Löschen der Kopie in derselben Transaktion |
 | 4d.5 | iOS-Diktat am Gerät prüfen; Web-Dateien vor dem Build synchronisieren | übernommen | Build-Skript synchronisiert (`cap sync`) vor jedem Build; Diktat-Prüffälle gehen an Johannes |
+
+## Lauf 5 – Build 4 (Johannes' Rückmeldungen 01.12.), Stand d0b297b (01.12.2026)
+Codex: drei Blocker, vier „Sollte“, zwei „Kann“; 75/75 Tests. **Gemini: nicht verfügbar** (Kontingent des Abos erschöpft, „Resets in 164h“). **DeepSeek: nicht verfügbar** („Insufficient Balance“, Guthaben leer – Aufladen kostet Geld, nur mit Johannes' Ja). Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5/`.
+
+| # | Befund | Entscheidung | Umsetzung |
+|---|---|---|---|
+| 5.1 | Doppeltipp: zweiter Tipp trifft „Fertig“ (bzw. „Foto“) an derselben Stelle, Diktat endet sofort, leere Prüfung und leerer Eintrag möglich | übernommen | „Fertig“ und „Foto“ ignorieren Tipps in den ersten 1,5 s eines Diktats; nach dem Stopp nur dann Prüfung, wenn Text, Foto oder Ton da ist; Speichern weist einen Eintrag ganz ohne Inhalt ab. Browser-Test flow10 |
+| 5.2 | iOS 26: „Fertig“ während Apple das Sprachmodell lädt – Mikrofon geht danach trotzdem an | übernommen | Plugin-Patch (`scripts/patch-plugins.js`, läuft bei jedem `npm install`): die Sitzung merkt sich den Stopp und öffnet das Mikrofon danach nicht mehr. Gerätetest bei Johannes |
+| 5.3 | iOS 26: verworfene Hypothese („Gasdruck fünfzehn Millibar“ → „Vordruck“) bleibt im Bericht | übernommen | Neue Erkennung: laufender Abschnitt wird bei jeder Hypothese ersetzt, nur von Apple abgeschlossene Abschnitte werden übernommen; die Raten-Regel gilt nur noch für die bisherige Erkennung. Test mit genau diesem Fall |
+| 5.4 | Halten nicht an den Finger gebunden, `pointercancel` fehlt | übernommen | Finger-ID wird gemerkt, nur dessen Loslassen/Abbruch zählt; Abbruch behandelt wie Loslassen |
+| 5.5 | Apples Schlussresultat kann nach 3 s noch fehlen | zurückgestellt | Die 3-s-Grenze ist nur die Notbremse, falls kein „stopped“ kommt; Normalfall wartet auf das Plugin. Am Gerät prüfen; bei fehlenden Schlusswörtern Grenze erhöhen |
+| 5.6 | Leerlauf-Zähler misst auf iOS < 26 die bisherige Erkennung | übernommen | „neu“ gilt nur ab iOS 26 (Systemversion), auf älteren Geräten zählt nichts |
+| 5.7 | Foto während des Diktats beendet es unerwartet | übernommen | Foto beendet das Diktat erst sauber (Text bleibt), öffnet dann die Kamera |
+| 5.8 | Kamera-Knopf auf „Heute“ ohne Kundennamen für VoiceOver/TalkBack | übernommen | Bezeichnung „Foto aufnehmen · Kunde“ |
+| 5.9 | Update von Build 3, Fachwörter | zur Kenntnis | kein Löschpfad; Wirkung der Fachwörter am Gerät prüfen |

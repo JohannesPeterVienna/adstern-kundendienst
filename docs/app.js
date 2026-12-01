@@ -202,7 +202,11 @@
 
   /* ---------- Sprache ---------- */
   // „Weiter“ während des Diktats: erst den letzten erkannten Text abwarten, dann prüfen
-  function afterListen() { if (S.reviewAfter) { S.reviewAfter = false; if (S.view === "capture" && S.draft) setTimeout(() => A.review(), 0); } }
+  // nur prüfen, wenn es etwas zu prüfen gibt (sonst bleibt die Erfassung offen)
+  function afterListen() { if (S.reviewAfter) { S.reviewAfter = false; if (S.view === "capture" && S.draft && hasContent(S.draft)) setTimeout(() => A.review(), 0); } }
+  const hasContent = (d) => !!(d && (d.text.trim() || d.photos.length || (d.audio || []).length));
+  // eben erst gestartet: ein zweiter Tipp (Doppeltipp, Handschuh) auf eine andere Taste an derselben Stelle zählt nicht
+  const justStarted = () => !!S.listen && Date.now() - S.listen.t0 < 1500;
   function startListening(target) {
     if (!Speech.available()) return false;
     S.listen = { target, t0: Date.now(), state: "starting" };
@@ -381,7 +385,7 @@
         (all.length ? '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>" : ""),
       // ein Tipp startet gleich, was gewählt ist: Sprechen oder Foto (Johannes 01.12.)
       dock: next ? '<button class="btn primary xl" data-a="capture" data-start="talk" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Sprechen")) + " · " + esc(next.customer.name) + (next.demo ? " (" + esc(T("Beispiel")) + ")" : "") + "</button>" +
-        '<button class="btn water xl sq" data-a="capture" data-start="photo" data-id="' + esc(next.id) + '" aria-label="' + esc(T("Foto aufnehmen")) + '">' + ic("camera") + "</button>" : "",
+        '<button class="btn water xl sq" data-a="capture" data-start="photo" data-id="' + esc(next.id) + '" aria-label="' + esc(T("Foto aufnehmen") + " · " + next.customer.name) + '">' + ic("camera") + "</button>" : "",
       tabs: "today",
     };
   }
@@ -1550,7 +1554,12 @@
       else if (el.dataset.start === "photo") pickPhoto("draft");
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
-    photo: () => pickPhoto("draft"),
+    photo: () => {
+      if (justStarted()) return;
+      // während des Diktats: erst sauber beenden (der Text bleibt), dann die Kamera
+      if (S.listen && S.listen.target === "draft") { stopListening(); setTimeout(() => pickPhoto("draft"), 350); return; }
+      pickPhoto("draft");
+    },
     gallery: () => pickPhoto("draft", true),
     assetphoto: () => pickPhoto("asset"),
     plate: () => {
@@ -1580,7 +1589,9 @@
     backcapture: () => go("capture"),
     review: () => {
       const d = S.draft;
+      if (justStarted()) return;
       if (S.listen && S.listen.target === "draft") { S.reviewAfter = true; stopListening(); return; }
+      if (!hasContent(d)) { updateDock(); return; }
       // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen
       if (!(d.rev && d.revFor === d.text + "\u0000" + d.type)) {
         const ex = readDraft(d);
@@ -1671,6 +1682,8 @@
       // nach der Prüfung kam noch Text dazu (spätes Diktat): erst neu prüfen, sonst passen Text und Felder nicht zusammen
       if (!r || d.revFor !== d.text + "\u0000" + d.type) { A.review(); toast(T("Der Text hat sich noch geändert. Bitte die Angaben nochmal prüfen.")); return; }
       const outBefore = S.outbox.slice(), firstArrive = !j.arrivedAt, useBefore = JSON.stringify(S.usage);
+      const anyField = r && (r.component || (r.materials || []).length || (r.fields || []).some((f) => f && f.value != null && String(f.value).trim()));
+      if (!hasContent(d) && !anyField) { toast(T("Noch nichts erfasst. Bitte sprechen, schreiben oder ein Foto aufnehmen.")); go("capture"); return; }
       const miss = missingReq(d);
       if (miss.length) {
         const lab = (k) => (k === "material" ? T("Material") : fieldDef(k).label);
@@ -2073,16 +2086,18 @@
       if (ta) { ta.focus(); toast(T("Mikrofon-Taste der Tastatur antippen und reden.")); }
       return;
     }
-    b.dataset.skipup = ""; S.listen.hold = true; // nur ein Diktat, das mit Drücken der Taste begann, endet beim Loslassen
+    b.dataset.skipup = ""; S.listen.hold = true; S.listen.pid = ev.pointerId; // nur ein Diktat, das mit Drücken der Taste begann, endet beim Loslassen
   });
-  document.addEventListener("pointerup", (ev) => {
-    const b = ev.target.closest("[data-talk]");
+  const talkUp = (ev) => {
+    const b = ev.target.closest && ev.target.closest("[data-talk]");
     if (!S.listen) return;
     if (b && b.dataset.skipup === "1") { b.dataset.skipup = ""; return; }
-    // ein Tipp irgendwo sonst (Text, Blättern, Foto) beendet ein laufendes Diktat nicht
-    if (!S.listen.hold) return;
+    // ein Tipp irgendwo sonst (Text, Blättern, Foto) beendet ein laufendes Diktat nicht; nur der Finger, der die Taste hält, zählt
+    // (pointercancel genauso: bricht das System ein langes Halten ab, endet das Diktat, statt unbemerkt weiterzulaufen)
+    if (!S.listen.hold || ev.pointerId !== S.listen.pid) return;
     if (Date.now() - S.listen.t0 > 650) stopListening(); else S.listen.hold = false; // kurz getippt: läuft weiter, bis „Fertig“ oder erneut tippen
-  });
+  };
+  document.addEventListener("pointerup", talkUp); document.addEventListener("pointercancel", talkUp);
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && S.markup) { S.markup = null; render(); return; }
     if (ev.key === "Escape" && S.viewer) { S.viewer = null; render(); return; }

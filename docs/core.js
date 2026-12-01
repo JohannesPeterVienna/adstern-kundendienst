@@ -524,6 +524,9 @@
       const join = (a, b) => [a, b].filter(Boolean).join(" ");
       if (restarting) { this._done = join(this._done, cur || this._seg); this._seg = ""; return this._done; }
       if (!cur) return join(this._done, this._seg);
+      // neue Apple-Erkennung (iOS 26): sie meldet den laufenden Abschnitt immer ganz und schließt ihn selbst ab (isRestarting).
+      // Darum hier nur ersetzen, nie raten: eine verworfene Hypothese („15 Millibar“ → „Vordruck“) darf nicht im Bericht bleiben
+      if (this._modern) { this._seg = cur; return join(this._done, this._seg); }
       const p = words(this._seg || ""), c = words(cur);
       if (p.length && c.length) {
         // Wörter gelten als gleich, wenn eines mit dem anderen beginnt (Ventil/Ventile, 28/F28 nicht) – Apple korrigiert oft nur Endungen
@@ -598,7 +601,9 @@
             if (on !== null) (this._ond = this._ond || {})[key] = on; // nur eine sichere Antwort merken
             if (!mine()) return;
             if (on) { opts.useOnDeviceRecognition = true; opts.preferLegacyRecognizer = legacy; }
-            this._modern = !!on && !legacy; this._heard = false; this._t0 = Date.now();
+            // die neue Erkennung gibt es erst ab iOS 26; davor meldet das Plugin die bisherige (andere Ergebnisfolge, siehe _iosText)
+            const iosMajor = +((navigator.userAgent.match(/OS (\d+)_/) || [])[1] || 0);
+            this._modern = !!on && !legacy && iosMajor >= 26; this._heard = false; this._t0 = Date.now();
             return N.start(opts);
           });
           });

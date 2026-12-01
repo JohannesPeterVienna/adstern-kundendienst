@@ -233,6 +233,7 @@
       "Noch kein Material erfasst.": "No parts recorded yet.",
       "Noch keine Messung.": "No measurements yet.",
       "Noch keine Messung. Einfach einen Eintrag erfassen.": "No measurements yet. Just record an entry.",
+      "Noch nichts erfasst. Bitte sprechen, schreiben oder ein Foto aufnehmen.": "Nothing captured yet. Please speak, type or take a photo.",
       "Noch nichts erfasst. Foto machen, draufreden, fertig.": "Nothing recorded yet. Take a photo, say what's up, done.",
       "Noch offen": "Still open",
       "Noch offen von früher": "Still open from earlier",

@@ -3,6 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Core } = require("./load");
 
+// Node hat ein eigenes navigator (nur lesbar): für die Tests ersetzen
+const setUA = (ua) => Object.defineProperty(globalThis, "navigator", { value: { userAgent: ua }, configurable: true, writable: true });
 function mockPlugin(platform) {
   const L = {}; const calls = { start: 0, ptt: [] };
   let perm = null;
@@ -16,7 +18,7 @@ function mockPlugin(platform) {
     isOnDeviceRecognitionAvailable: async () => ({ available: false }),
   };
   global.window.Capacitor = { isNativePlatform: () => true, getPlatform: () => platform, Plugins: { SpeechRecognition: N } };
-  global.navigator = { userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36" };
+  setUA("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36");
   return { N, L, calls, grant: () => perm({ speechRecognition: "granted" }) };
 }
 async function setup(platform) {
@@ -172,6 +174,7 @@ test("iPhone: scheitert das Setzen des Halten-Zustands, startet keine Erkennung 
 test("iPhone ab iOS 26: neue Apple-Erkennung am Gerät mit Fachwörtern; zwei leere Diktate → bisherige Erkennung", async () => {
   const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const { S, N, L, h, grant } = await setup("ios");
+  setUA("Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15");
   const asked = []; N.isOnDeviceRecognitionAvailable = async (o) => { asked.push(o.preferLegacyRecognizer); return { available: true }; };
   let opts = null; N.start = async (o) => { opts = o; };
   let sid = 0;
@@ -190,4 +193,27 @@ test("iPhone ab iOS 26: neue Apple-Erkennung am Gerät mit Fachwörtern; zwei le
   await run(true);
   assert.equal(opts.preferLegacyRecognizer, true); assert.equal(asked[asked.length - 1], true);
   delete global.localStorage;
+});
+
+// Konsortium Lauf 5: eine verworfene Hypothese der neuen Erkennung darf nicht im Bericht stehen bleiben
+const modernRun = async (osMajor, events) => {
+  const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const t = await setup("ios"); setUA("Mozilla/5.0 (iPhone; CPU iPhone OS " + osMajor + "_0 like Mac OS X)"); t.N.isOnDeviceRecognitionAvailable = async () => ({ available: true }); t.N.start = async () => {};
+  t.S.start(t.h, "de-AT"); t.grant(); await tick(); await tick(); await tick();
+  t.L.listeningState({ status: "started", sessionId: 1 });
+  events.forEach((e) => t.L.partialResults(e));
+  t.L.listeningState({ status: "stopped", sessionId: 1 });
+  delete global.localStorage;
+  return t.out.finals.join("").trim();
+};
+test("iOS 26: Apple korrigiert den laufenden Abschnitt – nur die letzte Fassung zählt, abgeschlossene Abschnitte bleiben", async () => {
+  const txt = await modernRun(26, [
+    { matches: ["Gasdruck fünfzehn Millibar"] }, { matches: ["Vordruck"] }, { matches: ["Vordruck"], isRestarting: true },
+    { matches: ["Ventil"] }, { matches: ["Ventil getauscht"] },
+  ]);
+  assert.equal(txt, "Vordruck Ventil getauscht");
+});
+test("iOS 18 (bisherige Erkennung): Neubeginn nach der Pause wird weiter erkannt und angehängt", async () => {
+  const txt = await modernRun(18, [{ matches: ["Kessel entlüftet und Druck geprüft"] }, { matches: ["Pumpe"] }, { matches: ["Pumpe läuft"] }]);
+  assert.equal(txt, "Kessel entlüftet und Druck geprüft Pumpe läuft");
 });
