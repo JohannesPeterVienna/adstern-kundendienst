@@ -1,0 +1,8 @@
+{
+  "name": "servicebericht-sprache-proxy",
+  "private": true,
+  "description": "Sprach-Proxy für die Cloud-Erkennung (Cloud Run, EU)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=22" }
+}
