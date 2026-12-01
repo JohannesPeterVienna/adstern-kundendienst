@@ -21,6 +21,11 @@ test("eindeutige Diktate werden übernommen", () => {
   assert.deepEqual(say("pruefdruck", "bar", "15 mbar"), { value: "15", unit: "mbar" });
   assert.equal(v("pruefdruck", "bar", "Prüfdruck nach zehn Minuten beträgt 2"), "2");
   assert.equal(v("vorlauf", "°C", "Vorlauf minus fünf Grad"), "-5");
+  assert.equal(v("vorlauf", "°C", "Vorlauf −5 Grad"), "-5");
+  assert.equal(v("vorlauf", "°C", "Vorlauf - 5 Grad"), "-5");
+  assert.equal(v("druckabfall", "bar", "Ein halbes Bar Druckabfall"), "0,5");
+  assert.equal(v("pruefdruck", "bar", "Prüfdruck auf Strang: 2 sechs bar"), "6");
+  assert.equal(v("vorlauf", "°C", "Vorlauf bei Kessel Nr. 1 55 Grad"), "55");
   assert.equal(v("vorlauf", "°C", "Vorlauf an Heizkreis 2 beträgt 55 Grad"), "55");
   assert.equal(v("pruefdruck", "bar", "Prüfdruck auf Strang 2 sechs bar"), "6");
   assert.equal(v("zeit", "Std.", "Es waren 2,5"), "2,5");
@@ -43,6 +48,9 @@ test("mehrdeutige Diktate lassen das Feld offen (kein falscher Wert)", () => {
     ["pruefdruck", "bar", "Prüfdruck zwischen 4 und 6 bar"], ["pruefzeit", "min", "Prüfdauer zwischen 30 und 45 Minuten"],
     ["pruefzeit", "min", "Prüfdauer 30 oder 45 Minuten"], ["pruefzeit", "min", "Prüfdauer eine Stunde oder 45 Minuten"],
     ["pruefdruck", "bar", "Prüfdruck auf Strang 2 am Vorlauf sechs bar"], ["druckabfall", "bar", "Kein Druckabfall bei sechs bar Prüfdruck"],
+    ["druckabfall", "bar", "Druck gehalten bei sechs bar"], ["vorlauf", "°C", "Störung F28, Vorlauf lässt sich nicht ablesen"],
+    ["pruefdruck", "bar", "Prüfdruck laut Manometer 600 kPa"], ["pruefdruck", "bar", "Prüfdruck nicht sechs bar, ich muss neu messen"],
+    ["pruefzeit", "min", "Prüfdauer dreiviertel Stunde oder anderthalb Stunden"],
   ]) assert.equal(v(k, u, txt), null, txt);
 });
 test("Text- und Auswahlfelder: ganzer Wert, Katalogwert nur bei genauem Treffer", () => {
@@ -52,6 +60,7 @@ test("Text- und Auswahlfelder: ganzer Wert, Katalogwert nur bei genauem Treffer"
   assert.equal(v("ergebnis", null, "Nicht dicht am Rücklauf"), "Nicht dicht am Rücklauf");
   assert.equal(v("ergebnis", null, "Leckage unter dem Vorlauf festgestellt"), "Leckage unter dem Vorlauf festgestellt");
   assert.equal(v("code", null, "Am Display steht F.28"), "F28");
+  assert.equal(sayDp("code", null, "Störcode war F28, jetzt steht F29 am Display").sure, false);
   const st = (txt) => (sayDp("ergebnis", null, txt).option || {}).status || null;
   assert.equal(st("nicht dicht"), "offen");
   for (const txt of ["Keine Leckage festgestellt", "Leckage wurde nicht festgestellt", "Jetzt dicht, vorher undicht am Rücklauf", "Keine weitere Leckage festgestellt"]) assert.equal(st(txt), null, txt);

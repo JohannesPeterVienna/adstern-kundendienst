@@ -748,7 +748,7 @@
   }
   // gesprochene Einheitswörter (Deutsch und Englisch) je Einheit; dazu die Wörter aus altUnits des Packs
   const UNIT_WORDS = { "°C": ["grad", "°c", "degrees", "degree"], "%": ["prozent", "%", "percent"], ppm: ["ppm"], min: ["min", "minute", "minuten", "minutes"],
-    bar: ["bar"], mbar: ["mbar", "millibar"], "Std.": ["std", "stunde", "stunden", "hours", "hour"], h: ["std", "stunde", "stunden", "hours", "hour"], kW: ["kw", "kilowatt"], l: ["liter", "litre", "litres"] };
+    bar: ["bar"], mbar: ["mbar", "millibar"], pa: ["pa", "pascal", "kpa", "kilopascal", "mpa", "psi", "°f", "fahrenheit"], "Std.": ["std", "stunde", "stunden", "hours", "hour"], h: ["std", "stunde", "stunden", "hours", "hour"], kW: ["kw", "kilowatt"], l: ["liter", "litre", "litres"] };
   const unitWords = (d) => d ? [].concat(UNIT_WORDS[d.unit] || (d.unit ? [d.unit.toLowerCase()] : []), ...(d.altUnits || []).map((u) => u.words || [u.unit.toLowerCase()])) : [];
   // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit. null = unklar (Feld bleibt zur Prüfung offen)
   const TIME_WORDS = ["woche", "wochen", "week", "weeks", "monat", "monate", "monaten", "month", "months", "s", "sek", "sekunde", "sekunden", "second", "seconds", "min", "minute", "minuten", "minutes", "std", "stunde", "stunden", "hour", "hours", "uhr", "tag", "tage", "tagen", "day", "days", "jahr", "jahre", "jahren", "year", "years"];
@@ -769,13 +769,13 @@
     const isField = (k) => !!FIELD_DEFS[k] || (P.measures || []).some((m) => m.key === k);
     const sraw = same ? String(same.raw || "").toLowerCase() : "", si = sraw ? t.indexOf(sraw) : -1;
     const otherField = otherLabels.some((l) => labelAt(t, l) >= 0) || ex.fields.some((x) => {
-      const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && isField(x.key) && /^\p{L}/u.test(raw) ? t.indexOf(raw) : -1;
+      const raw = String(x.raw || "").toLowerCase(), i = raw && x.key !== f.key && isField(x.key) && /^\p{L}/u.test(raw) ? labelAt(t, raw) : -1;
       return i >= 0 && !(si >= 0 && i < si + sraw.length && si < i + raw.length); });
     const unclearWords = UNCLEAR_RE.test(t);
     // Text- und Auswahlfeld: der ganze gesagte Wert (ohne den eigenen Feldnamen am Anfang). Katalogwert nur bei genauem Treffer
     // (Synonym → Katalogwert). Mit anderer Feldangabe im Satz: Text eintragen, Feld aber zur Prüfung offen lassen
     if (!md || (!md.unit && !FIELD_DEFS[f.key])) {
-      if (same && !(md && md.options)) return { value: same.value, unit: null, sure: !otherField };
+      if (same && !(md && md.options)) return { value: same.value, unit: null, sure: !otherField && ex.fields.filter((x) => x.key === f.key).length === 1 && !(f.key === "code" && CONTRAST_RE.test(t)) };
       const o = String(text).trim(), ol = o.toLowerCase();
       const v = (lab && ol.startsWith(lab) ? o.slice(lab.length) : o).replace(/^[\s:,.\-–]+/, "").replace(/^(?:ist|war|sind|waren|is|was)\s+/i, "").replace(/[\s.,;:\-–]+$/, "").trim() || o;
       const w = v.toLowerCase(), opt = ((md && md.options) || []).find((x) => w === x.value.toLowerCase() || (x.syn || []).includes(w));
@@ -787,11 +787,16 @@
     const contrast = CONTRAST_RE.test(t);
     const own = unitWords(md), all = [].concat(...Object.values(UNIT_WORDS), ...(P.measures || []).map(unitWords), TIME_WORDS).filter((w) => !own.includes(w));
     const ids = ["nr", "nummer", "no", "number", "dn"].concat(P.idWords || []);
-    const nums = [...t.matchAll(/(minus\s+|-)?(\d+(?:[.,]\d+)?)(?:\s*(%|°c|\p{L}+))?/gu)].filter((m) => {
-      const before = t.slice(Math.max(0, m.index - 14), m.index).trim().split(/\s+/).pop();
+    // erkannte Codes (z. B. Störcode) sind keine Messwerte: ihre Zeichen zählen nicht
+    let tc = t; ex.fields.forEach((x) => { if (x.key === "code" && x.raw) tc = tc.replace(String(x.raw).toLowerCase(), " ".repeat(String(x.raw).length)); });
+    const nums = [...tc.matchAll(/(minus\s+|[-−–]\s*)?(\d+(?:[.,]\d+)?)(?:\s*(%|°[cf]|\p{L}+))?/gu)].filter((m) => {
+      const before = tc.slice(Math.max(0, m.index - 16), m.index).replace(/[\s.:,;\-–#]+$/u, "").split(/[\s.:,;\-–#]+/).pop();
       return !(m[3] && all.includes(m[3])) && !ids.includes(before); });
+    // verneinte Zahl („nicht sechs bar“) oder Nullangabe neben einer Zahl („Druck gehalten bei sechs bar“): unklar
+    if (nums.some((m) => /(?:^|[^\p{L}])(?:nicht|kein|keine|keinen|not|no)\s+$/u.test(tc.slice(Math.max(0, m.index - 10), m.index)))) return { value: null, unit: null };
+    if (same && !/\d/.test(sraw) && nums.length) return { value: null, unit: null };
     // Gegenüberstellung („vorher … jetzt …“, „30 oder 45“) mit mehr als einer Angabe: unklar
-    if (contrast && (t.match(/\d+(?:[.,]\d+)?/g) || []).length + (same && !/\d/.test(sraw) ? 1 : 0) > 1) return { value: null, unit: null };
+    if (contrast && ((tc.match(/\d+(?:[.,]\d+)?/g) || []).length + (same && !/\d/.test(sraw) ? 1 : 0) > 1 || FIELD_DEFS[f.key] || md.kind === "duration")) return { value: null, unit: null };
     // Zeit, Personen, Dauer: der Parser rechnet („anderthalb Stunden“, „3 Personen“) – sein Treffer gilt bei höchstens einer Angabe
     if (same && (FIELD_DEFS[f.key] || md.kind === "duration")) return nums.filter((m) => m[3] && own.includes(m[3])).length <= 1 ? { value: same.value, unit: null } : { value: null, unit: null };
     // ausdrückliche Angabe ohne Ziffer („kein <Feld>“)

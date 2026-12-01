@@ -379,3 +379,21 @@ Codex: 85/85 Tests, die 5q-Fälle bestätigt behoben, „FREIGABE: nein“ (drei
 | 5r.6 | ALT | „Vorlauf im Heizkreis 2 noch nicht gemessen“ → 2 °C | „noch nicht gemessen“ → offen; Heizkreis ist Kennung |
 
 `tests/feld-einheit.test.js` neu gegliedert: eindeutige Diktate (16 Fälle), mehrdeutige Diktate bleiben offen (alle Codex-Fälle aus 5h–5r, 18 Fälle), Text- und Auswahlfelder inkl. Status. 87/87 Tests, Browser-Abläufe ohne Fehler.
+
+### Lauf 5s – achtzehnte Nachprüfung an frischer Kopie, Stand b2a8bda (01.12.2026)
+Codex: 87/87 Tests, die sechs 5r-Fälle bestätigt behoben, „FREIGABE: nein“ (drei Blocker NEU, drei SOLLTE ALT). Gemini 3.5 Flash (EU): „FREIGABE: nein“ (ein Blocker NEU, zwei SOLLTE, ein KANN). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5s/`.
+
+| # | Quelle | Befund | Umsetzung |
+|---|---|---|---|
+| 5s.1 | Codex NEU | „Druck gehalten bei sechs bar“ im Druckabfall → 6 bar | Nullangabe neben einer Zahl → offen |
+| 5s.2 | Codex NEU | „Vorlauf −5 Grad“ / „- 5“ → +5 | Minus-, Gedanken- und Bindestrich mit/ohne Abstand als Vorzeichen |
+| 5s.3 | Codex NEU | „Ein halbes Bar“ → 1 bar | „ein halbes/ein halber/einhalb“ = 0,5 im Pack |
+| 5s.4 | Codex ALT | „Störung F28, Vorlauf …“ → 28 °C | erkannte Codes zählen nicht als Zahl; mit „nicht ablesen“ ohnehin offen |
+| 5s.5 | Codex ALT | „600 kPa“ → 600 bar; „nicht sechs bar“ → 6 bar | kPa/Pa/psi/°F als fremde Einheit; verneinte Zahl → offen |
+| 5s.6 | Codex ALT | zwei Codes („war F28, jetzt F29“); „dreiviertel Stunde oder anderthalb Stunden“ | Code mit Gegenüberstellung oder mehreren Treffern → eingetragen, aber offen; Zeitfelder mit Gegenüberstellung → offen |
+| 5s.7 | Gemini NEU | Kennung mit Satzzeichen („Nr. 1“, „Strang: 2“) wird Messwert | Satzzeichen vor dem Abgleich entfernt. Tests |
+| 5s.8 | Gemini NEU | Treffer anderer Felder ohne Wortgrenze („pe“ in „Temperatur“) | Abgleich mit Wortgrenzen |
+| 5s.9 | Gemini ALT | Sitzungshänger, wenn iOS-Finalisierung blockiert | zurückgestellt wie 5.5/5c.7: Gerätetest bei Johannes, danach ggf. nativer Timeout |
+| 5s.10 | Gemini KANN | Umschaltmodus statt Halten für Handschuhe | begründet abgelehnt: vorhanden – kurzer Tipp startet, zweiter Tipp beendet; Halten ist nur die Zusatzbedienung |
+
+Alle Codex-/Gemini-Diktate als Tests (87/87), Browser-Abläufe ohne Fehler.
