@@ -245,3 +245,12 @@ Codex: 85/85 Tests, alle 5g-Befunde bestätigt behoben, „FREIGABE: nein“ (ei
 |---|---|---|---|
 | 5h.1 | NEU (5g.3) | „Prüfdruck 2, Druckabfall 0,1 bar“ im Feld Prüfdruck ergibt 0,1 bar | wird der eigene Feldname gesagt, gilt die Zahl direkt danach (gewählte Einheit bleibt, außer sie wird beim Wert gesagt); die Ersatzzuordnung greift nur noch ohne Feldnamen. Drei Tests mit genau diesem Satz |
 | 5h.2 | ALT | Bewusst geleertes Baujahr bleibt im Berichtskopf | Übernehmen schreibt auch den leeren Wert in die Gerätedaten |
+
+### Lauf 5i – achte Nachprüfung an frischer Kopie, Stand 87d4e32 (01.12.2026)
+Codex: 85/85 Tests, beide 5h-Fälle bestätigt behoben, „FREIGABE: nein“ (zwei Blocker NEU). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5i/`. Hinweis: Johannes' eigener `npm test` am Mac (14:46) zeigte 84/85 mit ENOENT im Plugin, weil gleichzeitig der Build `npm ci` im selben Ordner ausführte; der Build-Arbeitsbaum (87d4e32, Plugin 8.6.0, Patch-Marken gesetzt) bestand 85/85.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5i.1 | NEU (5h.1) | „Prüfdruck liegt heute bei 2, Druckabfall 0,1 bar“ ergibt 0,1 bar (12-Zeichen-Grenze) | erste Zahl nach dem Feldnamen ohne Längengrenze, solange kein anderer Feldname davor steht; sonst bleibt der alte Wert und das Feld wird zur Prüfung offen markiert. Zwei Tests |
+| 5i.2 | NEU (5h.2) | Gelöschtes Baujahr kehrt nach Bearbeitung des Schildtexts zurück | bewusst geleerte Schildfelder werden gespeichert (`cleared`) und beim erneuten Lesen des alten Texts geschützt |
+| 5i.3 | ALT | Geleerter Hersteller/Typ bleibt im Berichtskopf | Gerätename wird auch leer übernommen |

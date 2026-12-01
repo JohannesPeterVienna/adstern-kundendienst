@@ -750,11 +750,17 @@
     const same = ex.fields.find((x) => x.key === f.key);
     if (same) return { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
     const md = (P.measures || []).find((x) => x.key === f.key);
-    // Feldname gesagt, Wert ohne Einheit („<Feld> 2, <anderes Feld> 0,1 bar“): Zahl direkt nach dem Feldnamen, gewählte Einheit bleibt
+    // Feldname gesagt („<Feld> liegt heute bei 2, <anderes Feld> 0,1 bar“): erste Zahl nach dem Feldnamen, solange kein anderer
+    // Feldname davor steht; gewählte Einheit bleibt, außer sie wird bei der Zahl gesagt. Unklar: alter Wert bleibt, Feld zur Prüfung offen
     if (md && md.label) {
-      const lab = md.label.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const m = String(normalize(text, P)).toLowerCase().match(new RegExp(lab + "\\D{0,12}?(\\d+(?:[.,]\\d+)?)(\\s*\\p{L}+)?", "u"));
-      if (m) return { value: fmtNum(toNum(m[1])), unit: spokenUnit(f.key, m[1] + (m[2] || "")) };
+      const t = String(normalize(text, P)).toLowerCase(), at = t.indexOf(md.label.toLowerCase());
+      if (at >= 0) {
+        const rest = t.slice(at + md.label.length), m = rest.match(/(\d+(?:[.,]\d+)?)(\s*\p{L}+)?/u);
+        const before = m ? rest.slice(0, m.index) : rest;
+        const other = (P.measures || []).some((x) => x.key !== f.key && x.label && before.includes(x.label.toLowerCase()));
+        if (!m || other) return { value: null, unit: null };
+        return { value: fmtNum(toNum(m[1])), unit: spokenUnit(f.key, m[1] + (m[2] || "")) };
+      }
     }
     // ohne Feldnamen („fünfzehn Millibar“): genau ein erkannter Messwert mit passender Einheit gilt für dieses Feld
     const units = md && md.unit ? [md.unit].concat((md.altUnits || []).map((a) => a.unit)) : [];
@@ -770,7 +776,7 @@
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
-      const nv = fieldFromSpeech(f, text, ex); f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit;
+      const nv = fieldFromSpeech(f, text, ex); if (nv.value == null) f.sure = false; else { f.value = nv.value; f.sure = true; if (nv.unit) f.unit = nv.unit; }
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
@@ -1608,7 +1614,7 @@
       // „base“: schon gespeicherter Text wird nicht neu gelesen, sonst überschriebe er von Hand korrigierte Felder
       const base = (a.plate && a.plate.text) || "";
       // gespeicherte Angaben: wird der alte Text bearbeitet statt ergänzt, überschreibt er sie nicht
-      const saved = {}; if (a.plate) a.plate.fields.forEach((f) => { saved[f.key] = true; });
+      const saved = {}; if (a.plate) { a.plate.fields.forEach((f) => { saved[f.key] = true; }); (a.plate.cleared || []).forEach((k) => { saved[k] = true; }); }
       S.plate = { text: base, base, saved, vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
     },
     platesave: () => {
@@ -1616,8 +1622,10 @@
       if (S.listen && S.listen.target === "plate") { S.afterStop = () => { if (S.plate === pl) A.platesave(); }; stopListening(); return; }
       const fields = plateFields().map((f) => ({ key: f.key, label: f.label, value: String(pl.vals[f.key] || "").trim(), unit: f.unit || "" })).filter((f) => f.value);
       const g = (k) => (fields.find((f) => f.key === k) || {}).value || "";
-      a.plate = { at: new Date().toISOString(), by: S.settings.tech || "", text: (pl.text || "").trim(), fields };
-      if (g("maker") || g("type")) a.maker = [g("maker"), g("type")].filter(Boolean).join(" ");
+      // bewusst geleerte Angaben merken: erneutes Lesen des alten Texts füllt sie nicht wieder
+      const cleared = plateFields().map((f) => f.key).filter((k) => !g(k) && ((pl.saved || {})[k] || pl.hit[k] || pl.manual[k]));
+      a.plate = { at: new Date().toISOString(), by: S.settings.tech || "", text: (pl.text || "").trim(), fields, cleared };
+      a.maker = [g("maker"), g("type")].filter(Boolean).join(" "); // auch bewusst geleert
       a.year = g("year"); // auch bewusst geleert
       stopListening(); S.plate = null; S.sheet = null; save(); render();
       toast(T("{x} übernommen", { x: P.labels.assetPhoto }));
