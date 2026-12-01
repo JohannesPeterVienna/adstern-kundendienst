@@ -508,7 +508,7 @@
               : /^(AUDIO|RECOGNIZER_BUSY)$/.test(c) ? "audio_conflict"
               : /^(NETWORK|NETWORK_TIMEOUT|SERVER|SERVER_DISCONNECTED)$/.test(c) ? "network" : "upstream_error";
             const t = this._last; this._last = ""; this._active = false; // das folgende „stopped“ gehört zu diesem Fehler
-            if (t && kind !== "not_granted") { h.partial(""); h.final(" " + t); }
+            if (t && kind !== "not_granted") { h.partial(""); h.final(" " + t, true); } // true: nur Zwischenstand, Sitzung brach ab
             h.error(kind);
           });
           return;

@@ -59,3 +59,12 @@ test("Entwurf aus älterer Version (ohne revRead) gilt als geprüft: Rückfrage 
   const d = { text: "Abgasrohr lose", type: "mangel", rev: { component: null, place: null, fields: [F("vl", "52")], materials: [M("eckventil", 3)], status: "erledigt", route: [] } };
   t.reread(d, "Abgasrohr lose Foto gemacht"); assert.equal(d.ask, true); assert.equal(d.rev.materials[0].qty, 3);
 });
+test("nach „Prüfung behalten“ bleibt die Prüfung geprüft, auch wenn ein Wert wieder dem Gelesenen gleicht (6e.1)", () => {
+  const t = setup({ "befund|Vorlauf 55": { fields: [F("vl", "55")] }, "messung|Vorlauf 60": { fields: [F("vl", "60")] } });
+  const d = t.draft("Vorlauf 55"); d.rev.fields[0].value = "52";
+  t.reread(d, "Vorlauf 60"); assert.equal(d.ask, true);
+  d.revKept = true; // Wahl „Prüfung behalten“ (rereadkeep)
+  d.rev.fields[0].value = "55";
+  const n = t.reread(d, d.text, "messung");
+  assert.equal(n.fields[0].value, "55"); assert.equal(d.ask, false);
+});

@@ -26,7 +26,7 @@ async function setup(platform) {
   const S = Object.assign(Object.create(Object.getPrototypeOf(Core.Speech)), Core.Speech, { kind: "none", _nat: null, _try: 0, _ond: null });
   await S.init();
   const out = { finals: [], states: [], errors: [] };
-  const h = { partial: () => {}, final: (t) => out.finals.push(t.trim()), state: (s) => out.states.push(s), error: (k) => out.errors.push(k) };
+  const h = { partial: () => {}, final: (t, cut) => { out.finals.push(t.trim()); if (cut) (out.cuts = out.cuts || []).push(t.trim()); }, state: (s) => out.states.push(s), error: (k) => out.errors.push(k) };
   return Object.assign(m, { S, out, h });
 }
 const tick = () => new Promise((r) => setImmediate(r));
@@ -105,6 +105,7 @@ test("Alter Versuch A (Stopp, dann Fehler) beendet das neue Diktat B nicht; alte
     S.stop(); // A: Aufräum-Timer läuft
     L.error({ code: "NETWORK", sessionId: 1 });
     assert.deepEqual(out.finals, ["Druck"]); assert.deepEqual(out.errors, ["network"]);
+    assert.deepEqual(out.cuts, ["Druck"]); // Lauf 6e: Zwischenstand bei Abbruch ist als solcher gekennzeichnet
     let permB; m.N.requestPermissions = () => new Promise((r) => { permB = r; });
     S.start(h, "de-AT"); permB({ speechRecognition: "granted" }); await tick(); await tick(); await tick();
     L.listeningState({ status: "stopped", sessionId: 1 }); // spätes „stopped“ von A

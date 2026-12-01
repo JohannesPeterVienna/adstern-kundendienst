@@ -561,3 +561,13 @@ Codex: 95/95 Tests, alle sechs 6c-Fälle lösen die Rückfrage aus und lassen di
 | 6d.4 | Gemini (KANN) | Rückfragetext zu lang | gekürzt: „Neu lesen: Korrekturen gehen verloren. Behalten: Änderung hier selbst nachtragen.“ |
 
 94/94 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6e – dreißigste Nachprüfung an frischer Kopie, Stand aff5b59 (02.12.2026)
+Codex: 94/94 Tests, beide 6d-Blocker bestätigt behoben, 192 Messfeldproben ohne falsche Übernahme, Rückfrage in allen 6c/6d-Fällen, „FREIGABE: nein“ (zwei Blocker NEU). Gemini 3.5 Flash (EU): „FREIGABE: JA“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6e/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6e.1 | NEU | nach „Prüfung behalten“ Wert wieder auf den gelesenen gesetzt → reiner Artwechsel liest still neu (60 °C sicher) | „Prüfung behalten“ wird am Entwurf vermerkt (`revKept`); danach gilt die Prüfung immer als geprüft, Neu lesen nur noch ausdrücklich. Test |
+| 6e.2 | ALT, neue Wirkung | Erkennung bricht ab (z. B. NETWORK): Zwischenstand „Leckage“ wird als Schlusswortlaut übernommen → „undicht“ sicher, Status „offen“ | der Sprachadapter kennzeichnet einen Zwischenstand bei Abbruch (`final(text, true)`); im Feld steht er nur sichtbar zur Prüfung, Feldwert bleibt unbestätigt, Status unverändert, Hinweis „Wert nicht eindeutig“. Andere Dialoge übernehmen nichts. Test im Sprachadapter |
+
+95/95 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.

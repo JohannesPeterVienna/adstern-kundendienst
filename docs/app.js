@@ -225,7 +225,7 @@
     const ended = () => { if (withAudio) finishRecording(); };
     Speech.start({
       partial: (t) => { S.partial = t || ""; const el = document.getElementById("partial"); if (el) el.textContent = S.partial; },
-      final: (t) => onSpoken(target, t, ref),
+      final: (t, cut) => onSpoken(target, t, ref, cut),
       state: (st, reason) => {
         if (!S.listen) return;
         if (st === "listening" && S.listen.state !== "listening") buzz(25);
@@ -298,14 +298,14 @@
     if (S.listen && S.listen.state !== "starting") talkTick = setTimeout(paintTalk, 1000);
   }
   let talkTick = 0;
-  function onSpoken(target, text, ref) {
+  function onSpoken(target, text, ref, cut) {
     if (target === "draft" && (ref || S.draft)) {
       // in den Entwurf schreiben, für den das Diktat gestartet wurde – auch wenn inzwischen ein anderer offen ist
       const d = ref || S.draft;
       d.text = (d.text ? d.text : "") + (d.text ? text : text.replace(/^\s+/, ""));
       if (d === S.draft) { const ta = document.getElementById("say"); if (ta) ta.value = d.text; updateDock(); }
     } else if (target === "field" && S.draft && S.sheet && S.sheet === ref) {
-      applyFieldSpeech(text.trim());
+      applyFieldSpeech(text.trim(), cut);
     } else if (target === "check") {
       applyChecklistSpeech(text);
     } else if (target === "plate" && S.plate && S.plate === ref) {
@@ -620,11 +620,11 @@
   // oder die Prüfung behalten (die Textänderung trägt er in der Prüfung nach). Nur die Art geändert: Geprüftes bleibt,
   // fehlende Felder der neuen Art erscheinen leer zum Eintragen. Ohne revRead (ältere Version) gilt die Prüfung als geändert.
   const revSig = (r) => JSON.stringify(r);
-  const revEdited = (d) => !!d.rev && d.revRead !== revSig(d.rev);
+  const revEdited = (d) => !!d.rev && (d.revKept || d.revRead !== revSig(d.rev)); // revKept: „Prüfung behalten“ gewählt, gilt danach immer als geprüft
   function freshRev(d) {
     const ex = readDraft(d);
     d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
-    d.revRead = revSig(d.rev);
+    d.revRead = revSig(d.rev); d.revKept = false;
   }
   // true: Nutzer muss entscheiden (Text nach Korrekturen geändert)
   function rereadDraft(d, oldText, oldType) {
@@ -822,8 +822,13 @@
     if (q[2]) { const k = QTY_WORDS.findIndex((ws) => ws.includes(q[2])); if (k < 0 || (P.units || [])[k] !== unit) return null; }
     return toNum(q[1]);
   }
-  function applyFieldSpeech(text) {
+  function applyFieldSpeech(text, cut) {
     const sh = S.sheet, r = S.draft.rev, j = job();
+    // Sitzung brach ab (cut): nur ein Zwischenstand. Nichts übernehmen, Status bleibt; im Feld steht der Zwischenstand sichtbar zur Prüfung
+    if (cut) {
+      if (sh.kind === "field") { const f = r.fields[sh.i], vis = document.getElementById("fv"); sh.heard = true; sh.unclear = true; f.sure = false; sh.typed = text; if (vis) vis.value = text; }
+      toast(T("Wert nicht eindeutig. Bitte prüfen.")); return;
+    }
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
     if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: true }); S.sheet = null; }
     else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
@@ -1702,7 +1707,7 @@
     backcapture: () => go("capture"),
     // Entscheidung nach Textänderung trotz Korrekturen (siehe rereadDraft)
     rereadfresh: () => { const d = S.draft; freshRev(d); d.revFor = d.text + "\u0000" + d.type; S.sheet = null; render(); },
-    rereadkeep: () => { const d = S.draft; d.revFor = d.text + "\u0000" + d.type; S.sheet = null; render(); },
+    rereadkeep: () => { const d = S.draft; d.revKept = true; d.revFor = d.text + "\u0000" + d.type; S.sheet = null; render(); },
     review: () => {
       const d = S.draft;
       if (justStarted() || (S.listen && S.listen.hold)) return;
