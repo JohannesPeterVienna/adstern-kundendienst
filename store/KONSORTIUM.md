@@ -425,3 +425,14 @@ Codex: 87/87 Tests, 5t.1–5t.4 und 5t.6 bestätigt, „FREIGABE: nein“ (drei 
 | 5u.4 | ALT | „zweieinhalb“ in Prüfdauer [min] → 150 min | Dauer ohne Zeitwort wird nicht aus dem Parser übernommen → offen |
 
 87/87 Tests, Browser-Abläufe ohne Fehler.
+
+### Lauf 5v – einundzwanzigste Nachprüfung an frischer Kopie, Stand 892a7c7 (01.12.2026)
+Codex: 87/87 Tests, die vier 5u-Befunde bestätigt behoben, „FREIGABE: nein“ (ein Blocker NEU, ein Blocker ALT, ein SOLLTE ALT). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5v/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5v.1 | NEU | „Ergebnislos abgebrochen“ → „los abgebrochen“ | Feldname wird nur als eigenes Wort abgetrennt. Test |
+| 5v.2 | ALT | getippte Feldkorrektur fehlt in der Sicherung beim Wechsel in den Hintergrund | beim Pausieren der App wird der sichtbare Feldwert unbestätigt in den Entwurf übernommen |
+| 5v.3 | ALT | „,5 bar“ → 5 bar | führendes Dezimalzeichen bleibt → 0,5. Test |
+
+87/87 Tests, Browser-Abläufe ohne Fehler.

@@ -152,6 +152,9 @@
     const AppP = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (!AppP) return;
     AppP.addListener("pause", () => {
+      // getippte, noch nicht übernommene Feldkorrektur in den Entwurf (unbestätigt), damit sie die Sicherung erreicht
+      const inp = document.getElementById("fv"), sf = S.sheet && S.sheet.kind === "field" && S.draft && S.draft.rev.fields[S.sheet.i];
+      if (inp && sf && sf.value !== inp.value.trim()) { sf.value = inp.value.trim(); sf.sure = false; }
       const heard = S.listen && S.listen.target === "draft" ? S.partial : "", before = S.draft ? S.draft.text : null;
       stopListening();
       save(); saveWork(heard && S.draft && S.draft.text === before ? heard : "");
@@ -761,8 +764,8 @@
     const md = (P.measures || []).find((x) => x.key === f.key) || FIELD_DEFS[f.key];
     const lab = String(f.label || (md && md.label) || "").toLowerCase();
     // Rest nach dem eigenen Feldnamen am Anfang und Füllwörtern der Gegenwart („ist“, „beträgt“, „liegt bei“; „war“ bleibt – Vergangenes ist kein aktueller Wert)
-    const rest = (s0) => { let r = String(s0).trim(); if (lab && r.toLowerCase().startsWith(lab)) r = r.slice(lab.length);
-      return r.replace(/^[\s:,.=]+/, "").replace(/^(?:ist|sind|beträgt|liegt bei|is|are)\s+/i, "").replace(/[\s.,;:!?]+$/, "").trim(); };
+    const rest = (s0) => { let r = String(s0).trim(); if (lab && labelAt(r.toLowerCase(), lab) === 0) r = r.slice(lab.length);
+      return r.replace(/^(?:[\s:=]|[,.](?!\d))+/, "").replace(/^(?:ist|sind|beträgt|liegt bei|is|are)\s+/i, "").replace(/[\s.,;:!?]+$/, "").trim(); };
     const said = rest(text), t = rest(normalize(text, P)).toLowerCase();
     // Text- und Auswahlfeld: ganzer gesagter Wert; Auswahlwert (und dessen Status) nur bei genauem Treffer.
     // Erkannter Code u. Ä. gilt sicher nur, wenn das Diktat genau daraus besteht
@@ -776,7 +779,7 @@
     }
     // Zahlenfeld. Tausenderpunkt („1.500“) ist mehrdeutig: offen
     if (/\d\.\d{3}(?!\d)/.test(text)) return { value: null, unit: null };
-    const own = unitWords(md), m = t.match(/^(minus\s*|[-−–]\s*)?(\d+(?:[.,]\d+)?)(?:\s*(.+))?$/u);
+    const own = unitWords(md), m = t.match(/^(minus\s*|[-−–]\s*)?(\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*(.+))?$/u);
     if (m && (!m[3] || own.includes(m[3].trim()))) return { value: fmtNum((m[1] ? -1 : 1) * toNum(m[2])), unit: md.unit && m[3] ? spokenUnit(f.key, m[2] + " " + m[3]) : null };
     // Parserausdruck nur in zugelassenen Formen: Nullangabe ohne Ziffer und ohne Verneinung des Werts („kein <Feld>“),
     // Dauer mit Zeitwort („anderthalb Stunden“), Personenzahl („3 Personen“) – und nur, wenn er das ganze Diktat ist

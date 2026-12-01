@@ -35,6 +35,7 @@ test("Diktat besteht genau aus dem Wert: wird übernommen", () => {
   assert.equal(v("personen", "", "3 Personen"), "3");
   assert.equal(v("druckabfall", "bar", "Kein Druckabfall"), "0");
   assert.equal(v("druckabfall", "bar", "Ein halbes Bar"), "0,5");
+  assert.equal(v("druckabfall", "bar", ",5 bar"), "0,5");
 });
 test("jedes weitere Wort lässt das Feld offen (kein falscher Wert) – alle Codex-/Gemini-Diktate aus 5h–5t", () => {
   for (const [k, u, txt] of [
@@ -58,6 +59,7 @@ test("jedes weitere Wort lässt das Feld offen (kein falscher Wert) – alle Cod
 });
 test("Text- und Auswahlfelder: ganzer Wert, Auswahlwert und Status nur bei genauem Treffer", () => {
   assert.equal(v("werkstoff", null, "Rohrwerkstoff PE 100"), "PE 100");
+  assert.deepEqual(sayDp("ergebnis", null, "Ergebnislos abgebrochen").value, "Ergebnislos abgebrochen");
   assert.equal(v("medium", null, "Prüfmedium Wasser mit Glykol"), "Wasser mit Glykol");
   assert.equal(v("medium", null, "Prüfmedium Stickstoff"), "Inertgas");
   assert.equal(v("ergebnis", null, "Nicht dicht am Rücklauf"), "Nicht dicht am Rücklauf");
