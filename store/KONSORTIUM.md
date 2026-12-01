@@ -462,3 +462,18 @@ Codex: 87/87 Tests, 5w.1–5w.3 bestätigt behoben, 5w.4–5w.6 als begründet z
 | 5x.4 | Gemini (KANN) | iOS 26: `releaseLocales()` im Fehlerpfad von `start()` | zurückgestellt (nur Ressourcenfreigabe, kein Fehlverhalten), Gerätetest steht aus |
 
 87/87 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 5y – vierundzwanzigste Nachprüfung an frischer Kopie, Stand 5564ff1 (01.12.2026)
+Codex: 87/87 Tests, 5x.1–5x.3 bestätigt (5x.1 für neue Entwürfe), 108 zusätzliche Messfeld-Fälle ohne falsche Übernahme, „FREIGABE: nein“ (vier Blocker, alle zum erneuten Einlesen; einer NEU, drei ALT). Gemini 3.5 Flash (EU): „FREIGABE: ja“ (ein SOLLTE = Codex 5y.2, ein KANN). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5y/`.
+
+**Ursache und Lösung als Ganzes:** Das erneute Einlesen ersetzte bisher die ganze Prüfung durch das neu Gelesene. Jetzt gilt eine Regel (`mergeRev` in app.js): Was in der Prüfung geändert, ergänzt oder entfernt wurde (Felder, Material, Bauteil, Raum, Status, Weiterleitung), bleibt. Was unberührt ist, folgt dem neuen Text. Neu Erkanntes kommt dazu. Entwürfe aus älteren Versionen gelten als geprüft.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5y.1 | NEU | Ergebnis „undicht“ bleibt, Status springt nach Ergänzung von „offen“ auf „erledigt“ | Status zählt jetzt mit: ein in der Prüfung (auch über das Ergebnis) gesetzter Status bleibt, auch bei Artwechsel. Test |
+| 5y.2 | ALT (auch Gemini SOLLTE) | Entwurf aus Build 3 ohne `base`: Korrektur 52 springt auf 55 | ohne `base` gilt der Wert als geprüft und bleibt; neu erkannte Felder kommen dazu. Test |
+| 5y.3 | ALT | entferntes Feld erscheint nach Ergänzung wieder als sicher | Entfernen merkt sich den Feldschlüssel (bzw. das Material); beim erneuten Einlesen kommt es nicht wieder. Wird es von Hand neu hinzugefügt, wird die Sperre aufgehoben. Test |
+| 5y.4 | ALT | korrigierte Materialmenge (3) springt auf 2 | Material nach derselben Regel. Test |
+| 5y.5 | Gemini (KANN) | `stampBase` verändert die frisch gelesenen Objekte | abgelehnt: die Objekte stammen aus dem gerade erzeugten Leseergebnis und werden nirgends sonst verwendet |
+
+`tests/neu-einlesen.test.js` (7 Fälle, alle Befunde aus 5x/5y). 94/94 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.

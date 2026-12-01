@@ -614,14 +614,35 @@
     return list.slice().sort((a, b) => rank(a.k || a.key) - rank(b.k || b.key));
   }
   // Gesagtes lesen, passend zur Art des Eintrags
-  // Beim erneuten Einlesen (Text ergänzt, Art geändert) bleiben in der Prüfung korrigierte oder von Hand ergänzte Felder erhalten:
-  // base merkt sich, was das Einlesen ergab; weicht das Feld davon ab, hat der Nutzer es geändert (von Hand ergänzt: base null)
-  const fieldSig = (f) => f.value + "\u0000" + f.unit + "\u0000" + !!f.sure;
-  function stampBase(fs) { fs.forEach((f) => { f.base = fieldSig(f); }); return fs; }
-  function keepEdited(old, fresh) {
-    const out = stampBase(fresh).slice(); // ohne base (undefined): Entwurf aus älterer Version, folgt dem Text
-    (old || []).forEach((o) => { if (o.base === undefined || o.base === fieldSig(o)) return; const i = out.findIndex((n) => n.key === o.key); if (i >= 0) out[i] = o; else out.push(o); });
+  // Erneutes Einlesen eines schon geprüften Entwurfs (Text ergänzt, Art geändert): was in der Prüfung geändert,
+  // ergänzt oder entfernt wurde, bleibt; Unberührtes folgt dem neuen Text; neu Erkanntes kommt dazu.
+  // base merkt sich je Wert, was das Einlesen ergab. Ohne base (Entwurf aus älterer Version) gilt der Wert als geprüft.
+  const sig = (x) => JSON.stringify(x == null ? null : x, (k, v) => (k === "base" ? undefined : v));
+  const stampBase = (x) => { if (x) x.base = sig(x); return x; };
+  const touched = (x) => x && (x.base === undefined || x.base === null || x.base !== sig(x));
+  const itemKey = (x) => x.key || x.id || x.label;
+  function mergeList(old, fresh, removed) {
+    const out = [], seen = new Set();
+    (old || []).forEach((o) => { if (touched(o)) { out.push(o); seen.add(itemKey(o)); } });
+    fresh.forEach((n) => { stampBase(n); const k = itemKey(n); if (!seen.has(k) && !(removed || []).includes(k)) { out.push(n); seen.add(k); } });
     return out;
+  }
+  function mergeRev(old, ex, typeOnly) {
+    const b = (old && old.base) || {}, keep = (k) => old && (b[k] === undefined || b[k] !== sig(old[k]));
+    const r = old && typeOnly ? old : { component: ex.component, place: ex.place, materials: ex.materials };
+    if (old && !typeOnly) {
+      if (keep("component")) r.component = old.component;
+      if (keep("place")) r.place = old.place;
+      r.materials = mergeList(old.materials, ex.materials, old.removedMat);
+      r.removedMat = old.removedMat;
+    } else if (!old) r.materials.forEach(stampBase);
+    r.fields = old ? mergeList(old.fields, ex.fields, old.removed) : ex.fields.map(stampBase);
+    r.removed = old && old.removed;
+    r.status = old && keep("status") ? old.status : ex.status;
+    r.route = old && keep("route") ? old.route : ex.route;
+    r.base = {};
+    ["component", "place", "status", "route"].forEach((k) => { r.base[k] = (old && keep(k)) ? (b[k] === undefined ? "\u0001" : b[k]) : sig(r[k]); });
+    return r;
   }
   function readDraft(d) {
     const j = job(), t = typeOf(d.type);
@@ -1682,7 +1703,7 @@
       // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen
       if (!(d.rev && d.revFor === d.text + "\u0000" + d.type)) {
         const ex = readDraft(d);
-        d.rev = { component: ex.component, place: ex.place, fields: keepEdited(d.rev && d.rev.fields, ex.fields), materials: ex.materials, status: ex.status, route: ex.route };
+        d.rev = mergeRev(d.rev, ex, false);
         d.revFor = d.text + "\u0000" + d.type;
       }
       go("review");
@@ -1699,7 +1720,7 @@
       if (S.listen && S.listen.target === "field" && S.sheet) { const sh = S.sheet, inp = document.getElementById("fv"), f0 = sh.kind === "field" && S.draft.rev.fields[sh.i]; if (inp && f0) f0.value = inp.value.trim(); S.afterStop = () => { if (S.sheet === sh) A.closesheet(null); }; stopListening(); return; }
       stopListening();
       if (S.sheet && S.sheet.kind === "plate") S.plate = null;
-      if (S.sheet && S.sheet.kind === "addmaterial" && S.sheet.tmp.id) S.draft.rev.materials.push(S.sheet.tmp);
+      if (S.sheet && S.sheet.kind === "addmaterial" && S.sheet.tmp.id) { const r = S.draft.rev; r.materials.push(S.sheet.tmp); if (r.removedMat) r.removedMat = r.removedMat.filter((k) => k !== itemKey(S.sheet.tmp)); }
       if (S.sheet && S.sheet.kind === "field") { const inp = document.getElementById("fv"); if (inp) { S.draft.rev.fields[S.sheet.i].value = inp.value; } }
       S.sheet = null; render();
     },
@@ -1710,7 +1731,7 @@
         // andere Art: Felder, Status und Weiterleitung hängen an der Art und werden neu gelesen; Bauteil, Raum, Material bleiben
         S.draft.type = el.dataset.v;
         const ex = readDraft(S.draft);
-        Object.assign(r, { fields: keepEdited(r.fields, ex.fields), status: ex.status, route: ex.route });
+        mergeRev(r, ex, true);
         S.draft.revFor = S.draft.text + "\u0000" + S.draft.type;
       }
       if (sh.kind === "component") {
@@ -1749,11 +1770,11 @@
       stopListening(); S.sheet = null; render();
     },
     funit: (el) => { const f = S.draft.rev.fields[S.sheet.i]; const inp = document.getElementById("fv"); if (inp) f.value = inp.value; S.sheet.typed = null; f.unit = el.dataset.u; render(); },
-    delfield: () => { stopListening(); S.draft.rev.fields.splice(S.sheet.i, 1); S.sheet = null; render(); },
+    delfield: () => { stopListening(); const r = S.draft.rev, [g] = r.fields.splice(S.sheet.i, 1); if (g) (r.removed = r.removed || []).push(g.key); S.sheet = null; render(); },
     addfield: (el) => {
       const key = el.dataset.k;
       const m = fieldDef(key);
-      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "", base: null });
+      S.draft.rev.fields.push({ key: m.key, label: m.label, value: "", unit: m.unit || "", sure: true, raw: "", base: null }); if (S.draft.rev.removed) S.draft.rev.removed = S.draft.rev.removed.filter((k) => k !== m.key);
       S.sheet = { kind: "field", i: S.draft.rev.fields.length - 1 }; render();
       // Tastatur nur, wenn es keine Auswahl zum Antippen gibt
       if (!m.options && !m.presets) setTimeout(() => { const i = document.getElementById("fv"); if (i) i.focus(); }, 50);
@@ -1775,7 +1796,7 @@
       Object.assign(m, { id: a.id, label: a.label, unit: m.unit || a.unit, sure: true });
       S.extNew.article = ""; save(); render();
     },
-    delmaterial: () => { stopListening(); S.draft.rev.materials.splice(S.sheet.i, 1); S.sheet = null; render(); },
+    delmaterial: () => { stopListening(); const r = S.draft.rev, [g] = r.materials.splice(S.sheet.i, 1); if (g) (r.removedMat = r.removedMat || []).push(itemKey(g)); S.sheet = null; render(); },
     setstatus: (el) => { S.draft.rev.status = el.dataset.s; render(); },
     route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
     saveentry: () => {
