@@ -828,33 +828,27 @@
     if (q[2]) { const k = QTY_WORDS.findIndex((ws) => ws.includes(q[2])); if (k < 0 || (P.units || [])[k] !== unit) return null; }
     return toNum(q[1]);
   }
-  // Checklisten-Diktat: dieselbe strenge Regel wie bei den Messfeldern (fieldFromSpeech), ohne den allgemeinen Parser.
-  // Das Diktat wird an den Bezeichnungen der Prüfpunkte geteilt; jeder Abschnitt muss genau „Bezeichnung Wert [eigene Einheit]“
-  // sein. Steht vor der ersten Bezeichnung etwas (z. B. eine andere Messgröße, „Sollwert“) oder ist ein Abschnitt nicht genau
-  // so, bleibt er offen. Ein mehrdeutiger Tausenderpunkt (1.500) lässt alles offen.
-  // Rückgabe: { vals: {Prüfpunkt-ID: Wert}, off: Anzahl offen gelassener Abschnitte }
+  // Checklisten-Diktat, streng wie die Messfelder (fieldFromSpeech), ohne allgemeinen Parser: EIN Diktat = EIN Prüfpunkt.
+  // Übernommen wird nur ein Diktat, das genau „Bezeichnung Wert [eigene Einheit]“ ist. Die Bezeichnung muss am Anfang stehen
+  // und als ganzes Wort enden (CO2 ist nicht CO); ein Kurzname (erstes Wort) zählt nur, wenn er genau einen Prüfpunkt meint.
+  // Alles andere (zweiter Messwert, „Sollwert“, Verneinung, Tausenderpunkt …) bleibt offen.
+  // Rückgabe: { vals: {Prüfpunkt-ID: Wert}, off: 1 wenn offen gelassen }
   function checkValues(text, items) {
-    const t = normalize(text, P).toLowerCase().replace(/\s+/g, " ").trim(), vals = {};
+    const t = normalize(text, P).toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?]+$/, ""), vals = {};
     if (/\d\.\d{3}(?!\d)/.test(text)) return { vals, off: 1 };
-    const names = [];
+    const names = [], short = {};
     items.forEach((x) => {
       const md = (P.measures || []).find((m) => m.key === x.measure) || FIELD_DEFS[x.measure] || {};
-      [x.label, md.label].filter(Boolean).forEach((l) => { const w = String(l).toLowerCase(); names.push({ x, w }); names.push({ x, w: w.split(/[\s-]+/)[0] }); });
+      [x.label, md.label].filter(Boolean).forEach((l) => { const w = String(l).toLowerCase(), f = w.split(/[\s-]+/)[0]; names.push({ x, w }); (short[f] = short[f] || new Set()).add(x.id); names.push({ x, w: f, short: true }); });
     });
-    const hits = [];
-    names.sort((a, b) => b.w.length - a.w.length).forEach((nm) => {
-      const re = new RegExp("(^|[^\\p{L}])" + nm.w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "gu");
-      let m; while ((m = re.exec(t))) { const at = m.index + m[1].length; if (!hits.some((h) => at < h.at + h.w.length && h.at < at + nm.w.length)) hits.push({ x: nm.x, w: nm.w, at }); }
-    });
-    hits.sort((a, b) => a.at - b.at);
-    let off = hits.length && t.slice(0, hits[0].at).replace(/[\s.,;:!?]+/g, "") ? hits.length : 0;
-    if (off) return { vals, off };
-    hits.forEach((h, k) => {
-      const seg = t.slice(h.at + h.w.length, k + 1 < hits.length ? hits[k + 1].at : t.length).replace(/[\s,;]*(?:und|and)?[\s.,;!?]*$/, "").trim();
-      const nv = seg ? fieldFromSpeech({ key: h.x.measure, unit: h.x.unit, label: "" }, seg, { fields: [] }) : { value: null };
-      if (nv.value == null || nv.sure === false || (nv.unit && h.x.unit && nv.unit !== h.x.unit)) off++; else vals[h.x.id] = nv.value;
-    });
-    return { vals, off };
+    const fit = names.filter((nm) => (!nm.short || short[nm.w].size === 1) && t.startsWith(nm.w) && !/^[\p{L}\p{N}]/u.test(t.slice(nm.w.length)))
+      .sort((a, b) => b.w.length - a.w.length)[0];
+    if (!fit) return { vals, off: /\d/.test(t) ? 1 : 0 };
+    const seg = t.slice(fit.w.length).replace(/^[\s:]+/, "").trim();
+    const nv = seg ? fieldFromSpeech({ key: fit.x.measure, unit: fit.x.unit, label: "" }, seg, { fields: [] }) : { value: null };
+    if (nv.value == null || nv.sure === false || (nv.unit && fit.x.unit && nv.unit !== fit.x.unit)) return { vals, off: 1 };
+    vals[fit.x.id] = nv.value;
+    return { vals, off: 0 };
   }
   function applyFieldSpeech(text, cut) {
     const sh = S.sheet, r = S.draft.rev, j = job();
@@ -883,7 +877,10 @@
       // Artikel: neben dem Artikelwort darf nur eine vollständig erkannte Menge stehen (qtyFromSpeech, gleiche Regel wie ohne Artikel).
       // Nur der Artikelname: Artikel wechselt, die bisherige Menge bleibt, wenn die Einheit gleich ist. Sonst bleibt die Position zur Prüfung
       const rest = hit ? (hit.raw ? normalize(text, P).toLowerCase().replace(String(hit.raw).toLowerCase(), " ") : normalize(text, P).toLowerCase()).replace(/[.!?,;:]+(?!\d)/g, " ").trim() : ""; // Dezimalzeichen vor einer Ziffer bleibt („,5“)
-      const hq = hit && rest && !/\d\.\d{3}(?!\d)/.test(text) ? qtyFromSpeech(rest, hit.unit) : null; // Tausenderpunkt am Original: offen
+      // Menge nur vor dem Artikelwort („zwei <Artikel>“); eine Zahl dahinter kann ein Maß sein (Zoll, Grad, Nennweite).
+      // Tausenderpunkt oder Maßzeichen im Original: offen
+      const tn = normalize(text, P).toLowerCase().trim(), numFirst = /^(?:[.,]?\d)/.test(tn) && hit && hit.raw && tn.indexOf(String(hit.raw).toLowerCase()) > 0;
+      const hq = hit && rest && numFirst && !/\d\.\d{3}(?!\d)|["″'′°]|zoll|grad/i.test(text) ? qtyFromSpeech(rest, hit.unit) : null;
       if (hit && hq != null) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hq });
       else if (hit && !rest && hit.unit === m.unit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true });
       else if (hit) { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }

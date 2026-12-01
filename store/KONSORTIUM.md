@@ -649,3 +649,17 @@ Codex: 97/97 Tests, 6j.1–6j.5 bestätigt behoben, „FREIGABE: nein“ (drei B
 | 6k.4 | NEU (SOLLTE) | Checkliste „Vorlauf minus fünf Grad“ blieb offen | Abschnitt „minus 5 grad“ geht vollständig an `fieldFromSpeech` → −5. Test |
 
 97/97 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6l – siebenunddreißigste Nachprüfung an frischer Kopie, Stand 50837e8 (02.12.2026)
+Codex: 97/97 Tests, 6k.1–6k.4 bestätigt behoben, „FREIGABE: nein“ (drei Blocker, davon einer NEU). Gemini 3.5 Flash (EU): ein Hinweis zur Mehrdeutigkeit kurzer Bezeichnungen. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6l/`.
+
+**Neu (`checkValues`):** ein Diktat = ein Prüfpunkt. Die Bezeichnung muss am Anfang stehen und als ganzes Wort enden; danach muss genau „Wert [eigene Einheit]“ folgen. Ein zweiter Wert, ein Sollwert oder ein Zusatz machen das Diktat unklar (Hinweis, nichts wird gesetzt). **Material:** eine Menge zählt nur vor dem Artikelwort („zwei Eckventile“, „3 Meter Kupferrohr“). Eine Zahl dahinter oder ein Maßzeichen (", °, Zoll, Grad) lässt die Position zur Prüfung offen.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6l.1 | NEU | „CO nicht gemessen, nur CO2.“ setzt CO auf 2 ppm | Bezeichnung muss als ganzes Wort enden und direkt vom Wert gefolgt sein → offen. Test |
+| 6l.2 | NEU/ALT | „Anlagendruck 1,6 bar, Sollwert Vordruck 1,5 bar“ überschreibt den Istwert | Ein Diktat = ein Prüfpunkt; Rest nach dem Wert → offen. Test |
+| 6l.3 | ALT | Material „Kupferrohr 1"“ → 1 m, „Pressbogen 90“ → 90 Stk. | Menge nur vor dem Artikelwort; Maßzeichen → offen. Geprüft mit Skript über 15 Diktate |
+| 6l.G | Gemini | Kurzname (erstes Wort) kann mehrere Prüfpunkte treffen | Kurzname zählt nur, wenn er genau einen Prüfpunkt trifft |
+
+Bewusst strenger: „Kupferrohr 2 Meter“ und „2 Sicherheitsventile“ bleiben zur Prüfung offen statt geraten zu werden. 97/97 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
