@@ -614,13 +614,11 @@
     return list.slice().sort((a, b) => rank(a.k || a.key) - rank(b.k || b.key));
   }
   // Gesagtes lesen, passend zur Art des Eintrags
-  // Erneutes Einlesen nach der Prüfung (Text geändert, Art geändert) – eine Regel:
+  // Erneutes Einlesen nach der Prüfung (Text geändert, Art geändert) – eine Regel, nichts wird still zusammengeführt:
   // Hat der Nutzer in der Prüfung nichts geändert (Stand gleich dem Gelesenen, revRead), wird alles neu gelesen.
-  // Hat er etwas geändert, bleibt die Prüfung. Ergänzt wird nur, was der neue Text gegenüber dem alten zusätzlich
-  // ergibt (beide Texte vollständig gelesen und verglichen): neue Felder, zusätzliche Materialmengen, neue Empfänger,
-  // Status höchstens auf „offen“. Ändert der Text einen schon vorhandenen Messwert (Zahl oder Einheit), bleibt der
-  // Wert der Prüfung, wird aber zur Prüfung markiert. Andere Art: nur fehlende Felder der neuen Art kommen dazu.
-  // Ohne revRead (ältere Version) gilt die Prüfung als geändert; ohne revFor zählt der aktuelle Text als gelesen.
+  // Hat er etwas geändert und ändert danach den Text, entscheidet er selbst: neu lesen (Korrekturen verworfen)
+  // oder die Prüfung behalten (die Textänderung trägt er in der Prüfung nach). Nur die Art geändert: Geprüftes bleibt,
+  // fehlende Felder der neuen Art kommen dazu. Ohne revRead (ältere Version) gilt die Prüfung als geändert.
   const revSig = (r) => JSON.stringify(r);
   const revEdited = (d) => !!d.rev && d.revRead !== revSig(d.rev);
   function freshRev(d) {
@@ -628,29 +626,16 @@
     d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
     d.revRead = revSig(d.rev);
   }
-  const fv = (f) => String(f.value) + "\u0000" + (f.unit || "");
-  function addNew(d, oldText, fieldsOnly) {
+  function addTypeFields(d) {
     const r = d.rev, removed = r.removed || [];
-    const now = readDraft(d), was = readDraft(Object.assign({}, d, { text: oldText }));
-    now.fields.forEach((f) => {
-      const have = r.fields.find((x) => x.key === f.key), before = was.fields.find((x) => x.key === f.key);
-      if (have) { if (!fieldsOnly && before && fv(before) !== fv(f) && fv(have) !== fv(f)) have.sure = false; }
-      else if (!removed.includes(f.key) && (fieldsOnly || !before || fv(before) !== fv(f))) r.fields.push(f);
-    });
-    if (fieldsOnly) return;
-    // Material: nur die Menge, die der neue Text je Artikel mehr nennt als der alte
-    const qty = (ms) => ms.reduce((o, m) => { o[m.id] = (o[m.id] || 0) + (Number(m.qty) || 0); return o; }, {});
-    const q0 = qty(was.materials), q1 = qty(now.materials);
-    Object.keys(q1).forEach((id) => { const more = Math.round((q1[id] - (q0[id] || 0)) * 100) / 100; if (more > 0) r.materials.push(Object.assign({}, now.materials.find((m) => m.id === id), { qty: more })); });
-    if (!r.component && now.component && !was.component) r.component = now.component;
-    if (!r.place && now.place && !was.place) r.place = now.place;
-    if (now.statusSure && now.status === "offen" && !(was.statusSure && was.status === "offen")) r.status = "offen";
-    now.route.forEach((x) => { if (!was.route.includes(x) && !r.route.includes(x)) r.route.push(x); });
+    readDraft(d).fields.forEach((f) => { if (!r.fields.some((x) => x.key === f.key) && !removed.includes(f.key)) r.fields.push(f); });
   }
+  // true: Nutzer muss entscheiden (Text nach Korrekturen geändert)
   function rereadDraft(d, oldText, oldType) {
-    if (!d.rev || !revEdited(d)) return freshRev(d);
-    if (oldType && d.type !== oldType) addNew(d, d.text, true); // andere Art: fehlende Felder der neuen Art, sonst nichts
-    else if (oldText !== d.text) addNew(d, oldText, false);
+    if (!d.rev || !revEdited(d)) { freshRev(d); return false; }
+    if (oldText !== d.text) return true;
+    if (d.type !== oldType) addTypeFields(d);
+    return false;
   }
   function readDraft(d) {
     const j = job(), t = typeOf(d.type);
@@ -717,7 +702,11 @@
     let title = "", body = "";
     const opt = (a, attrs, label, cur) => '<button class="opt' + (cur ? " cur" : "") + '" data-a="' + a + '" ' + attrs + ">" + esc(label) + "</button>";
     const talk = Speech.available() ? talkBtn("field", T("Nur dieses Feld neu einsprechen"), true) + '<div class="partial" id="partial"></div>' : "";
-    if (sh.kind === "type") {
+    if (sh.kind === "reread") {
+      title = T("Text nach deinen Korrekturen geändert");
+      body = '<p class="hint">' + esc(T("Neu lesen übernimmt den geänderten Text, deine Korrekturen in der Prüfung gehen dabei verloren. Behalten lässt die Prüfung, wie sie ist; die Änderung trägst du hier selbst nach.")) + "</p>" +
+        '<div class="row"><button class="btn" data-a="rereadkeep">' + esc(T("Prüfung behalten")) + '</button><button class="btn primary" data-a="rereadfresh">' + esc(T("Neu lesen")) + "</button></div>";
+    } else if (sh.kind === "type") {
       title = T("Art des Eintrags");
       body = '<div class="opts">' + P.entryTypes.map((t) => opt("pick", 'data-v="' + esc(t.id) + '"', t.label, t.id === d.type)).join("") + "</div>";
     } else if (sh.kind === "component") {
@@ -1717,6 +1706,9 @@
       undoFn = () => { S.draft.photos.splice(i, 0, p); render(); }; toast(T("Foto entfernt"), true);
     },
     backcapture: () => go("capture"),
+    // Entscheidung nach Textänderung trotz Korrekturen (siehe rereadDraft)
+    rereadfresh: () => { const d = S.draft; freshRev(d); d.revFor = d.text + "\u0000" + d.type; S.sheet = null; render(); },
+    rereadkeep: () => { const d = S.draft, oldType = String(d.revFor || "").split("\u0000")[1]; if (oldType && d.type !== oldType) addTypeFields(d); d.revFor = d.text + "\u0000" + d.type; S.sheet = null; render(); },
     review: () => {
       const d = S.draft;
       if (justStarted() || (S.listen && S.listen.hold)) return;
@@ -1725,7 +1717,7 @@
       // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen
       if (!(d.rev && d.revFor === d.text + "\u0000" + d.type)) {
         const [oldText, oldType] = d.revFor ? String(d.revFor).split("\u0000") : [d.text, d.type];
-        rereadDraft(d, oldText, oldType);
+        if (rereadDraft(d, oldText, oldType)) { go("review"); S.sheet = { kind: "reread" }; render(); return; }
         d.revFor = d.text + "\u0000" + d.type;
       }
       go("review");
@@ -1752,7 +1744,7 @@
       if (sh.kind === "type" && el.dataset.v !== S.draft.type) {
         // andere Art: Felder, Status und Weiterleitung hängen an der Art und werden neu gelesen; Bauteil, Raum, Material bleiben
         const oldType = S.draft.type; S.draft.type = el.dataset.v;
-        rereadDraft(S.draft, S.draft.text, oldType);
+        rereadDraft(S.draft, S.draft.text, oldType); // gleicher Text: nie eine Rückfrage
         S.draft.revFor = S.draft.text + "\u0000" + S.draft.type;
       }
       if (sh.kind === "component") {

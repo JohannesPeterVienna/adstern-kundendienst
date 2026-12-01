@@ -529,3 +529,23 @@ Codex: 95/95 Tests, 6a.1–6a.4 bestätigt behoben, „FREIGABE: nein“ (fünf 
 | 6b.7 | Gemini (SOLLTE) | „Wert nicht eindeutig“ bei Tastatureingabe der Menge | abgelehnt: die Mengenprüfung läuft nur im Sprachpfad (`applyFieldSpeech`), Tasten (−/+/Schnellwerte) setzen die Menge direkt |
 
 98/98 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6c – achtundzwanzigste Nachprüfung an frischer Kopie, Stand 03cb2d0 (01.12.2026)
+Codex: 98/98 Tests, 126 Messfeldproben ohne falsche Übernahme, 6a.1–6a.4, 6b.1, 6b.2, 6b.4–6b.7 bestätigt, „FREIGABE: nein“ (sechs Blocker NEU, alle zum Zusammenführen nach Textänderung). Gemini 3.5 Flash (EU): Antwort unbrauchbar (nur Gedankengang, keine Freigabezeile). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6c/`.
+
+**Ergebnis der Läufe 5x–6c:** Jedes automatische Zusammenführen von Korrekturen mit einem geänderten Text erzeugt neue Randfälle, in denen still ein falscher oder unvollständiger Bericht entsteht. **Entscheidung (Claude, Lead):** Es wird nicht mehr still zusammengeführt. Neue Regel (`rereadDraft`):
+1. Prüfung unverändert → alles neu lesen (wie bisher).
+2. Prüfung korrigiert und danach Text geändert → **Rückfrage** „Text nach deinen Korrekturen geändert“: **Neu lesen** (Korrekturen verworfen, ausdrücklich gesagt) oder **Prüfung behalten** (Änderung trägt der Monteur in der Prüfung nach). Bis zur Wahl wird nichts gespeichert; Speichern führt wieder zur Rückfrage.
+3. Nur die Art geändert → Geprüftes bleibt, fehlende Felder der neuen Art kommen dazu (gleicher Text, kein Widerspruch möglich).
+4. Ältere Entwürfe ohne `revRead` gelten als korrigiert → Rückfrage statt still neu lesen.
+
+| # | Befund | Umsetzung |
+|---|---|---|
+| 6c.1 | „Korrektur, Druckabfall 1 mbar“: 1 bar bleibt, Prüfdruck 1 mbar kommt dazu | kein Zusammenführen mehr → Rückfrage. Test |
+| 6c.2 | „Im Keller noch drei Eckventile“ fehlt | Rückfrage. Test |
+| 6c.3 | Menge hin und zurück → 2 + 1 | Rückfrage. Test |
+| 6c.4 | von Hand ergänzter Vorlauf 50 bleibt trotz „Vorlauf 55“ sicher | Rückfrage. Test |
+| 6c.5 | ersetzter Vorlauf bleibt im Bericht | Rückfrage. Test |
+| 6c.6 | Text und Art gleichzeitig geändert → Textänderung verschluckt | Rückfrage; bei „behalten“ kommen die Felder der neuen Art dazu. Test |
+
+`tests/neu-einlesen.test.js` neu (7 Fälle). 95/95 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` (mit Rückfrage: behalten → 52, neu lesen → 55 + Rücklauf 40) ohne Fehler.
