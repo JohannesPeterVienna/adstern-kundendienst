@@ -214,7 +214,7 @@
     if (!Speech.available()) return false;
     S.listen = { target, t0: Date.now(), state: "starting" };
     // Feld- und Schild-Diktat gehören zu genau dem Feld bzw. Schild, für das sie gestartet wurden
-    const ref = target === "field" ? S.sheet : target === "plate" ? S.plate : target === "draft" ? S.draft : null;
+    const ref = target === "field" ? S.sheet : target === "plate" ? S.plate : target === "draft" ? S.draft : target === "issue" ? S.newJob : null;
     S.partial = "";
     paintTalk();
     const withAudio = target === "draft" && S.settings.recordAudio === true && Recorder.supported;
@@ -307,7 +307,7 @@
     } else if (target === "plate" && S.plate && S.plate === ref) {
       S.plate.text = ((S.plate.text || "") + " " + text).trim();
       recognizePlate(); render();
-    } else if (target === "issue" && S.newJob) {
+    } else if (target === "issue" && S.newJob && S.newJob === ref) {
       S.newJob.issue = ((S.newJob.issue || "") + " " + text).trim();
       const ta = document.getElementById("nj-issue"); if (ta) ta.value = S.newJob.issue;
     }
@@ -329,7 +329,8 @@
   // Schild vorlesen: erkannte Angaben in die Felder, außer jemand hat ein Feld selbst geändert
   function recognizePlate() {
     const pl = S.plate; if (!pl) return;
-    readPlate(pl.text, P).forEach((f) => { if (!pl.manual[f.key]) { pl.vals[f.key] = f.value; pl.hit[f.key] = true; } });
+    const neu = pl.base && pl.text.startsWith(pl.base) ? pl.text.slice(pl.base.length) : pl.text;
+    readPlate(neu, P).forEach((f) => { if (!pl.manual[f.key]) { pl.vals[f.key] = f.value; pl.hit[f.key] = true; } });
   }
   function syncPill() {
     const waiting = S.outbox.filter((m) => m.state !== "übergeben").length;
@@ -737,6 +738,13 @@
       '<button class="btn" data-a="newart">' + ic("plus") + esc(T("Anlegen")) + "</button></div>";
   }
 
+  // Einheit, die im gesagten Text ausdrücklich vorkommt (Messgröße des Packs: Grundeinheit und altUnits mit ihren Wörtern)
+  function spokenUnit(key, text) {
+    const m = (P.measures || []).find((x) => x.key === key); if (!m || !m.unit) return null;
+    const t = " " + String(text).toLowerCase() + " ", word = (w) => new RegExp("(^|[^\\p{L}])" + w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u").test(t);
+    for (const a of m.altUnits || []) if ((a.words || [a.unit]).some(word)) return a.unit;
+    return word(m.unit) ? m.unit : null;
+  }
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
@@ -747,8 +755,8 @@
       const same = ex.fields.find((x) => x.key === f.key);
       const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
       f.value = same ? same.value : (n ? fmtNum(toNum(n[0])) : text); f.sure = true;
-      // gesagte Einheit mit übernehmen („15 mbar“ in einem bar-Feld darf nicht zu 15 bar werden)
-      if (same && same.unit) f.unit = same.unit;
+      // nur eine ausdrücklich gesagte Einheit übernehmen („15 mbar“ im bar-Feld → mbar); ohne Einheit bleibt die gewählte
+      const u = spokenUnit(f.key, text); if (u) f.unit = u;
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
@@ -1583,7 +1591,9 @@
         if (a.year) vals.year = a.year;
       }
       // gespeicherten Freitext mitladen: unverändertes Übernehmen darf ihn nicht löschen
-      S.plate = { text: (a.plate && a.plate.text) || "", vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
+      // „base“: schon gespeicherter Text wird nicht neu gelesen, sonst überschriebe er von Hand korrigierte Felder
+      const base = (a.plate && a.plate.text) || "";
+      S.plate = { text: base, base, vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
     },
     platesave: () => {
       const a = job().asset, pl = S.plate; if (!pl) return;
@@ -1693,7 +1703,7 @@
       Object.assign(m, { id: a.id, label: a.label, unit: m.unit || a.unit, sure: true });
       S.extNew.article = ""; save(); render();
     },
-    delmaterial: () => { S.draft.rev.materials.splice(S.sheet.i, 1); S.sheet = null; render(); },
+    delmaterial: () => { stopListening(); S.draft.rev.materials.splice(S.sheet.i, 1); S.sheet = null; render(); },
     setstatus: (el) => { S.draft.rev.status = el.dataset.s; render(); },
     route: (el) => { const r = S.draft.rev.route, id = el.dataset.r; const i = r.indexOf(id); if (i >= 0) r.splice(i, 1); else r.push(id); render(); },
     saveentry: () => {
@@ -1964,6 +1974,8 @@
     njcomp: (el) => { S.newJob.component = el.dataset.v; render(); },
     njsave: () => {
       const n = S.newJob; if (!n.name.trim()) { toast(T("Bitte den Namen des Kunden eintragen.")); return; }
+      // Anliegen wird noch diktiert: erst den Schlusstext abwarten, dann speichern
+      if (S.listen && S.listen.target === "issue") { S.afterStop = () => { if (S.newJob === n) A.njsave(); }; stopListening(); return; }
       const c = comp(n.component);
       const j = { id: uid(), kind: n.kind, trade: n.trade || c.trade || null, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim(), email: (n.email || "").trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
       S.jobs.push(j);

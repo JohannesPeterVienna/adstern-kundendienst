@@ -215,3 +215,15 @@ Codex: alle fünf Lauf-5d-Abläufe behoben, 82/82 Tests, „FREIGABE: nein“ we
 | 5e.4 | Schlusstext kann nach Wechsel in einem anderen Entwurf landen | übernommen | Diktat schreibt in den Entwurf, für den es gestartet wurde |
 | 5e.5 | „Entfernen“ und manuelle Auswahl schließen den Dialog, Diktat läuft unsichtbar weiter | übernommen | beide beenden das Diktat |
 | 5e.6 | Begründung 5d.1 zu weit gefasst | übernommen | Text korrigiert, Test „ID vergeben, danach Ablehnung“ |
+
+### Lauf 5f – fünfte Nachprüfung, Stand 5dc56d4 (01.12.2026)
+Codex: 83/83 Tests, „FREIGABE: nein“ (zwei Blocker NEU aus 5e, einer ALT). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5f/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5f.1 | NEU (5e.1) | „Druckabfall 15“ ohne Einheit stellt ein mbar-Feld auf bar | nur eine ausdrücklich gesagte Einheit wird übernommen (Wörter aus dem Pack, z. B. „Millibar“); ohne Einheit bleibt die gewählte. Test `tests/feld-einheit.test.js` für beide Druckfelder |
+| 5f.2 | NEU (5e.3) | Ergänzung am Typenschild überschreibt von Hand korrigiertes Baujahr | gespeicherter Text wird nicht neu gelesen, nur das neu Diktierte |
+| 5f.3 | ALT | „Einsatz speichern“ während des Anliegen-Diktats speichert leeres Anliegen | Speichern wartet auf den Schlusstext; Anliegen-Diktat an den Einsatzentwurf gebunden |
+| 5f.4 | ALT | „15 mbar“ im bar-Feld Druckabfall ergibt 15 bar | durch 5f.1 behoben (Einheit aus dem gesagten Text, unabhängig von der Feldzuordnung des Parsers) |
+| 5f.5 | ALT | „Material entfernen“ stoppt das Diktat nicht | stoppt jetzt |
+| 5f.6 | NEU | Kommentar zu 5d.1 | angepasst |

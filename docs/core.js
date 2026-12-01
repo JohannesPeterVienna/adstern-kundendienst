@@ -522,7 +522,8 @@
     },
     available() { return this.kind !== "none"; },
     // Wem gehört eine Sitzungs-ID? Das Plugin vergibt sie (iOS und Android) fortlaufend und nur in start(), in der Reihenfolge
-    // der Aufrufe; abgelehnte Aufrufe bekommen keine. Darum: jede neue ID gehört zum ältesten Startaufruf ohne ID.
+    // der Aufrufe. Vorher abgelehnte Aufrufe bekommen keine; auf iOS kann ein Aufruf nach Vergabe noch abgelehnt werden (dann
+    // ist seine ID schon zugeordnet). Darum: jede neue ID gehört zum ältesten Startaufruf ohne ID.
     _nstart(opts, my) {
       (this._calls = this._calls || []).push(my);
       return this._nat.start(opts).catch((err) => {
