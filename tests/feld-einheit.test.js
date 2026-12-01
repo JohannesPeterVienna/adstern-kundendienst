@@ -53,7 +53,7 @@ test("jedes weitere Wort lässt das Feld offen (kein falscher Wert) – alle Cod
     ["vorlauf", "°C", "Fünf Grad unter null"], ["vorlauf", "°C", "Vorlauf 140 Grad Fahrenheit"], ["vorlauf", "°C", "Störung F28 und F29, Vorlauf lässt sich nicht ablesen"],
     ["pruefzeit", "min", "Prüfdauer zwischen 30 und 45 Minuten"], ["pruefzeit", "min", "Prüfdauer 30 oder 45 Minuten"], ["pruefzeit", "min", "Prüfdauer eine Stunde oder 45 Minuten"],
     ["pruefzeit", "min", "Prüfdauer dreiviertel Stunde oder anderthalb Stunden"], ["pruefzeit", "min", "Prüfdauer insgesamt zweimal dreißig Minuten"],
-    ["zeit", "Std.", "Zeit heute 2, Personen 3"], ["personen", "", "Wir waren 3 Personen, davon 2 Monteure"],
+    ["zeit", "Std.", "Zeit heute 2, Personen 3"], ["druckabfall", "bar", "Druckverlust noch nicht fünfundzwanzig Millibar"], ["pruefzeit", "min", "zweieinhalb"], ["personen", "", "Wir waren 3 Personen, davon 2 Monteure"],
   ]) assert.equal(v(k, u, txt), null, txt);
 });
 test("Text- und Auswahlfelder: ganzer Wert, Auswahlwert und Status nur bei genauem Treffer", () => {
@@ -63,11 +63,11 @@ test("Text- und Auswahlfelder: ganzer Wert, Auswahlwert und Status nur bei genau
   assert.equal(v("ergebnis", null, "Nicht dicht am Rücklauf"), "Nicht dicht am Rücklauf");
   assert.equal(v("ergebnis", null, "Leckage unter dem Vorlauf festgestellt"), "Leckage unter dem Vorlauf festgestellt");
   assert.deepEqual([v("code", null, "F28"), sayDp("code", null, "F28").sure], ["F28", true]);
-  assert.equal(sayDp("code", null, "Am Display stehen F28 und F29").sure, false);
+  assert.deepEqual((({ value, sure }) => [value, sure])(sayDp("code", null, "Am Display stehen F28 und F29")), ["Am Display stehen F28 und F29", false]);
   assert.equal(sayDp("code", null, "Störcode war F28, jetzt steht F29 am Display").sure, false);
   const st = (txt) => (sayDp("ergebnis", null, txt).option || {}).status || null;
   assert.equal(st("nicht dicht"), "offen");
-  for (const txt of ["Keine Leckage festgestellt", "Leckage wurde nicht festgestellt", "Jetzt dicht, vorher undicht am Rücklauf", "Keine weitere Leckage festgestellt", "Nicht dicht am Rücklauf"]) assert.equal(st(txt), null, txt);
+  for (const txt of ["War undicht", "Keine Leckage festgestellt", "Leckage wurde nicht festgestellt", "Jetzt dicht, vorher undicht am Rücklauf", "Keine weitere Leckage festgestellt", "Nicht dicht am Rücklauf"]) assert.equal(st(txt), null, txt);
   const r = sayDp("medium", null, "Prüfmedium Wasser und Rohrwerkstoff Kupfer");
   assert.equal(r.sure, false); assert.equal(r.value, "Wasser und Rohrwerkstoff Kupfer");
 });

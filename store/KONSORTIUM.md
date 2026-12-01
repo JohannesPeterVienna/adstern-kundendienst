@@ -413,3 +413,15 @@ Codex: 87/87 Tests, die 5s-Diktate bestätigt, „FREIGABE: nein“ (vier Blocke
 | 5t.6 | „140 Grad Fahrenheit“, „sechs bar nicht erreicht“ | offen |
 
 `tests/feld-einheit.test.js`: 19 genau gesagte Werte werden übernommen; **alle 43 Codex-/Gemini-Diktate aus 5h–5t** bleiben offen; Text-/Auswahlfelder inkl. Status. 87/87 Tests, Browser-Abläufe ohne Fehler.
+
+### Lauf 5u – zwanzigste Nachprüfung an frischer Kopie, Stand b58ec73 (01.12.2026)
+Codex: 87/87 Tests, 5t.1–5t.4 und 5t.6 bestätigt, „FREIGABE: nein“ (drei Blocker, ein SOLLTE). Gemini 3.5 Flash (EU): „FREIGABE: JA“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5u/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5u.1 | NEU | „Druckverlust noch nicht fünfundzwanzig Millibar“ → 25 mbar sicher (Parserausdruck = ganzes Diktat) | Parserausdruck nur in zugelassenen Formen: Nullangabe ohne Ziffer, Dauer mit Zeitwort, Personenzahl; nie mit „nicht/noch“ |
+| 5u.2 | ALT | „F28 und F29“ zeigt im offenen Feld nur „F28“ | bei Teiltreffer bleibt der ganze gesagte Text im offenen Feld. Test prüft Text und Offenbleiben |
+| 5u.3 | NEU | „War undicht“ setzt Wert undicht und Status offen | „war“ wird nicht mehr als Füllwort entfernt → kein genauer Treffer, Text bleibt, Status unverändert |
+| 5u.4 | ALT | „zweieinhalb“ in Prüfdauer [min] → 150 min | Dauer ohne Zeitwort wird nicht aus dem Parser übernommen → offen |
+
+87/87 Tests, Browser-Abläufe ohne Fehler.

@@ -760,16 +760,17 @@
     const same = ex.fields.find((x) => x.key === f.key);
     const md = (P.measures || []).find((x) => x.key === f.key) || FIELD_DEFS[f.key];
     const lab = String(f.label || (md && md.label) || "").toLowerCase();
-    // Rest nach dem eigenen Feldnamen am Anfang und Füllwörtern („ist“, „beträgt“, „liegt bei“)
+    // Rest nach dem eigenen Feldnamen am Anfang und Füllwörtern der Gegenwart („ist“, „beträgt“, „liegt bei“; „war“ bleibt – Vergangenes ist kein aktueller Wert)
     const rest = (s0) => { let r = String(s0).trim(); if (lab && r.toLowerCase().startsWith(lab)) r = r.slice(lab.length);
-      return r.replace(/^[\s:,.=]+/, "").replace(/^(?:ist|war|sind|waren|beträgt|betrug|liegt bei|lag bei|is|was)\s+/i, "").replace(/[\s.,;:!?]+$/, "").trim(); };
+      return r.replace(/^[\s:,.=]+/, "").replace(/^(?:ist|sind|beträgt|liegt bei|is|are)\s+/i, "").replace(/[\s.,;:!?]+$/, "").trim(); };
     const said = rest(text), t = rest(normalize(text, P)).toLowerCase();
     // Text- und Auswahlfeld: ganzer gesagter Wert; Auswahlwert (und dessen Status) nur bei genauem Treffer.
     // Erkannter Code u. Ä. gilt sicher nur, wenn das Diktat genau daraus besteht
     if (!md || (!md.unit && !FIELD_DEFS[f.key])) {
       const w = said.toLowerCase(), opt = ((md && md.options) || []).find((x) => w === x.value.toLowerCase() || (x.syn || []).includes(w));
       if (opt) return { value: opt.value, unit: null, sure: true, option: opt };
-      if (same && !(md && md.options)) return { value: same.value, unit: null, sure: String(same.raw || "").toLowerCase().trim() === t };
+      // Teiltreffer (z. B. zwei Codes): ganzer Text bleibt sichtbar, Feld offen
+      if (same && !(md && md.options)) return String(same.raw || "").toLowerCase().trim() === t ? { value: same.value, unit: null, sure: true } : { value: said || String(text).trim(), unit: null, sure: false };
       const otherField = (P.measures || []).concat(Object.values(FIELD_DEFS)).some((x) => x.key !== f.key && x.label && labelAt(said.toLowerCase(), x.label.toLowerCase()) >= 0);
       return { value: said || String(text).trim(), unit: null, sure: !otherField };
     }
@@ -777,7 +778,14 @@
     if (/\d\.\d{3}(?!\d)/.test(text)) return { value: null, unit: null };
     const own = unitWords(md), m = t.match(/^(minus\s*|[-−–]\s*)?(\d+(?:[.,]\d+)?)(?:\s*(.+))?$/u);
     if (m && (!m[3] || own.includes(m[3].trim()))) return { value: fmtNum((m[1] ? -1 : 1) * toNum(m[2])), unit: md.unit && m[3] ? spokenUnit(f.key, m[2] + " " + m[3]) : null };
-    if (same && String(same.raw || "").toLowerCase().trim() === t) return { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
+    // Parserausdruck nur in zugelassenen Formen: Nullangabe ohne Ziffer und ohne Verneinung des Werts („kein <Feld>“),
+    // Dauer mit Zeitwort („anderthalb Stunden“), Personenzahl („3 Personen“) – und nur, wenn er das ganze Diktat ist
+    const sraw = same ? String(same.raw || "").toLowerCase().trim() : "";
+    const allowed = same && sraw === t && !/(?:^|[^\p{L}])(?:nicht|noch|not|yet)(?![\p{L}])/u.test(t) && (
+      (!/\d/.test(sraw) && toNum(same.value) === 0) ||
+      (md.kind === "duration" || f.key === "zeit") && /(?:^|[^\p{L}])(?:std|stunden?|min|minuten?|h|hours?|minutes?)(?![\p{L}])/u.test(sraw) ||
+      f.key === "personen");
+    if (allowed) return { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
     return { value: null, unit: null };
   }
   function applyFieldSpeech(text) {
