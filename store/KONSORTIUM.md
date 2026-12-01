@@ -549,3 +549,15 @@ Codex: 98/98 Tests, 126 Messfeldproben ohne falsche Übernahme, 6a.1–6a.4, 6b.
 | 6c.6 | Text und Art gleichzeitig geändert → Textänderung verschluckt | Rückfrage; bei „behalten“ kommen die Felder der neuen Art dazu. Test |
 
 `tests/neu-einlesen.test.js` neu (7 Fälle). 95/95 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` (mit Rückfrage: behalten → 52, neu lesen → 55 + Rücklauf 40) ohne Fehler.
+
+### Lauf 6d – neunundzwanzigste Nachprüfung an frischer Kopie, Stand 9ab476f (01./02.12.2026)
+Codex: 95/95 Tests, alle sechs 6c-Fälle lösen die Rückfrage aus und lassen die Prüfung unverändert, 240 Messfeldproben ohne falsche Übernahme, „FREIGABE: nein“ (zwei Blocker NEU, beide zum Artwechsel). Gemini 3.5 Flash (EU): „FREIGABE: ja“ (ein SOLLTE, ein KANN). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6d/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6d.1 | NEU | Rückfrage geschlossen, dann Art gewechselt → Text ohne Entscheidung als geprüft gespeichert | Artwechsel bei noch nicht entschiedener Textänderung öffnet die Rückfrage erneut, sonst nichts. Browser-Ablauf `flow12` |
+| 6d.2 | NEU | „Prüfung behalten“ mit Artwechsel liest fehlende Felder aus dem Text (verneinter Rücklauf 40 sicher) | Artwechsel ergänzt keine Werte mehr; fehlende Felder der neuen Art erscheinen wie bisher als leere Chips zum Eintragen. Test |
+| 6d.3 | Gemini (SOLLTE) | Altentwurf ohne `revFor`: Typfelder würden nicht ergänzt | erledigt durch 6d.2 (keine Ergänzung mehr; leere Chips erscheinen immer) |
+| 6d.4 | Gemini (KANN) | Rückfragetext zu lang | gekürzt: „Neu lesen: Korrekturen gehen verloren. Behalten: Änderung hier selbst nachtragen.“ |
+
+94/94 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.

@@ -15,7 +15,7 @@ function setup(table) {
     if (!e) throw new Error("kein Leseergebnis für " + d.type + "|" + d.text);
     return JSON.parse(JSON.stringify(Object.assign({ component: null, place: null, fields: [], materials: [], status: onlySaid ? "erledigt" : "erledigt", statusSure: false, route: [] }, e)));
   };
-  const api = new Function("readDraft", "toast", "T", part + "; return { rereadDraft, freshRev, addTypeFields };")(readDraft, (m) => toasts.push(m), (x) => x);
+  const api = new Function("readDraft", "toast", "T", part + "; return { rereadDraft, freshRev };")(readDraft, (m) => toasts.push(m), (x) => x);
   const draft = (text, type = "befund") => { const d = { text, type }; api.freshRev(d); return d; };
   const reread = (d, text, type = d.type) => { const o = [d.text, d.type]; d.text = text; d.type = type; d.ask = api.rereadDraft(d, o[0], o[1]); return d.rev; };
   return { draft, reread, toasts };
@@ -46,18 +46,13 @@ test("Text und Art gleichzeitig nach Korrektur geändert: Rückfrage (6c.6)", ()
   const d = t.draft("Vorlauf 50", "arbeit"); d.rev.fields[0].value = "52";
   t.reread(d, "Vorlauf 55. Zwei Eckventile verbaut.", "messung"); assert.equal(d.ask, true);
 });
-test("nur die Art nach Korrektur geändert: Geprüftes bleibt, fehlende Felder der neuen Art kommen dazu, Material nicht doppelt (6b.1)", () => {
-  const t = setup({ "arbeit|Vorlauf 55, zwei Eckventile": { fields: [F("vl", "55")], materials: [M("eckventil", 2)] }, "messung|Vorlauf 55, zwei Eckventile": { fields: [F("vl", "55"), F("zeit", "")], materials: [M("eckventil", 2)] } });
-  const d = t.draft("Vorlauf 55, zwei Eckventile", "arbeit"); d.rev.fields[0].value = "52"; d.rev.materials[0].qty = 1; d.rev.removed = [];
+test("nur die Art nach Korrektur geändert: Prüfung bleibt unverändert, kein Wert aus dem Text kommt dazu (6b.1, 6d.2)", () => {
+  const t = setup({ "arbeit|Vorlauf 55, zwei Eckventile": { fields: [F("vl", "55")], materials: [M("eckventil", 2)] }, "messung|Vorlauf 55, zwei Eckventile": { fields: [F("vl", "55"), F("rl", "40")], materials: [M("eckventil", 2)] } });
+  const d = t.draft("Vorlauf 55, zwei Eckventile", "arbeit"); d.rev.fields[0].value = "52"; d.rev.materials[0].qty = 1;
   t.reread(d, d.text, "messung"); const n = t.reread(d, d.text, "arbeit");
   assert.equal(d.ask, false);
-  assert.deepEqual(n.fields.map((f) => f.key + "=" + f.value), ["vl=52", "zeit="]);
+  assert.deepEqual(n.fields.map((f) => f.key + "=" + f.value), ["vl=52"]);
   assert.deepEqual(n.materials.map((m) => m.id + "×" + m.qty), ["eckventil×1"]);
-});
-test("entferntes Feld kommt beim Artwechsel nicht wieder", () => {
-  const t = setup({ "befund|Vorlauf 55": { fields: [F("vl", "55")] }, "messung|Vorlauf 55": { fields: [F("vl", "55")] } });
-  const d = t.draft("Vorlauf 55"); d.rev.fields = []; d.rev.removed = ["vl"];
-  assert.equal(t.reread(d, d.text, "messung").fields.length, 0);
 });
 test("Entwurf aus älterer Version (ohne revRead) gilt als geprüft: Rückfrage statt still neu lesen", () => {
   const t = setup({});

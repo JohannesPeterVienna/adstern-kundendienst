@@ -618,7 +618,7 @@
   // Hat der Nutzer in der Prüfung nichts geändert (Stand gleich dem Gelesenen, revRead), wird alles neu gelesen.
   // Hat er etwas geändert und ändert danach den Text, entscheidet er selbst: neu lesen (Korrekturen verworfen)
   // oder die Prüfung behalten (die Textänderung trägt er in der Prüfung nach). Nur die Art geändert: Geprüftes bleibt,
-  // fehlende Felder der neuen Art kommen dazu. Ohne revRead (ältere Version) gilt die Prüfung als geändert.
+  // fehlende Felder der neuen Art erscheinen leer zum Eintragen. Ohne revRead (ältere Version) gilt die Prüfung als geändert.
   const revSig = (r) => JSON.stringify(r);
   const revEdited = (d) => !!d.rev && d.revRead !== revSig(d.rev);
   function freshRev(d) {
@@ -626,16 +626,10 @@
     d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
     d.revRead = revSig(d.rev);
   }
-  function addTypeFields(d) {
-    const r = d.rev, removed = r.removed || [];
-    readDraft(d).fields.forEach((f) => { if (!r.fields.some((x) => x.key === f.key) && !removed.includes(f.key)) r.fields.push(f); });
-  }
   // true: Nutzer muss entscheiden (Text nach Korrekturen geändert)
   function rereadDraft(d, oldText, oldType) {
     if (!d.rev || !revEdited(d)) { freshRev(d); return false; }
-    if (oldText !== d.text) return true;
-    if (d.type !== oldType) addTypeFields(d);
-    return false;
+    return oldText !== d.text; // nur die Art geändert: Geprüftes bleibt, fehlende Felder der neuen Art erscheinen leer zum Eintragen
   }
   function readDraft(d) {
     const j = job(), t = typeOf(d.type);
@@ -704,7 +698,7 @@
     const talk = Speech.available() ? talkBtn("field", T("Nur dieses Feld neu einsprechen"), true) + '<div class="partial" id="partial"></div>' : "";
     if (sh.kind === "reread") {
       title = T("Text nach deinen Korrekturen geändert");
-      body = '<p class="hint">' + esc(T("Neu lesen übernimmt den geänderten Text, deine Korrekturen in der Prüfung gehen dabei verloren. Behalten lässt die Prüfung, wie sie ist; die Änderung trägst du hier selbst nach.")) + "</p>" +
+      body = '<p class="hint">' + esc(T("Neu lesen: Korrekturen gehen verloren. Behalten: Änderung hier selbst nachtragen.")) + "</p>" +
         '<div class="row"><button class="btn" data-a="rereadkeep">' + esc(T("Prüfung behalten")) + '</button><button class="btn primary" data-a="rereadfresh">' + esc(T("Neu lesen")) + "</button></div>";
     } else if (sh.kind === "type") {
       title = T("Art des Eintrags");
@@ -1708,7 +1702,7 @@
     backcapture: () => go("capture"),
     // Entscheidung nach Textänderung trotz Korrekturen (siehe rereadDraft)
     rereadfresh: () => { const d = S.draft; freshRev(d); d.revFor = d.text + "\u0000" + d.type; S.sheet = null; render(); },
-    rereadkeep: () => { const d = S.draft, oldType = String(d.revFor || "").split("\u0000")[1]; if (oldType && d.type !== oldType) addTypeFields(d); d.revFor = d.text + "\u0000" + d.type; S.sheet = null; render(); },
+    rereadkeep: () => { const d = S.draft; d.revFor = d.text + "\u0000" + d.type; S.sheet = null; render(); },
     review: () => {
       const d = S.draft;
       if (justStarted() || (S.listen && S.listen.hold)) return;
@@ -1743,9 +1737,12 @@
       const sh = S.sheet, r = S.draft.rev;
       if (sh.kind === "type" && el.dataset.v !== S.draft.type) {
         // andere Art: Felder, Status und Weiterleitung hängen an der Art und werden neu gelesen; Bauteil, Raum, Material bleiben
-        const oldType = S.draft.type; S.draft.type = el.dataset.v;
-        rereadDraft(S.draft, S.draft.text, oldType); // gleicher Text: nie eine Rückfrage
-        S.draft.revFor = S.draft.text + "\u0000" + S.draft.type;
+        const d = S.draft, oldType = d.type, lastText = d.revFor ? String(d.revFor).split("\u0000")[0] : d.text;
+        d.type = el.dataset.v;
+        // Text seit der letzten Prüfung geändert und noch nicht entschieden: erst die Rückfrage, nichts ergänzen
+        if (lastText !== d.text && revEdited(d)) { S.sheet = { kind: "reread" }; render(); return; }
+        rereadDraft(d, d.text, oldType);
+        d.revFor = d.text + "\u0000" + d.type;
       }
       if (sh.kind === "component") {
         const c = comp(el.dataset.v);

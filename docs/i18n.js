@@ -223,7 +223,7 @@
       "Name in Blockschrift": "Name in capitals",
       "Name unter „Mehr“": "Name under “More”",
       "Neu lesen": "Read again",
-      "Neu lesen übernimmt den geänderten Text, deine Korrekturen in der Prüfung gehen dabei verloren. Behalten lässt die Prüfung, wie sie ist; die Änderung trägst du hier selbst nach.": "Read again uses the changed text, but your corrections in the review are lost. Keep leaves the review as it is; add the change here yourself.",
+      "Neu lesen: Korrekturen gehen verloren. Behalten: Änderung hier selbst nachtragen.": "Read again: corrections are lost. Keep: add the change here yourself.",
       "Neuer Artikel": "New part",
       "Neuer Eintrag": "New entry",
       "Neuer {x}": "New {xl}",
