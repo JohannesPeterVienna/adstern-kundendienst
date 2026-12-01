@@ -512,3 +512,20 @@ Codex: 100/100 Tests, die sechs 5z-Beispiele bestätigt behoben, 60 reine Zahlen
 | 6a.4 | ALT | Build-3-Entwurf: abgewähltes Büro kehrt nach Ergänzung zurück | angehängter Text wird ohne die Vorgabe-Empfänger der Art gelesen; bestehende Abwahl bleibt. Test |
 
 `tests/neu-einlesen.test.js` neu (8 Fälle, alle Befunde 5x–6a). 95/95 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6b – siebenundzwanzigste Nachprüfung an frischer Kopie, Stand a2fd4cb (01.12.2026)
+Codex: 95/95 Tests, 6a.1–6a.4 bestätigt behoben, „FREIGABE: nein“ (fünf Blocker NEU). Gemini 3.5 Flash (EU): „FREIGABE: nein“ (ein Blocker, ein SOLLTE). DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6b/`.
+
+**Nachschärfung:** Statt den angehängten Text allein zu lesen, werden jetzt **alter und neuer Text vollständig gelesen und verglichen** (`addNew` in app.js). Ergänzt wird nur der Unterschied. Damit gilt der Satzzusammenhang (Material-Aufzählungen), Änderungen in der Mitte des Texts werden erkannt, und gelernte Zuordnungen wirken auf beide Lesungen gleich.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6b.1 | NEU | Artwechsel nach Korrektur liest Material jedes Mal neu dazu (1 + 2 + 2) | Artwechsel ergänzt nur fehlende Felder der neuen Art. Test |
+| 6b.2 | NEU | „… und einen Flexschlauch“ angehängt: Flexschlauch fehlt (Zusatz ohne Materialzusammenhang gelesen) | Vergleich der vollständigen Lesungen: je Artikel kommt die Mehrmenge als neue Position dazu. Test |
+| 6b.3 | NEU | Zusatz „Korrektur, Druckabfall 1 mbar“: 1 bar bleibt sicher | Vergleich von Zahl **und Einheit**; geänderter Wert im Text markiert den geprüften Wert zur Prüfung. Test |
+| 6b.4 | NEU | „Vorlauf 50“ → „Vorlauf 50,5“: 50 bleibt sicher | gleiche Regel: der Vergleich der Lesungen erkennt 50 → 50,5, Wert wird zur Prüfung markiert. Test |
+| 6b.5 | NEU | Materialdialog: „zwei Rollen“ bei Einheit m → 2 m; „1.500 Meter“ → 1,5 m | `qtyFromSpeech`: Mengenwort muss zur Einheit der Position passen, Tausenderpunkt lässt offen. Test |
+| 6b.6 | Gemini (Blocker) | Build-3-Entwurf ohne `revFor` verdopple Material beim ersten Öffnen | ohne `revFor` zählt der aktuelle Text als schon gelesen → nichts wird neu gelesen. Test |
+| 6b.7 | Gemini (SOLLTE) | „Wert nicht eindeutig“ bei Tastatureingabe der Menge | abgelehnt: die Mengenprüfung läuft nur im Sprachpfad (`applyFieldSpeech`), Tasten (−/+/Schnellwerte) setzen die Menge direkt |
+
+98/98 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.

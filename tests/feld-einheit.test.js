@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path");
 const { P, Core } = require("./load");
 const src = fs.readFileSync(path.join(__dirname, "../docs/app.js"), "utf8");
 const part = src.slice(src.indexOf("  // Einheit, die im gesagten Text"), src.indexOf("  function applyFieldSpeech"));
-const { spokenUnit, fieldFromSpeech } = new Function("P", "normalize", "FIELD_DEFS", "toNum", "fmtNum", part + "; return { spokenUnit, fieldFromSpeech };")(P, Core.normalize, Core.FIELD_DEFS, (s) => parseFloat(String(s).replace(",", ".")), (n) => String(n).replace(".", ","));
+const { spokenUnit, fieldFromSpeech, qtyFromSpeech } = new Function("P", "normalize", "FIELD_DEFS", "toNum", "fmtNum", part + "; return { spokenUnit, fieldFromSpeech, qtyFromSpeech };")(P, Core.normalize, Core.FIELD_DEFS, (s) => parseFloat(String(s).replace(",", ".")), (n) => String(n).replace(".", ","));
 const say = (key, unit, text) => fieldFromSpeech({ key, unit }, text, Core.extract(text, P, { materialMode: true, extraFields: [], type: "druckprobe" }));
 const sayDp = (key, unit, text) => fieldFromSpeech({ key, unit }, text, Core.extract(text, P, { materialMode: true, extraFields: ["zeit", "personen"], type: "druckprobe" }));
 const v = (key, unit, text) => sayDp(key, unit, text).value;
@@ -72,4 +72,13 @@ test("Text- und Auswahlfelder: ganzer Wert, Auswahlwert und Status nur bei genau
   for (const txt of ["War undicht", "Keine Leckage festgestellt", "Leckage wurde nicht festgestellt", "Jetzt dicht, vorher undicht am Rücklauf", "Keine weitere Leckage festgestellt", "Nicht dicht am Rücklauf"]) assert.equal(st(txt), null, txt);
   const r = sayDp("medium", null, "Prüfmedium Wasser und Rohrwerkstoff Kupfer");
   assert.equal(r.sure, false); assert.equal(r.value, "Wasser und Rohrwerkstoff Kupfer");
+});
+
+test("Materialmenge per Sprache: nur Zahl mit passendem Mengenwort (Läufe 5z, 6a, 6b)", () => {
+  assert.equal(qtyFromSpeech("drei", "Stk."), 3);
+  assert.equal(qtyFromSpeech("1 Komma 5 Liter", "l"), 1.5);
+  assert.equal(qtyFromSpeech("zwei Stück", "Stk."), 2);
+  assert.equal(qtyFromSpeech("zwei Meter", "m"), 2);
+  for (const [t, u] of [["ein Viertel Liter", "l"], ["drei Viertel Liter", "l"], ["zwei Rollen", "m"], ["1.500 Meter", "m"], ["zwei Liter", "Stk."], ["zwei oder drei", "Stk."]])
+    assert.equal(qtyFromSpeech(t, u), null, t + " [" + u + "]");
 });

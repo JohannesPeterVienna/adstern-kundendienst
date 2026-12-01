@@ -616,9 +616,11 @@
   // Gesagtes lesen, passend zur Art des Eintrags
   // Erneutes Einlesen nach der Prüfung (Text geändert, Art geändert) – eine Regel:
   // Hat der Nutzer in der Prüfung nichts geändert (Stand gleich dem Gelesenen, revRead), wird alles neu gelesen.
-  // Hat er etwas geändert, bleibt die Prüfung, wie sie ist. Nur ein angehängter Text wird zusätzlich gelesen und
-  // ergänzt: neue Felder und Material als neue Positionen, Empfänger dazu, Status höchstens auf „offen“.
-  // Ein schon vorhandenes Feld wird nicht überschrieben, aber zur Prüfung markiert. Ohne revRead (ältere Version) gilt die Prüfung als geändert.
+  // Hat er etwas geändert, bleibt die Prüfung. Ergänzt wird nur, was der neue Text gegenüber dem alten zusätzlich
+  // ergibt (beide Texte vollständig gelesen und verglichen): neue Felder, zusätzliche Materialmengen, neue Empfänger,
+  // Status höchstens auf „offen“. Ändert der Text einen schon vorhandenen Messwert (Zahl oder Einheit), bleibt der
+  // Wert der Prüfung, wird aber zur Prüfung markiert. Andere Art: nur fehlende Felder der neuen Art kommen dazu.
+  // Ohne revRead (ältere Version) gilt die Prüfung als geändert; ohne revFor zählt der aktuelle Text als gelesen.
   const revSig = (r) => JSON.stringify(r);
   const revEdited = (d) => !!d.rev && d.revRead !== revSig(d.rev);
   function freshRev(d) {
@@ -626,28 +628,33 @@
     d.rev = { component: ex.component, place: ex.place, fields: ex.fields, materials: ex.materials, status: ex.status, route: ex.route };
     d.revRead = revSig(d.rev);
   }
-  function addSaid(d, said) {
-    const r = d.rev, ex = readDraft(Object.assign({}, d, { text: said }), true), removed = r.removed || [];
-    ex.fields.forEach((f) => {
-      const have = r.fields.find((x) => x.key === f.key);
-      if (have) { if (String(have.value) !== String(f.value)) have.sure = false; } else if (!removed.includes(f.key)) r.fields.push(f);
+  const fv = (f) => String(f.value) + "\u0000" + (f.unit || "");
+  function addNew(d, oldText, fieldsOnly) {
+    const r = d.rev, removed = r.removed || [];
+    const now = readDraft(d), was = readDraft(Object.assign({}, d, { text: oldText }));
+    now.fields.forEach((f) => {
+      const have = r.fields.find((x) => x.key === f.key), before = was.fields.find((x) => x.key === f.key);
+      if (have) { if (!fieldsOnly && before && fv(before) !== fv(f) && fv(have) !== fv(f)) have.sure = false; }
+      else if (!removed.includes(f.key) && (fieldsOnly || !before || fv(before) !== fv(f))) r.fields.push(f);
     });
-    ex.materials.forEach((m) => r.materials.push(m));
-    if (!r.component && ex.component) r.component = ex.component;
-    if (!r.place && ex.place) r.place = ex.place;
-    if (ex.statusSure && ex.status === "offen") r.status = "offen";
-    ex.route.forEach((x) => { if (!r.route.includes(x)) r.route.push(x); });
+    if (fieldsOnly) return;
+    // Material: nur die Menge, die der neue Text je Artikel mehr nennt als der alte
+    const qty = (ms) => ms.reduce((o, m) => { o[m.id] = (o[m.id] || 0) + (Number(m.qty) || 0); return o; }, {});
+    const q0 = qty(was.materials), q1 = qty(now.materials);
+    Object.keys(q1).forEach((id) => { const more = Math.round((q1[id] - (q0[id] || 0)) * 100) / 100; if (more > 0) r.materials.push(Object.assign({}, now.materials.find((m) => m.id === id), { qty: more })); });
+    if (!r.component && now.component && !was.component) r.component = now.component;
+    if (!r.place && now.place && !was.place) r.place = now.place;
+    if (now.statusSure && now.status === "offen" && !(was.statusSure && was.status === "offen")) r.status = "offen";
+    now.route.forEach((x) => { if (!was.route.includes(x) && !r.route.includes(x)) r.route.push(x); });
   }
   function rereadDraft(d, oldText, oldType) {
     if (!d.rev || !revEdited(d)) return freshRev(d);
-    if (d.type !== oldType) addSaid(d, d.text); // andere Art: Felder der neuen Art kommen dazu, Geprüftes bleibt
-    else if (d.text.startsWith(oldText.replace(/\s+$/, ""))) addSaid(d, d.text.slice(oldText.replace(/\s+$/, "").length));
-    else toast(T("Text geändert. Deine Korrekturen bleiben, bitte die Prüfung kontrollieren."));
+    if (oldType && d.type !== oldType) addNew(d, d.text, true); // andere Art: fehlende Felder der neuen Art, sonst nichts
+    else if (oldText !== d.text) addNew(d, oldText, false);
   }
-  // onlySaid: nur das Gesagte, ohne Vorgaben der Art (Bauteil, Empfänger, Status) – für angehängten Text
-  function readDraft(d, onlySaid) {
+  function readDraft(d) {
     const j = job(), t = typeOf(d.type);
-    const ex = extract(d.text, P, { learned: S.learned, defaultComponent: onlySaid ? null : j.asset.component, materialMode: !!t.materialMode, defaultRoute: onlySaid ? [] : t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
+    const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
     // Personen nicht gesagt: so viele, wie beim Einsatz eingetragen sind
     if ((t.fields || []).includes("personen") && !ex.fields.some((f) => f.key === "personen")) ex.fields.push(Object.assign({}, FIELD_DEFS.personen, { value: String(Times.crew(j, P.crewRoles).length), sure: true, raw: "" }));
     return ex;
@@ -822,6 +829,16 @@
     if (allowed) return { value: same.value, unit: md.unit ? spokenUnit(f.key, same.raw || "") : null };
     return { value: null, unit: null };
   }
+  // Menge im Materialdialog nur, wenn das Diktat genau aus Zahl und höchstens einem Mengenwort der Einheit der Position besteht
+  // (kein Tausenderpunkt, keine andere Einheit); sonst null: die Menge bleibt zur Prüfung
+  const QTY_WORDS = [["stück", "stk", "stk.", "pcs", "piece", "pieces"], ["m", "meter", "metre", "metres", "meters"], ["l", "liter", "litre", "litres", "liters"], ["kg", "kilo", "kilogramm"], ["pkg.", "pkg", "packung", "packungen", "pack", "packs"], ["rolle", "rollen", "roll", "rolls"]];
+  function qtyFromSpeech(text, unit) {
+    if (/\d\.\d{3}(?!\d)/.test(text)) return null;
+    const q = normalize(text, P).trim().toLowerCase().replace(/[.!?]+$/, "").match(/^(\d+(?:[.,]\d+)?)(?:\s+(\S+))?$/);
+    if (!q) return null;
+    if (q[2]) { const k = QTY_WORDS.findIndex((ws) => ws.includes(q[2])); if (k < 0 || (P.units || [])[k] !== unit) return null; }
+    return toNum(q[1]);
+  }
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
@@ -843,10 +860,8 @@
       const hit = ex.materials[0];
       if (hit) Object.assign(m, { id: hit.id, label: hit.label, unit: hit.unit, sure: true, qty: hit.sure ? hit.qty : m.qty });
       else {
-        // Menge nur, wenn das Diktat genau aus Zahl und höchstens einem Mengenwort besteht; sonst bleibt die Menge zur Prüfung
-        const q = normalize(text, P).trim().toLowerCase().replace(/[.!?]+$/, "").match(/^(\d+(?:[.,]\d+)?)(?:\s+(\S+))?$/);
-        const qtyWords = (P.units || []).map((u) => u.toLowerCase()).concat(["stück", "stk", "liter", "litre", "litres", "liters", "meter", "metre", "metres", "meters", "kilo", "kilogramm", "packung", "packungen", "rollen", "piece", "pieces", "packs", "rolls"]);
-        if (q && (!q[2] || qtyWords.includes(q[2]))) { m.qty = toNum(q[1]); m.sure = true; }
+        const qv = qtyFromSpeech(text, m.unit);
+        if (qv != null) { m.qty = qv; m.sure = true; }
         else { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
       }
     }
@@ -1709,8 +1724,8 @@
       if (!hasContent(d)) { updateDock(); return; }
       // Text unverändert: die Korrekturen aus der Prüfung bleiben; sonst neu lesen
       if (!(d.rev && d.revFor === d.text + "\u0000" + d.type)) {
-        const [oldText, oldType] = String(d.revFor || "").split("\u0000");
-        rereadDraft(d, oldText || "", oldType);
+        const [oldText, oldType] = d.revFor ? String(d.revFor).split("\u0000") : [d.text, d.type];
+        rereadDraft(d, oldText, oldType);
         d.revFor = d.text + "\u0000" + d.type;
       }
       go("review");

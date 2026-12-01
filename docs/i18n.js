@@ -310,7 +310,6 @@
       "Tagesplan": "Today's plan",
       "Teilen / Mail": "Share / email",
       "Telefon": "Phone",
-      "Text geändert. Deine Korrekturen bleiben, bitte die Prüfung kontrollieren.": "Text changed. Your corrections are kept, please check the review.",
       "Text kopieren": "Copy text",
       "Text kopiert. In Mail oder WhatsApp einfügen.": "Text copied. Paste it into email or WhatsApp.",
       "Tipp: Eintrag zur Seite wischen ändert den Status.": "Tip: swipe an entry sideways to change its status.",
