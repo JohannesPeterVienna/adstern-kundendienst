@@ -214,7 +214,7 @@
     if (!Speech.available()) return false;
     S.listen = { target, t0: Date.now(), state: "starting" };
     // Feld- und Schild-Diktat gehören zu genau dem Feld bzw. Schild, für das sie gestartet wurden
-    const ref = target === "field" ? S.sheet : target === "plate" ? S.plate : null;
+    const ref = target === "field" ? S.sheet : target === "plate" ? S.plate : target === "draft" ? S.draft : null;
     S.partial = "";
     paintTalk();
     const withAudio = target === "draft" && S.settings.recordAudio === true && Recorder.supported;
@@ -295,10 +295,11 @@
   }
   let talkTick = 0;
   function onSpoken(target, text, ref) {
-    if (target === "draft" && S.draft) {
-      S.draft.text = (S.draft.text ? S.draft.text : "") + (S.draft.text ? text : text.replace(/^\s+/, ""));
-      const ta = document.getElementById("say"); if (ta) ta.value = S.draft.text;
-      updateDock();
+    if (target === "draft" && (ref || S.draft)) {
+      // in den Entwurf schreiben, für den das Diktat gestartet wurde – auch wenn inzwischen ein anderer offen ist
+      const d = ref || S.draft;
+      d.text = (d.text ? d.text : "") + (d.text ? text : text.replace(/^\s+/, ""));
+      if (d === S.draft) { const ta = document.getElementById("say"); if (ta) ta.value = d.text; updateDock(); }
     } else if (target === "field" && S.draft && S.sheet && S.sheet === ref) {
       applyFieldSpeech(text.trim());
     } else if (target === "check") {
@@ -746,6 +747,8 @@
       const same = ex.fields.find((x) => x.key === f.key);
       const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
       f.value = same ? same.value : (n ? fmtNum(toNum(n[0])) : text); f.sure = true;
+      // gesagte Einheit mit übernehmen („15 mbar“ in einem bar-Feld darf nicht zu 15 bar werden)
+      if (same && same.unit) f.unit = same.unit;
       const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
@@ -1579,7 +1582,8 @@
         if (!vals.maker && !vals.type && a.maker) vals.type = a.maker;
         if (a.year) vals.year = a.year;
       }
-      S.plate = { text: "", vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
+      // gespeicherten Freitext mitladen: unverändertes Übernehmen darf ihn nicht löschen
+      S.plate = { text: (a.plate && a.plate.text) || "", vals, hit: {}, manual: {} }; S.sheet = { kind: "plate" }; render();
     },
     platesave: () => {
       const a = job().asset, pl = S.plate; if (!pl) return;
@@ -1618,6 +1622,8 @@
     },
     closesheet: (el, ev) => {
       if (ev && ev.target.closest("[data-stop]") && el.classList.contains("sheet-back")) return;
+      // „Fertig“ während eines Feld-/Material-Diktats: erst den Schlusswert abwarten und anwenden, dann schließen
+      if (S.listen && S.listen.target === "field" && S.sheet) { const sh = S.sheet; S.afterStop = () => { if (S.sheet === sh) A.closesheet(null); }; stopListening(); return; }
       stopListening();
       if (S.sheet && S.sheet.kind === "plate") S.plate = null;
       if (S.sheet && S.sheet.kind === "addmaterial" && S.sheet.tmp.id) S.draft.rev.materials.push(S.sheet.tmp);
@@ -1625,6 +1631,7 @@
       S.sheet = null; render();
     },
     pick: (el) => {
+      if (S.listen && S.listen.target === "field") stopListening(); // von Hand gewählt: ein laufendes Diktat beenden (Anzeige verschwindet mit dem Dialog)
       const sh = S.sheet, r = S.draft.rev;
       if (sh.kind === "type" && el.dataset.v !== S.draft.type) {
         // andere Art: Felder, Status und Weiterleitung hängen an der Art und werden neu gelesen; Bauteil, Raum, Material bleiben
@@ -1660,7 +1667,7 @@
       stopListening(); S.sheet = null; render();
     },
     funit: (el) => { const f = S.draft.rev.fields[S.sheet.i]; const inp = document.getElementById("fv"); if (inp) f.value = inp.value; f.unit = el.dataset.u; render(); },
-    delfield: () => { S.draft.rev.fields.splice(S.sheet.i, 1); S.sheet = null; render(); },
+    delfield: () => { stopListening(); S.draft.rev.fields.splice(S.sheet.i, 1); S.sheet = null; render(); },
     addfield: (el) => {
       const key = el.dataset.k;
       const m = fieldDef(key);

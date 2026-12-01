@@ -263,3 +263,12 @@ test("iPhone: ein abgelehnter Startaufruf verschiebt die Zuordnung nicht", async
   t.L.partialResults({ matches: ["Ventil dicht"] }); t.L.listeningState({ status: "stopped", sessionId: 3 });
   assert.deepEqual(t.out.finals, ["Ventil dicht"]);
 });
+test("iPhone: ID vergeben, Meldung kommt, danach Ablehnung des Starts – der nächste Versuch läuft normal", async () => {
+  const t = await setup("ios"); let k = 0;
+  t.N.start = async () => { if (k++ === 0) { t.L.listeningState({ state: "startingListening", sessionId: 5 }); throw new Error("Missing speech recognition permission."); } };
+  t.S.start(t.h, "de-AT"); t.grant(); for (let i = 0; i < 5; i++) await tick();
+  t.S.start(t.h, "de-AT"); t.grant(); for (let i = 0; i < 5; i++) await tick();
+  t.L.listeningState({ state: "startingListening", sessionId: 6 }); t.L.listeningState({ status: "started", sessionId: 6 });
+  t.L.partialResults({ matches: ["Druck 1,5 bar"] }); t.L.listeningState({ status: "stopped", sessionId: 6 });
+  assert.deepEqual(t.out.finals, ["Druck 1,5 bar"]);
+});

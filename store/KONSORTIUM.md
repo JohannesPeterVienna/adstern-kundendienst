@@ -198,8 +198,20 @@ Codex: 80/80 Tests, 5c.1/5c.4/5c.5 bestätigt, „FREIGABE: nein“ (drei Blocke
 
 | # | Befund | Entscheidung | Umsetzung |
 |---|---|---|---|
-| 5d.1 | Startmeldung von A kommt erst nach dem Start von B, dann „stopped(A)“ → B endet | übernommen | Sitzungs-IDs werden den Startaufrufen in Reihenfolge zugeordnet (das Plugin vergibt sie auf iOS und Android fortlaufend nur in start(), abgelehnte Aufrufe bekommen keine); Meldungen fremder Versuche zählen nicht. Zwei Regressionstests (einer schlug ohne die Änderung fehl) |
+| 5d.1 | Startmeldung von A kommt erst nach dem Start von B, dann „stopped(A)“ → B endet | übernommen | Sitzungs-IDs werden den Startaufrufen in Reihenfolge zugeordnet (das Plugin vergibt sie auf iOS und Android fortlaufend nur in start(); vor dem Vergeben abgelehnte Aufrufe bekommen keine, auf iOS kann eine schon vergebene ID danach noch abgelehnt werden – Test in Lauf 5e); Meldungen fremder Versuche zählen nicht. Zwei Regressionstests (einer schlug ohne die Änderung fehl) |
 | 5d.2 | Feld-„Übernehmen“ während des Diktats: Schlusswert landet im nächsten geöffneten Feld | übernommen | Diktat ist an das Feld gebunden, für das es gestartet wurde; „Übernehmen“ beendet erst das Diktat und übernimmt nach dem Schlusswert |
 | 5d.3 | Typenschild-„Übernehmen“ verwirft den Schlusstext | übernommen | wie 5d.2 für das Schild |
 | 5d.4 | „Aus der Galerie“ ohne denselben Schutz wie „Foto“ | übernommen | gemeinsame Prüfung für Foto und Galerie |
 | 5d.5 | Patch-Test prüft die Sprachfreigabe nicht | übernommen | Test prüft beide frühen Rücksprünge auf `releaseLocales()` |
+
+### Lauf 5e – vierte Nachprüfung an frischer Kopie, Stand e07f252 (01.12.2026)
+Codex: alle fünf Lauf-5d-Abläufe behoben, 82/82 Tests, „FREIGABE: nein“ wegen vier weiterer Fälle (alle schon in Build 3 vorhanden). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5e/`.
+
+| # | Befund | Entscheidung | Umsetzung |
+|---|---|---|---|
+| 5e.1 | Feldkorrektur per Sprache: „15 mbar“ in einem bar-Feld wird 15 bar | übernommen | gesagte Einheit wird mit dem Wert übernommen |
+| 5e.2 | „Fertig“ beim Material verwirft die diktierte Menge | übernommen | Schließen während eines Feld-/Material-Diktats wartet auf den Schlusswert, wendet ihn an und schließt dann |
+| 5e.3 | Erneutes Übernehmen löscht den Freitext des Typenschilds | übernommen | Freitext wird beim Öffnen mitgeladen |
+| 5e.4 | Schlusstext kann nach Wechsel in einem anderen Entwurf landen | übernommen | Diktat schreibt in den Entwurf, für den es gestartet wurde |
+| 5e.5 | „Entfernen“ und manuelle Auswahl schließen den Dialog, Diktat läuft unsichtbar weiter | übernommen | beide beenden das Diktat |
+| 5e.6 | Begründung 5d.1 zu weit gefasst | übernommen | Text korrigiert, Test „ID vergeben, danach Ablehnung“ |
