@@ -52,10 +52,11 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - 01.12.2026 ~03:36: Android 1.0.0 (2) per API in den internen Test: Release „completed“, Track aktiv, „Kandidat 2“. Datei `_builds/servicebericht/servicebericht-1.0.0-2.aab`.
 - 01.12.2026 09:23 (Wien): Android 1.0.0 (3) per API in den internen Test: versionCode 3, Release „completed“ (Stand 9d6beaf, `_builds/servicebericht/servicebericht-1.0.0-3.aab`).
 - 01.12.2026 09:22 und 09:24: iOS-Upload Build 3 zweimal abgelehnt: „App Store Connect access for CUB7689PVD is required“ – Xcode-Anmeldung (Settings › Accounts) am MacBook Air abgelaufen. Archiv /tmp/sb.xcarchive (CFBundleVersion 3, Stand 9d6beaf) liegt bereit.
+- 01.12.2026 11:08 (Wien): App-Store-Connect-API-Teamschlüssel „Claude Upload MacBook Air“ (App Manager, Key ID PBZ45S2H85) angelegt, auf Johannes' Ja (Karte 11:07). Datei nur in `_schluessel/appstoreconnect/` (LIESMICH.txt). Upload damit scheiterte am Signieren: Cloud-Signieren nur für Admins, am Mac nur ein Entwicklungszertifikat.
 - Tester: TestFlight-Gruppe „AdStern intern“ (intern, Tester Johannes). Play: Liste „Bestandwerk – interner Eigentümertest“ (Johannes' Google-Konto); Teilnahme-Link https://play.google.com/apps/internaltest/4700267744565618272
 
 ## Worauf gewartet wird
-- Johannes: Xcode am MacBook Air neu anmelden (Passwort gibt nur er ein) oder Ja zu einem App-Store-Connect-API-Schlüssel – danach Build 3 hochladen und „AdStern intern“ zuweisen.
+- Johannes: Ja zu einem Apple-Distribution-Zertifikat für das MacBook Air (Empfehlung) oder Xcode neu anmelden – danach Build 3 hochladen und „AdStern intern“ zuweisen.
 - Johannes: Build 3 testen, vor allem Tippen-und-Sprechen mit Pausen. Bekannte Restunschärfe: wenn Apple nach der Pause den ganzen Satz neu schreibt und dabei Wörter ändert, kann ein Wort doppelt oder ersetzt erscheinen; der Prüfschritt zeigt den Text vor dem Speichern.
 - Johannes: TestFlight-Einladung (E-Mail von Apple, Status „eingeladen“) annehmen, Build 2 installieren; Android über den Play-Testlink. Dann Rückmeldung.
 - Build 2 ist in TestFlight „AdStern intern“ zugewiesen (01.12.2026 ~03:45, Status IN_BETA_TESTING, Verschlüsselung: keine nicht befreite).
