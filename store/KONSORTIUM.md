@@ -584,3 +584,13 @@ Codex: 95/95 Tests, 6c/6d/6e.1 bestätigt behoben, 192 Messfeldproben richtig (4
 | 6f.5 | ALT (SOLLTE) | abgebrochenes Diktat in den Entwurfstext wird bei der ersten Prüfung als sicher gelesen | zurückgestellt auf Build 5: Text steht sichtbar im Entwurf, seit Build 3 unverändert |
 
 95/95 Tests, Browser-Abläufe `flow7`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6g – zweiunddreißigste Nachprüfung an frischer Kopie, Stand d6ad195 (02.12.2026)
+Codex: 95/95 Tests, 6f.1–6f.3 bestätigt behoben, 144 Messfeldproben richtig, 6c–6e ohne stilles Zusammenführen, „FREIGABE: nein“ (zwei Blocker ALT). Gemini 3.5 Flash (EU): „FREIGABE: ja“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6g/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6g.1 | ALT, neue Wirkung | Typenschild: „Übernehmen“ während des Vorlesens, dann Abbruch → Zwischenstand „2114“ ersetzt die Seriennummer und wird gespeichert | Abbruch im Schilddialog: Zwischenstand wird nicht übernommen, das vorgemerkte Speichern entfällt, der Dialog bleibt offen mit Hinweis. Gleiches für die Störungsbeschreibung beim neuen Einsatz (Text bleibt sichtbar, kein automatisches Speichern) |
+| 6g.2 | ALT | Checklisten-Diktat landet im Einsatz, der beim Schlusstext offen ist (B statt A), überschreibt dort Wert und Bewertung | der Einsatz wird beim Start des Diktats festgehalten; der Schlusstext gilt nur für diesen |
+
+95/95 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.

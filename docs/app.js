@@ -217,7 +217,8 @@
     if (!Speech.available()) return false;
     S.listen = { target, t0: Date.now(), state: "starting" };
     // Feld- und Schild-Diktat gehören zu genau dem Feld bzw. Schild, für das sie gestartet wurden
-    const ref = target === "field" ? S.sheet : target === "plate" ? S.plate : target === "draft" ? S.draft : target === "issue" ? S.newJob : null;
+    // Checkliste: der Einsatz, in dem das Diktat begann (nicht der, der beim Schlusstext offen ist)
+    const ref = target === "field" ? S.sheet : target === "plate" ? S.plate : target === "draft" ? S.draft : target === "issue" ? S.newJob : target === "check" ? job() : null;
     if (target === "field" && ref) { ref.heard = false; ref.unclear = false; }
     S.partial = "";
     paintTalk();
@@ -307,11 +308,14 @@
     } else if (target === "field" && S.draft && S.sheet && S.sheet === ref) {
       applyFieldSpeech(text.trim(), cut);
     } else if (target === "check") {
-      if (cut) toast(T("Wert nicht eindeutig. Bitte prüfen.")); else applyChecklistSpeech(text); // abgebrochen: Werte und Bewertungen bleiben
+      if (cut) toast(T("Wert nicht eindeutig. Bitte prüfen.")); else if (ref) applyChecklistSpeech(text, ref); // abgebrochen: Werte und Bewertungen bleiben
+    } else if (target === "plate" && S.plate && S.plate === ref && cut) {
+      S.afterStop = null; toast(T("Wert nicht eindeutig. Bitte prüfen.")); render(); // abgebrochen: Schild bleibt offen und unverändert, kein vorgemerktes Speichern
     } else if (target === "plate" && S.plate && S.plate === ref) {
       S.plate.text = ((S.plate.text || "") + " " + text).trim();
       recognizePlate(); render();
     } else if (target === "issue" && S.newJob && S.newJob === ref) {
+      if (cut) { S.afterStop = null; toast(T("Wert nicht eindeutig. Bitte prüfen.")); } // abgebrochen: Text steht sichtbar zur Prüfung, nicht gleich speichern
       S.newJob.issue = ((S.newJob.issue || "") + " " + text).trim();
       const ta = document.getElementById("nj-issue"); if (ta) ta.value = S.newJob.issue;
     }
@@ -892,8 +896,9 @@
     if (String(old.v == null ? "" : old.v).trim() !== String(v == null ? "" : v).trim()) delete it.s;
     j.checklist.items[id] = it;
   }
-  function applyChecklistSpeech(text) {
-    const j = job(); const cl = Checklists.forJob(j, P);
+  function applyChecklistSpeech(text, j) {
+    if (!j.checklist) return;
+    const cl = Checklists.forJob(j, P);
     const ex = extract(text, P, { learned: S.learned });
     let n = 0;
     cl.items.forEach((x) => {
