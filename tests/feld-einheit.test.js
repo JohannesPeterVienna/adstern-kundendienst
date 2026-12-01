@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path");
 const { P, Core } = require("./load");
 const src = fs.readFileSync(path.join(__dirname, "../docs/app.js"), "utf8");
 const part = src.slice(src.indexOf("  // Einheit, die im gesagten Text"), src.indexOf("  function applyFieldSpeech"));
-const { spokenUnit, fieldFromSpeech, qtyFromSpeech } = new Function("P", "normalize", "FIELD_DEFS", "toNum", "fmtNum", part + "; return { spokenUnit, fieldFromSpeech, qtyFromSpeech };")(P, Core.normalize, Core.FIELD_DEFS, (s) => parseFloat(String(s).replace(",", ".")), (n) => String(n).replace(".", ","));
+const { spokenUnit, fieldFromSpeech, qtyFromSpeech, checkValues } = new Function("P", "normalize", "FIELD_DEFS", "toNum", "fmtNum", "extract", part + "; return { spokenUnit, fieldFromSpeech, qtyFromSpeech, checkValues };")(P, Core.normalize, Core.FIELD_DEFS, (s) => parseFloat(String(s).replace(",", ".")), (n) => String(n).replace(".", ","), Core.extract);
 const say = (key, unit, text) => fieldFromSpeech({ key, unit }, text, Core.extract(text, P, { materialMode: true, extraFields: [], type: "druckprobe" }));
 const sayDp = (key, unit, text) => fieldFromSpeech({ key, unit }, text, Core.extract(text, P, { materialMode: true, extraFields: ["zeit", "personen"], type: "druckprobe" }));
 const v = (key, unit, text) => sayDp(key, unit, text).value;
@@ -81,4 +81,16 @@ test("Materialmenge per Sprache: nur Zahl mit passendem Mengenwort (Läufe 5z, 6
   assert.equal(qtyFromSpeech("zwei Meter", "m"), 2);
   for (const [t, u] of [["ein Viertel Liter", "l"], ["drei Viertel Liter", "l"], ["zwei Rollen", "m"], ["1.500 Meter", "m"], ["zwei Liter", "Stk."], ["zwei oder drei", "Stk."]])
     assert.equal(qtyFromSpeech(t, u), null, t + " [" + u + "]");
+});
+
+test("Checkliste per Sprache: nur „Name Wert [eigene Einheit]“ zählt (Läufe 6h–6j)", () => {
+  const items = [{ id: "druck", unit: "bar", measure: "druck" }, { id: "vordruck", unit: "bar", measure: "vordruck" }];
+  const cv = (t) => checkValues(t, items, {});
+  assert.deepEqual(cv("Vordruck 0,8 bar"), { vals: { vordruck: "0,8" }, off: 0 });
+  assert.deepEqual(cv("Anlagendruck 1,6 bar und Vordruck 1 bar").vals, { druck: "1,6", vordruck: "1" });
+  for (const t of ["Vordruck 800 Millibar", "Vordruck 80 Kilopascal", "Vordruck null Komma acht bar", "Vordruck 1,5 bar nicht erreicht", "Vordruck 1.500 Millibar", "Vordruck 1.500 bar"])
+    assert.deepEqual(cv(t).vals, {}, t);
+});
+test("Materialmenge mit führendem Dezimalzeichen", () => {
+  assert.equal(qtyFromSpeech(",5 liter", "l"), 0.5);
 });

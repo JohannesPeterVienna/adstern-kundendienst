@@ -620,3 +620,18 @@ Codex (an 3980da1): 95/95 Tests, 6h.1–6h.3 bestätigt behoben, 256 Messfeldpro
 | 6i.4 | Gemini (Blocker) | iOS 26 (SpeechAnalyzer): Sitzung ende bei `isFinal` nicht, Mikrofon bleibe aktiv | begründet abgelehnt: der SpeechAnalyzer liefert fertige Abschnitte, während das Diktat weiterläuft (unser Patch meldet sie als Abschnittsende); die App zeigt dabei weiter „hört zu“, beendet wird durch Stopp/Loslassen des Nutzers. Das Ende nach Stopp ist mit 5.5/5c.7/5s.9 (Gerätetest ausstehend) erfasst. Seit Build 3 unverändert |
 
 95/95 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6j – fünfunddreißigste Nachprüfung an frischer Kopie, Stand 80656d1 (02.12.2026)
+Codex: 95/95 Tests, 6i.1–6i.3 bestätigt behoben, 280 Messfeldproben richtig, Rückfrage-Regeln bestanden, „FREIGABE: nein“ (drei Blocker ALT, einer NEU, ein SOLLTE NEU). Gemini 3.5 Flash (EU): „FREIGABE: NEIN“. DeepSeek: nicht verfügbar. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6j/`.
+
+**Lösung als Ganzes:** Die Checkliste nutzt jetzt **dieselbe Funktion wie die Messfelder** (`fieldFromSpeech`) über `checkValues`: Je Messwert wird sein Abschnitt (vom Namen bis zum nächsten Messwert) geprüft. Zwischen Name und Zahl dürfen nur Wörter der Bezeichnung oder „ist/beträgt …“ stehen; ab der Zahl gilt die strenge Regel (nur Wert und eigene Einheit). Ein mehrdeutiger Tausenderpunkt lässt alles offen. Keine eigene mbar-Umrechnung mehr (fremde Einheit = offen).
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6j.1 | ALT | „Vordruck null Komma acht bar“ → 8 bar, Bewertung gelöscht | „null Komma“ steht zwischen Name und Zahl → offen. Test |
+| 6j.2 | ALT | „Vordruck 1,5 bar nicht erreicht“ → 1,5 bar | strenge Regel ab der Zahl → offen. Test |
+| 6j.3 | NEU | „Vordruck 1.500 Millibar“ → 0,0015 bar | Tausenderpunkt am Original erkannt → offen; mbar-Umrechnung entfällt. Test |
+| 6j.4 | ALT | Material „,5 Liter Inhibitor“ → 5 l sicher | Dezimalzeichen vor einer Ziffer bleibt beim Abtrennen des Artikels; `qtyFromSpeech` liest „,5“ als 0,5. Test |
+| 6j.5 | NEU (SOLLTE) | „1 Komma 5 Liter Inhibitor“ blieb offen | gleiche Ursache wie 6j.4, behoben → 1,5 l |
+
+`tests/feld-einheit.test.js` um Checklisten- und Mengenfälle erweitert. 97/97 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
