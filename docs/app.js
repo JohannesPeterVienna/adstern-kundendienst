@@ -7,7 +7,7 @@
   // Pack der gewählten Sprache (window.PACKS: de, en …); usePack() wechselt es zur Laufzeit
   const PACKS = window.PACKS || { de: window.PACK };
   let P = PACKS[window.I18N.pick(Object.keys(PACKS))] || window.PACK;
-  const { Store, extract, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum } = window.Core;
+  const { Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum } = window.Core;
   // Texte der Oberfläche: T(„deutscher Text“, {Platzhalter}) liefert sie in der Sprache des Packs
   const T = window.I18N.T;
   window.I18N.set(P.lang || "de"); window.Core.setLang(P.lang || "de");
@@ -748,14 +748,20 @@
   // Feldkorrektur per Sprache: neuer Wert und, nur wenn beim Wert gesagt, neue Einheit
   function fieldFromSpeech(f, text, ex) {
     const same = ex.fields.find((x) => x.key === f.key);
-    const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
-    // ohne Feldnamen („fünfzehn Millibar“): genau ein erkannter Messwert mit passender Einheit gilt für dieses Feld
+    if (same) return { value: same.value, unit: spokenUnit(f.key, same.raw || "") };
     const md = (P.measures || []).find((x) => x.key === f.key);
+    // Feldname gesagt, Wert ohne Einheit („<Feld> 2, <anderes Feld> 0,1 bar“): Zahl direkt nach dem Feldnamen, gewählte Einheit bleibt
+    if (md && md.label) {
+      const lab = md.label.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const m = String(normalize(text, P)).toLowerCase().match(new RegExp(lab + "\\D{0,12}?(\\d+(?:[.,]\\d+)?)(\\s*\\p{L}+)?", "u"));
+      if (m) return { value: fmtNum(toNum(m[1])), unit: spokenUnit(f.key, m[1] + (m[2] || "")) };
+    }
+    // ohne Feldnamen („fünfzehn Millibar“): genau ein erkannter Messwert mit passender Einheit gilt für dieses Feld
     const units = md && md.unit ? [md.unit].concat((md.altUnits || []).map((a) => a.unit)) : [];
-    const cand = same ? [] : ex.fields.filter((x) => units.includes(x.unit) && /\d/.test(String(x.value)));
-    const hit = same || (cand.length === 1 ? cand[0] : null);
-    // Einheit nur, wenn sie beim Wert selbst gesagt wurde; nie aus dem ganzen Diktat
-    return { value: hit ? hit.value : (n ? fmtNum(toNum(n[0])) : text), unit: hit ? spokenUnit(f.key, hit.raw || "") : null };
+    const cand = ex.fields.filter((x) => units.includes(x.unit) && /\d/.test(String(x.value)));
+    if (cand.length === 1) return { value: cand[0].value, unit: spokenUnit(f.key, cand[0].raw || "") };
+    const n = (" " + text + " ").match(/\d+(?:[.,]\d+)?/);
+    return { value: n ? fmtNum(toNum(n[0])) : text, unit: null };
   }
   function applyFieldSpeech(text) {
     const sh = S.sheet, r = S.draft.rev, j = job();
@@ -1612,7 +1618,7 @@
       const g = (k) => (fields.find((f) => f.key === k) || {}).value || "";
       a.plate = { at: new Date().toISOString(), by: S.settings.tech || "", text: (pl.text || "").trim(), fields };
       if (g("maker") || g("type")) a.maker = [g("maker"), g("type")].filter(Boolean).join(" ");
-      if (g("year")) a.year = g("year");
+      a.year = g("year"); // auch bewusst geleert
       stopListening(); S.plate = null; S.sheet = null; save(); render();
       toast(T("{x} übernommen", { x: P.labels.assetPhoto }));
     },

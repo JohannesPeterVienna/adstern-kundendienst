@@ -237,3 +237,11 @@ Codex: 84/84 Tests, alle 5f-Abläufe bestätigt behoben, „FREIGABE: nein“ (z
 | 5g.2 | NEU (5f.2) | Freitext vor dem alten Baujahr geändert → gespeichertes Baujahr wird überschrieben | bereits gespeicherte Schildfelder werden beim erneuten Lesen nicht überschrieben; neu gelesen werden nur fehlende Angaben |
 | 5g.3 | ALT | „fünfzehn Millibar“ bleibt als Text im Wertefeld | ohne Feldname wird der eine Treffer mit passender Einheit aus dem Parser übernommen (Zahlwörter inklusive); Test prüft Wert und Einheit |
 | 5g.4 | NEU | Kommentar im catch zu 5d.1 ungenau | „abgelehnt: noch ausstehende Zuordnung entfernen“ |
+
+### Lauf 5h – siebte Nachprüfung an frischer Kopie, Stand 4340438 (01.12.2026)
+Codex: 85/85 Tests, alle 5g-Befunde bestätigt behoben, „FREIGABE: nein“ (ein Blocker NEU). Gemini 3.5 Flash (EU): „FREIGABE: ja“, keine Befunde. DeepSeek: nicht verfügbar (Guthaben leer). Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf5h/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 5h.1 | NEU (5g.3) | „Prüfdruck 2, Druckabfall 0,1 bar“ im Feld Prüfdruck ergibt 0,1 bar | wird der eigene Feldname gesagt, gilt die Zahl direkt danach (gewählte Einheit bleibt, außer sie wird beim Wert gesagt); die Ersatzzuordnung greift nur noch ohne Feldnamen. Drei Tests mit genau diesem Satz |
+| 5h.2 | ALT | Bewusst geleertes Baujahr bleibt im Berichtskopf | Übernehmen schreibt auch den leeren Wert in die Gerätedaten |
