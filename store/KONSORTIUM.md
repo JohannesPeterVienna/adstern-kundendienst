@@ -128,3 +128,14 @@ Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf4b/`.
 | 4b.6 | Diktat: „Kessel und Pumpe geprüft“ → „Kessel“ verdoppelt, „Ventil zu“ → „Ventil ab“ verliert | Codex | begründet abgelehnt (Restgrenze) | Ohne Zeit- oder Abschnittsangaben des Plugins sind diese Folgen von einem neuen Abschnitt nicht zu unterscheiden; die Regel ist auf den gemeldeten Fehler (ganze Sätze gehen verloren) ausgelegt. Jeder Text erscheint vor dem Speichern im Prüfschritt. Nächster Schritt, falls Johannes am Gerät solche Fälle sieht: Plugin um Segment-Zeitstempel erweitern |
 | 4b.7 | Untere Leiste überdeckt beim Scrollen weiterhin Inhalt | Codex | abgelehnt | übliches Verhalten einer festen Leiste (wie die Tab-Leiste von iOS); jedes Element lässt sich vollständig darüber schieben. Gemeldet war die obere Überdeckung, die behoben ist |
 | 4b.8 | 4.10: Rückfrage hat jetzt bis zu drei Knöpfe | DeepSeek | zur Kenntnis | Drei Knöpfe nur, wenn in Beispielen schon etwas erfasst ist; sonst Abbrechen / Ja, Beispiele löschen |
+
+### Lauf 4c – zweite Nachprüfung, Stand 96866d1 (01.12.2026)
+Codex: 4b.4 und 4b.5 behoben, 4b.6–4b.8 begründet; Rest zu 4b.1–4b.3. DeepSeek: ein Blocker zu 4b.2 (Vergleichsquelle). Gemini: nicht verfügbar (leere Antwort). Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf4c/`.
+
+| # | Befund | Wer | Umsetzung |
+|---|---|---|---|
+| 4c.1 | Lesefehler/liegengelassener Entwurf wird bei der nächsten Pause mit „kein Entwurf“ überschrieben | Codex | bei Lesefehler schreibt auch die Pause nichts; ein beim Start nicht zuzuordnender Entwurf bleibt bis zum Verfall |
+| 4c.2 | Entwurf wird über die gerade angezeigte Einsatz-ID zugeordnet | Codex | Entwurf trägt die ID seines Einsatzes (beim Anlegen und Wiederherstellen); Schutz und Sicherung nutzen diese |
+| 4c.3 | Seit dem Start gesicherter Entwurf fehlt in der Lösch-Transaktion | Codex | jede bestätigte Sicherung führt den gemerkten Entwurf mit |
+| 4c.4 | Vergleich nur gegen aktuelle Beispiele | DeepSeek | Vergleich gegen aktuelle (DE und EN) und frühere Beispiele |
+| 4c.5 | Gerätetest mit synchronisierten Web-Dateien | Codex | Gerätetest auf dem Android-Emulator nach `cap sync` mit genau diesem Stand |

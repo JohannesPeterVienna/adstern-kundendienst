@@ -176,16 +176,19 @@
   // Angefangene Eingabe (Eintrag oder neuer Einsatz) beim Wechsel in den Hintergrund sichern: beendet das System die App, kommt sie beim nächsten Start wieder
   // heard: bis eben gesprochener Text, der wegen des Wechsels noch nicht im Entwurf steht (sein Endergebnis kommt evtl. nicht mehr an)
   function saveWork(heard) {
-    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.jobId, draft: Object.assign({}, S.draft, { rev: null }, heard ? { text: (S.draft.text.trim() + " " + heard).trim() } : {}) }
+    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.draft.jobId || S.jobId, draft: Object.assign({}, S.draft, { rev: null }, heard ? { text: (S.draft.text.trim() + " " + heard).trim() } : {}) }
       : S.newJob && S.view === "newjob" ? { at: Date.now(), newJob: S.newJob } : null;
-    return Store.set("work", w);
+    if (Store.readFail) return Promise.resolve(false); // unlesbarer Bestand: auch den Entwurf nicht überschreiben
+    if (!w && S.workOrphan) return Promise.resolve(true); // beim Start nicht zuzuordnender Entwurf bleibt, bis er verfällt
+    S.workOrphan = false;
+    return Store.set("work", w).then((ok) => { if (ok) S.workRef = w; return ok; });
   }
   async function restoreWork() {
     const w = S.workRef;
     if (!w || Store.readFail || Date.now() - w.at > 3 * 864e5) return;
-    if (w.draft && S.jobs.some((j) => j.id === w.jobId && !j.closedAt)) { go("capture", { jobId: w.jobId, draft: w.draft }); toast(T("Der angefangene Eintrag ist wieder da.")); }
+    if (w.draft && S.jobs.some((j) => j.id === w.jobId && !j.closedAt)) { go("capture", { jobId: w.jobId, draft: Object.assign({}, w.draft, { jobId: w.jobId }) }); toast(T("Der angefangene Eintrag ist wieder da.")); }
     else if (w.newJob) { go("newjob", { newJob: w.newJob }); toast(T("Der angefangene Einsatz ist wieder da.")); }
-    else return; // nicht zuzuordnen: liegen lassen (verfällt nach 3 Tagen)
+    else { S.workOrphan = true; return; } // nicht zuzuordnen: liegen lassen (verfällt nach 3 Tagen)
     S.workRef = null; Store.set("work", null);
   }
   const isNative = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
@@ -368,9 +371,9 @@
   // ein Beispiel gilt als benutzt, sobald darin etwas erfasst, gestempelt, geprüft, unterschrieben oder abgeschlossen wurde
   const demoUsed = (j) => {
     const plain = demoPlain;
-    const orig = Object.values(window.DEMOS || {}).flatMap((f) => f()).filter((o) => o.id === j.id);
+    const orig = Object.values(window.DEMOS || {}).concat(Object.values(window.DEMOS_OLD || {})).flatMap((f) => f()).filter((o) => o.id === j.id);
     const changed = !orig.some((o) => plain(j) === plain(Object.assign({ entries: [] }, o)));
-    const w = S.workRef, inWork = (w && w.jobId === j.id) || (S.draft && S.jobId === j.id);
+    const w = S.workRef, inWork = (w && w.jobId === j.id) || (S.draft && (S.draft.jobId || S.jobId) === j.id);
     return changed || inWork || S.outbox.some((m) => m.jobId === j.id);
   };
   // Beispiele löschen; keep: benutzte Beispiele bleiben als eigene Einsätze (ohne Beispiel-Kennzeichen)
@@ -385,7 +388,7 @@
     const dropWork = !!(S.workRef && ids.has(S.workRef.jobId)); // gesicherter Entwurf eines gelöschten Beispiels: in derselben Transaktion weg
     if (!(await save(false, dropWork ? { work: null } : null))) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
     if (dropWork) S.workRef = null;
-    if (ids.has(S.jobId)) Object.assign(S, { jobId: null, draft: null });
+    if (ids.has(S.jobId) || (S.draft && ids.has(S.draft.jobId))) Object.assign(S, { jobId: null, draft: null });
     go("today"); toast(kept.length ? T("Beispiele gelöscht, {n} bearbeitete als eigene Einsätze behalten.", { n: kept.length }) : T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
   }
   // Hinweis, solange Beispiel-Einsätze da sind: klar als Beispiele erkennbar und mit zwei Tipps weg
@@ -1516,7 +1519,7 @@
       const j = S.jobs.find((x) => x.id === (el.dataset.id || S.jobId));
       const type = el.dataset.type || kindOf(j.kind).firstEntry || P.entryTypes[0].id;
       // m = Feldtest-Messung: ab diesem Tipp bis „Passt“
-      go("capture", { jobId: j.id, draft: Object.assign({ type, photos: [], text: "" }, isNative() ? {} : { m: { t0: Date.now(), taps: 1 } }) });
+      go("capture", { jobId: j.id, draft: Object.assign({ type, photos: [], text: "", jobId: j.id }, isNative() ? {} : { m: { t0: Date.now(), taps: 1 } }) });
     },
     settype: (el) => { S.draft.type = el.dataset.type; render(); },
     photo: () => pickPhoto("draft"),
