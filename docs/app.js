@@ -873,7 +873,10 @@
       sh.typed = null; const inp = document.getElementById("fv"); if (inp) inp.value = f.value;
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
-      const hit = ex.materials[0];
+      // Name der eigenen Position geht vor einem gleichlautenden Katalogwort (eigener Artikel mit demselben Namen wie ein Synonym)
+      const ownRx = m.id && m.label ? new RegExp("(^|[^\\p{L}])" + String(m.label).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u") : null;
+      let hit = ex.materials[0];
+      if (ownRx && ownRx.test(normalize(text, P).toLowerCase()) && (!hit || hit.id !== m.id)) hit = { id: m.id, label: m.label, unit: m.unit, raw: String(m.label).toLowerCase() };
       // Artikel: neben dem Artikelwort darf nur eine vollständig erkannte Menge stehen (qtyFromSpeech, gleiche Regel wie ohne Artikel).
       // Nur der Artikelname: Artikel wechselt, die bisherige Menge bleibt, wenn die Einheit gleich ist. Sonst bleibt die Position zur Prüfung
       const rest = hit ? (hit.raw ? normalize(text, P).toLowerCase().replace(String(hit.raw).toLowerCase(), " ") : normalize(text, P).toLowerCase()).replace(/[.!?,;:]+(?!\d)/g, " ").trim() : ""; // Dezimalzeichen vor einer Ziffer bleibt („,5“)
@@ -887,7 +890,9 @@
       else if (hit && !rest && art.unit === m.unit) Object.assign(m, { id: hit.id, label: hit.label, unit: art.unit, sure: true });
       else if (hit) { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
       else {
-        const qv = measure ? null : qtyFromSpeech(text, m.unit);
+        // reine Mengenkorrektur: nur, wenn die Position in der Einheit des Artikels aus dem Pack geführt wird
+        const packUnit = ((P.articles || []).find((a) => a.id === m.id) || {}).unit;
+        const qv = measure || (packUnit && packUnit !== m.unit) ? null : qtyFromSpeech(text, m.unit);
         if (qv != null) { m.qty = qv; m.sure = true; }
         else { m.sure = false; toast(T("Wert nicht eindeutig. Bitte prüfen.")); }
       }

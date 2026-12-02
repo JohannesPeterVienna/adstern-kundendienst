@@ -674,3 +674,13 @@ Codex: 97/97 Tests, 6l.1–6l.3 bestätigt behoben, 100 Messfeld- und 40 Checkli
 | 6m.3 | ALT | „25 Liter Ausdehnungsgefäß“ → 25 l sicher | Menge zählt nur in der Einheit des Artikels aus dem Pack (Stk.), die gesagte Einheit ersetzt sie nicht → offen |
 
 98/98 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler; Materialfälle per Skript (19 Diktate) geprüft.
+
+### Lauf 6n – neununddreißigste Nachprüfung an frischer Kopie, Stand 005e80e (02.12.2026)
+Codex: 98/98 Tests, 6m.1–6m.3 bestätigt behoben, 144 Messfeld- und 30 Checklistenproben wie erwartet, „FREIGABE: nein“ (ein Blocker ALT, ein SOLLTE ALT, beide schon in Build 3). Gemini 3.5 Flash (EU): keine Befunde, „FREIGABE: ja“. DeepSeek: nicht verfügbar. Build aus 005e80e (`/tmp/sb-build4zm.log`, SKRIPT_ENDE 0) wird wegen der Korrekturen unten nicht hochgeladen. Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6n/`.
+
+| # | Herkunft | Befund | Umsetzung |
+|---|---|---|---|
+| 6n.1 | ALT | Eigener Artikel „O-Ringe“ (4 Stk.), Diktat „zwei O-Ringe“ → 2 Pkg. Dichtungssatz (Katalog-Synonym gewinnt) | Der Name der eigenen Position geht vor einem gleichlautenden Katalogwort; Artikel und Einheit bleiben, Menge 2 Stk. |
+| 6n.2 | ALT (SOLLTE) | Reine Mengenkorrektur „18 Liter“ bestätigt eine Position, die schon in falscher Einheit steht | Reine Mengenkorrektur nur, wenn die Position in der Pack-Einheit des Artikels geführt wird; sonst offen |
+
+98/98 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
