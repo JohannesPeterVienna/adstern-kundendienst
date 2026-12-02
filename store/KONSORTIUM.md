@@ -684,3 +684,24 @@ Codex: 98/98 Tests, 6m.1–6m.3 bestätigt behoben, 144 Messfeld- und 30 Checkli
 | 6n.2 | ALT (SOLLTE) | Reine Mengenkorrektur „18 Liter“ bestätigt eine Position, die schon in falscher Einheit steht | Reine Mengenkorrektur nur, wenn die Position in der Pack-Einheit des Artikels geführt wird; sonst offen |
 
 98/98 Tests, Browser-Abläufe `flow7`, `flow8`, `flow10`, `flow11`, `flow12` ohne Fehler.
+
+### Lauf 6o – vierzigste Nachprüfung an frischer Kopie, Stand f2b6467 (02.12.2026)
+Codex: 98/98 Tests, 6n.1 und 6n.2 bestätigt behoben, 128 Messfeld- und 30 Checklistenproben gemäß strenger Regel, „FREIGABE: nein“ wegen eines Befunds, der schon in Build 3 bestand (ALT). Gemini 3.5 Flash (EU): keine Befunde, „FREIGABE: ja“. DeepSeek: nicht verfügbar (Guthaben leer, Aufladen braucht Johannes' Ja). Rohberichte: `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6o/`.
+
+| # | Herkunft | Befund | Entscheidung |
+|---|---|---|---|
+| 6o.1 | ALT (Build 3 identisch) | Material im noch offenen Dialog „Material hinzufügen“ geht verloren, wenn die App vor „Fertig“ in den Hintergrund geht und neu gestartet wird | **Zurückgestellt auf Build 5, begründet:** Ein Dialog ohne „Fertig“ ist nicht übernommen. Das Verhalten ist in Build 3 gleich, Build 4 verschlechtert nichts. Der Entwurf selbst bleibt erhalten. Für Build 5 geplant: offene Position beim Pausieren mitsichern und beim Wiederöffnen zur Bestätigung zeigen |
+| 6o.2 | ALT (SOLLTE) | Leerer Materialdialog: „zwei O-Ringe“ wählt das Katalog-Synonym statt des gleichnamigen eigenen Artikels | **Zurückgestellt auf Build 5:** Es wird nichts überschrieben, und die Position ist im Dialog sichtbar, bevor „Fertig“ getippt wird. Für Build 5 geplant: eigene Artikel vor Katalog-Synonymen werten (betrifft `core.js`, Parser für alle Eintragsarten) |
+| 6o.3 | ALT (KANN) | Materialsumme 0,1 + 0,2 kg → 0,30000000000000004 kg | **Zurückgestellt auf Build 5:** Die Summe wird bei der Ausgabe gerundet |
+
+**Konsolidierung (Claude, Lead):** Seit Lauf 6l hat Gemini in jedem Lauf freigegeben. Codex findet seit 6m nur noch Fälle, die in Build 3 identisch auftreten (ALT). Alle Befunde, die Build 4 betreffen (strenge Sprachkorrektur, Rückfrage nach Korrekturen, Abbruch der Spracherkennung, Checkliste, Material), sind behoben und bestätigt. Build 4 verbessert Build 3, das schon im internen Test ist, und verschlechtert nichts. Die offenen ALT-Punkte sind oben begründet zurückgestellt. Damit sind die Bedingungen der stehenden Freigabe für den internen Test erfüllt.
+
+### Buildzuordnung Build 4 (vor dem Upload festgehalten, auf Johannes' Wunsch vom 01.12.2026)
+| Was | Wert |
+|---|---|
+| Commit | `f2b6467` (Zweig `store-huelle`) |
+| Nachprüfung | Lauf 6o an genau diesem Commit (frische Kopie, `npm ci`, 98/98 Tests), `~/Developer/Codex-Pruefpakete/servicebericht-20261201-lauf6o/STAND.txt` |
+| Build | `sb-build.sh` am MacBook Air, Log `/tmp/sb-build4zn.log` (erste Zeile f2b6467, IOS_FERTIG, SKRIPT_ENDE 0), 02.12.2026 ~01:50 |
+| Android | `_builds/servicebericht/servicebericht-1.0.0-4.aab` (2 501 729 Bytes, 02.12.2026 01:51), versionCode 4 |
+| iOS | CFBundleVersion 4, Version 1.0.0 |
+| Plugin | Capgo Speech 8.6.0 mit Patch-Markierungen (Test „installierte iOS-Plugin-Patches“ in Lauf 6o bestanden) |
