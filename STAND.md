@@ -83,8 +83,11 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - 02.12.2026 ~02:03 (Wien): **Android 1.0.0 (4) per API in den internen Test:** versionCode 4, Release „completed“ (Stand f2b6467, `servicebericht-1.0.0-4.aab`, NOTIZ „Build 4: Sprachkorrektur übernimmt nur eindeutige Werte …“).
 - 02.12.2026 ~02:05 (Wien): iOS-Export Build 4 gescheitert: `codesign … errSecInternalComponent`. Ursache: Bildschirm des MacBook Air gesperrt (CGSSessionScreenIsLocked), der Verteilungsschlüssel im Schlüsselbund ist dann für codesign nicht zugänglich. Archiv `/tmp/sb.xcarchive` (CFBundleVersion 4, Stand f2b6467) liegt bereit. **Wartet auf:** Johannes entsperrt den Mac → Export mit `sb-upload-manuell.plist` + API-Schlüssel wiederholen, dann `node sb-zuweisen.js 4`.
 - 02.12.2026 08:24 (Wien): Mac entsperrt, iOS-Export Build 4 neu gestartet. Er wartet auf das Schlüsselbund-Fenster „codesign möchte auf den Schlüssel zugreifen“. **Wartet auf:** Johannes gibt dort sein Mac-Passwort ein und wählt „Immer erlauben“ (08:35 im Thread und im Projekt-Chat gefragt).
+- 02.12.2026 08:52 (Wien): **iOS-Build 1.0.0 (4) zu App Store Connect hochgeladen** (Stand f2b6467, Archiv CFBundleVersion 4), nachdem Johannes den Schlüsselbund-Zugriff freigegeben hatte. Um ~09:20 war er VALID und ist per API der Gruppe „AdStern intern“ zugewiesen (IN_BETA_TESTING). Keine Einreichung zur Prüfung. **Build 4 ist damit in beiden internen Tests.**
 
 ## Worauf gewartet wird
+- Johannes: Build 4 testen (Play intern und TestFlight), vor allem Diktat mit Korrektur, die Rückfrage „Neu lesen / Prüfung behalten“, Checkliste und Material per Sprache. Gerätetest am iPhone steht aus.
+- Für Build 5 zurückgestellt: 5w.4–5w.6, 5x.4, 6f.4, 6f.5, 6o.1–6o.3 (`store/KONSORTIUM.md`).
 - Johannes: Build 3 testen, vor allem Tippen-und-Sprechen mit Pausen. Bekannte Restunschärfe: wenn Apple nach der Pause den ganzen Satz neu schreibt und dabei Wörter ändert, kann ein Wort doppelt oder ersetzt erscheinen; der Prüfschritt zeigt den Text vor dem Speichern.
 - Johannes: TestFlight-Einladung (E-Mail von Apple, Status „eingeladen“) annehmen, Build 2 installieren; Android über den Play-Testlink. Dann Rückmeldung.
 - Build 2 ist in TestFlight „AdStern intern“ zugewiesen (01.12.2026 ~03:45, Status IN_BETA_TESTING, Verschlüsselung: keine nicht befreite).
