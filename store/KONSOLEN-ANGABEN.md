@@ -54,9 +54,9 @@ On a fresh install "Today" is empty. Tap "Try it first: load 3 example jobs" (if
 REVIEW PATH
 1. On "Today", open the first example job "Mr & Mrs Hughes" and tap "Arrived".
 2. Tap "Speak" (recording starts at once) and say: "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Tap "Done". Without a microphone: tap the tile "Diagnosis", type the sentence, tap "Next".
-3. The app shows what it picked out (fault code F28, system pressure 1.4 bar, part "Ignition electrode") for checking. Tap "OK" to save.
+3. The app shows what it picked out (fault code F28, system pressure 1.4 bar, part "Ignition electrode") for checking. Tap "OK".
 4. Optional: "Photo" / "From gallery" adds a photo; tap it to mark it up.
-5. Tap "Sign-off". Sign with a finger, or tap "Customer not present" and enter a reason. Tap "Send report". The PDF waits in "Outbox"; "Share / email" opens the share sheet.
+5. Tap "Sign-off". Sign with a finger, or tap "Customer not present" and give a reason. Tap "Send report". The PDF waits in "Outbox"; "Share / email" opens the share sheet.
 6. "More": "Your business" (company details, "Choose logo"), display modes, "Save backup", "Restore backup", "Parts list (CSV)", "Language · Sprache", "Help and legal".
 
 IN-APP PURCHASE (one non-consumable product "Full version", ID at.adstern.servicebericht.vollversion)
