@@ -101,7 +101,7 @@
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
-      neg: "nicht",
+      neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -109,7 +109,7 @@
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
-      neg: "not",
+      neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -264,7 +264,8 @@
     const places = findTerms(t, pack.places || [], learned, "place");
     // Verneint ist ein Ort nur, wenn das Verneinungswort direkt an ihm hängt („nicht im …“).
     // Steht es weiter vorn im Satz, verneint es etwas anderes, nicht den Ort (Codex, Lauf 8b)
-    const negRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).neg + ")\\s+(?:\\p{L}+\\s+){0,2}$", "u");
+    // dazwischen dürfen nur Verhältnis- und Geschlechtswörter stehen; „nicht mehr im …“ verneint den Ort nicht (Codex, Lauf 8c)
+    const negRx = new RegExp("(?:^|[^\\p{L}])(?:(?:" + Lg(pack).neg + ")\\s+(?:(?:" + Lg(pack).negAt + ")\\s+){0,2}|(?:" + Lg(pack).negDirect + ")\\s+)$", "u");
     const affirmed = places.filter((h) => !negRx.test(t.slice(0, h.start)));
     const place = affirmed[0];
     if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned, raw: place.raw };
@@ -291,7 +292,7 @@
 
     // Typangabe am Ende eines Katalogartikels (Zahl mit Einheit): eine direkt danach gesagte Größe mit derselben Einheit gehört zum Artikel.
     // Sie wird nie als Messwert gelesen; weicht sie ab, bleibt das Material offen (Codex, Läufe 5w und 8b)
-    const specs = {};
+    const specs = {}, doubt = [];
     findTerms(t, pack.articles || [], learned, "article").forEach((h) => {
       const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
       if (!spec) return;
@@ -300,6 +301,8 @@
       const said = t.slice(h.end).match(/^(\p{L}{0,2})[\s-]+(\d+(?:,\d+)?)[\s-]*([\p{L}%°]+)/u);
       if (!said || said[3] !== spec[2]) return;
       specs[h.start] = toNum(said[2]) === toNum(spec[1]);
+      // abweichende Größe: sie kann auch ein Messwert sein („am … 2,5 … gemessen“). Der Wert bleibt lesbar, gilt aber nicht als sicher (Codex, Lauf 8c)
+      if (!specs[h.start]) { doubt.push({ v: toNum(said[2]), unit: said[3] }); return; }
       const from = h.end + said[1].length, to = h.end + said[0].length;
       work = work.slice(0, from) + " ".repeat(to - from) + work.slice(to);
     });
@@ -342,6 +345,8 @@
         }
       }
     });
+
+    doubt.forEach((d) => fields.forEach((f) => { if (toNum(f.value) === d.v && String(f.unit || "").toLowerCase() === d.unit) f.sure = false; }));
 
     // Material – nur wenn Kontext nach Material klingt oder Typ = Material
     const materialContext = opts.materialMode || hasAny(t, pack.materialTriggers || []);

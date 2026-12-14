@@ -115,12 +115,16 @@ function lesen(lang, text) {
   const ctx = vm.createContext({ navigator: { language: lang } }); ctx.window = ctx;
   for (const file of ["i18n.js", lang === "en" ? "pack-shk.en.js" : "pack-shk.js", "core.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs", file), "utf8"), ctx, { filename: file });
   const e = ctx.Core.extract(text, ctx.PACKS[lang], { learned: {}, materialMode: true, extraFields: [] });
-  return JSON.parse(JSON.stringify({ ort: e.place ? e.place.id : null, material: e.materials.map(m => m.id), unklar: !!e.materialUnclear, felder: e.fields.map(f => f.key + "=" + f.value) }));
+  return JSON.parse(JSON.stringify({ ort: e.place ? e.place.id : null, material: e.materials.map(m => m.id), unklar: !!e.materialUnclear, felder: e.fields.map(f => f.key + "=" + f.value + (f.sure ? "" : "?")) }));
 }
 
-test("8b – abweichende Artikelgröße: kein Artikel, kein Messwert (DE und EN, mit und ohne Bindestrich)", () => {
-  for (const [lang, text] of [["en", "fitted a pressure relief valve 6-bar"], ["en", "fitted a pressure relief valve 6 bar"], ["de", "Sicherheitsventil sechs bar"], ["de", "Sicherheitsventil 6-bar eingebaut"]])
-    assert.deepEqual(lesen(lang, text), { ort: null, material: [], unklar: true, felder: [] }, text);
+test("8b/8c – abweichende Artikelgröße: kein Artikel; die Zahl gilt höchstens als unsicherer Messwert (DE und EN, mit und ohne Bindestrich)", () => {
+  for (const [lang, text] of [["en", "fitted a pressure relief valve 6-bar"], ["en", "fitted a pressure relief valve 6 bar"], ["en", "fitted a prv 6 bar"], ["de", "Sicherheitsventil sechs bar"], ["de", "Sicherheitsventil 6-bar eingebaut"], ["de", "am Sicherheitsventil 2,5 bar gemessen"]]) {
+    const r = lesen(lang, text);
+    assert.deepEqual([r.material, r.unklar], [[], true], text);
+    assert.ok(r.felder.every(f => f.endsWith("?")), text + " → " + r.felder);
+  }
+  assert.deepEqual(lesen("de", "am Sicherheitsventil 2,5 bar gemessen").felder, ["druck=2,5?"]);
 });
 
 test("8b – passende Artikelgröße wählt den Artikel und erzeugt keinen Messwert; ein eigens genannter Messwert bleibt", () => {
@@ -166,4 +170,20 @@ test("8c – getippter Ersatztext nach Diktatabbruch wird neu und ohne alten Hin
   assert.equal(S.draft.rev.place.id, "keller");
   assert.equal(S.draft.rev.place.sure, true);
   assert.equal(S.toast, null);
+});
+
+test("8c – Verneinung: nur Verhältniswörter dürfen zwischen Verneinung und Ort stehen", () => {
+  assert.equal(lesen("de", "Heizung funktioniert nicht mehr im Keller").ort, "keller");
+  assert.equal(lesen("en", "not working in the basement").ort, "keller");
+  assert.equal(lesen("en", "not working in basement").ort, "keller");
+  assert.equal(lesen("en", "no basement, in the plant room").ort, "heizraum");
+  assert.equal(lesen("de", "kein Keller, im Heizraum").ort, "heizraum");
+  assert.equal(lesen("de", "nicht in dem Keller").ort, null);
+});
+
+test("8c – ein Entwurf aus einer früheren Fassung behält den Vermerk zum abgebrochenen Diktat", () => {
+  const { S, A } = start();
+  S.draft.text = "Im Keller zwei Eckventile verbaut"; S.draft.speechCut = true;
+  A.review();
+  assert.equal(S.draft.rev.place.sure, false);
 });

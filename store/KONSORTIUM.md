@@ -804,3 +804,16 @@ Codex (nur lesend; 131/131 Tests; Archiv von Build 5 mitgeprüft). Urteil: **„
 
 135/135 Tests am Stand e147a0e.
 
+### Lauf 8c – Store-Bündel ohne Test- und Browser-Code, Gegenprüfung der 8b-Korrekturen, Stand e147a0e → 61db1a7 (14.12.2026)
+Codex in eigener Kopie; Claude hat Bericht und Diff gelesen und übernommen. Rohbericht `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf8c/CODEX.md`, Codex' eigener Bericht `store/PRUEFBERICHT-8c.md`. Urteil Codex: **„FREIGABE für Build 6 (TestFlight): nein“** wegen der unten als 8c.2–8c.5 geführten Punkte; diese sind danach von Claude behoben und **noch nicht gegengeprüft**.
+
+| Nr. | Ergebnis / Befund | Erledigung |
+|---|---|---|
+| 8c.1 | umgesetzt (Codex): „Feldtest“ ganz entfernt (auch Web). Store-Bündel entsteht aus fester Dateiliste (`scripts/build-native.js` → `build/native-web`, `capacitor.config.js`); mit WEB-ANFANG/WEB-ENDE markierte Browser-Teile (window.claude, Web Speech, Originalton-Recorder, Service Worker, Manifest) fehlen darin. iOS und Android nehmen dasselbe Bündel. Regressionstest am echten Capacitor-Copy: 0 Treffer für verbotene Zeichenfolgen und URL-Schalter (`tests/lauf-8c.test.js`). `?app` der Rechtsseiten bleibt (nur Rücklink), steht in der Prüfnotiz | übernommen (8b.9 damit erledigt) |
+| 8c.2 | BLOCKER: „am Sicherheitsventil 2,5 bar gemessen“ verlor seit 8b den Messwert | behoben: eine abweichende Größe am Artikel bleibt als Messwert lesbar, gilt aber nicht als sicher (gelb, zu bestätigen); das Material bleibt offen. Tests „8b/8c – …“ |
+| 8c.3 | BLOCKER Prüfnotiz: „Delete examples“ steht auf „Today“, nicht unter „More“ → „Data“; Aussage zum Zurücksetzen des Sprach-Rückfalls falsch | Prüfnotiz berichtigt (3 9xx Zeichen), im App-Eintrag ersetzt |
+| 8c.4 | SOLLTE: „nicht mehr im Keller“, „not working in basement“, „no basement, in the plant room“ verloren den Ort | behoben: zwischen Verneinung und Ort dürfen nur Verhältnis- und Geschlechtswörter stehen; „kein/no“ verneint nur direkt vor dem Ort. Test „8c – Verneinung …“ |
+| 8c.5 | SOLLTE: Entwurf aus Build 5/8a mit altem Vermerk verlor die Warnung | behoben: alter Vermerk gilt weiter. Test |
+
+140/140 Tests (Node 24; der Bündel-Test braucht Node 24 wie Capacitor 9). Xcode-Projekt steht noch auf Buildnummer 5. Offen: Gegenprüfung dieser Korrekturen durch alle drei Prüfer am Stand für Build 6; 8b.11 (Barrierefreiheit), 8b.12.
+

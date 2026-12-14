@@ -771,7 +771,8 @@
   function readDraft(d) {
     const j = job(), t = typeOf(d.type);
     const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
-    const cutNow = typeof d.speechCut === "string" && d.speechCut === d.text;
+    // true: Entwurf aus einer früheren Fassung, dort galt der Vermerk für den ganzen Entwurf
+    const cutNow = d.speechCut === true || (typeof d.speechCut === "string" && d.speechCut === d.text);
     if (cutNow) for (const item of [ex.component, ex.place, ...ex.fields, ...ex.materials]) if (item) item.sure = false;
     // Hinweis je Textstand nur einmal; der genauere Hinweis zum Material geht vor
     if ((cutNow || ex.materialUnclear) && d.toldFor !== d.text) {
