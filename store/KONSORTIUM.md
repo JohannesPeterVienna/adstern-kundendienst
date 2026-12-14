@@ -856,3 +856,18 @@ Codex: **„FREIGABE für Build 6 (TestFlight): nein“** (140/140; 15 Zusatzpr�
 
 148/148 Tests (Node 24). **Einschätzung Claude, ungeschönt:** Die Prüfer finden in jeder Runde neue Formulierungen, die ein Regelwerk für freie Sprache nicht alle abdecken kann. Entscheidend ist, dass nichts Falsches als *sicher* übernommen wird; dafür ist die Regel jetzt bewusst vorsichtig, und jeder Eintrag geht vor dem Speichern durch die Prüfansicht. Eine Garantie für jede Formulierung gibt es nicht. Gegenprüfung: Lauf 8f.
 
+### Lauf 8f – Gegenprüfung am Stand 1e089a8 (14.12.2026)
+**Codex „nein“** (148/148; zwölf Zusatzprüfungen, neun rot), **Gemini 3.5 Flash (EU) „nein“**, **DeepSeek „ja“**. Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf8f/`. Bestätigt von Codex und Gemini: Bündel fehlerfrei, Kaufmodul textgleich mit Build 5, Swift ohne Diff, Prüfnotiz-Pfad und Knopftexte stimmen. Codex vermerkt, dass mehrere der Beispiele schon in Build 5 falsch waren.
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 8f.1 | BLOCKER (Codex, Rückschritt): gelernte Zuordnung „Gastherme → Wärmepumpe“ wurde im Bauteildialog sofort als sicher übernommen | bleibt Vorschlag, wie beim Raum. Test |
+| 8f.2 | BLOCKER (Codex, Gemini): „Sicherheitsventile mit 6 bar“, „: 6 bar“, „(6 bar)“, „rated at 6 bar“, „mit 3 bar“ – die Größe stand nicht direkt am Wort | **Umstellung auf breite Vorsicht:** jede Größe mit der Einheit der Typangabe im selben Satz zählt, außer vor ihr steht die Bezeichnung eines Messfelds. Abweichend → Material offen; als Messwert nur zur Prüfung. Test |
+| 8f.3 | BLOCKER (Codex): „A9 und F28“ → F28 sicher | Kürzel vor dem Code macht ihn ebenfalls unsicher. Test |
+| 8f.4 | BLOCKER (Codex, Gemini): „Nicht unten im Keller“, „Nicht im sehr nett ausgebauten Keller“ → Keller sicher | steht im Satzteil vor dem Ort irgendein Verneinungswort, bleibt der Ort Vorschlag (gelb). Das gilt bewusst auch für „Kein Druck im Keller“: ein Tipp zum Bestätigen statt eines falschen Orts. Test |
+| 8f.5 | BLOCKER Prüfnotiz (Codex): Aussage zum abgebrochenen Diktat zu pauschal | auf das Eintragsdiktat und die markierten Angaben eingegrenzt; Bedingung bei „Keep edited ones“ ergänzt |
+| 8f.6 | SOLLTE (Codex): Lernversprechen gilt nur bei Korrektur eines vorhandenen Vorschlags | Beschreibung DE/EN so gefasst |
+| 8f.7 | SOLLTE (Codex): Ton aus Web-Sicherungen (8d.11) | bleibt zurückgestellt |
+
+152/152 Tests (Node 24). Gegenprüfung: Lauf 8g.
+

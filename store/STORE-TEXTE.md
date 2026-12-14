@@ -63,7 +63,7 @@ Servicebericht für SHK: Foto machen, sagen was du gemacht hast, Kunde unterschr
 
 Was die App kann:
 • Sprechen statt tippen: Material, Messwerte, Störcode und (bei Regiearbeit) die Arbeitszeit werden aus deiner Sprachnotiz erkannt, deine Beschreibung der Arbeit steht als Text im Bericht
-• Du prüfst jedes Feld, bevor etwas rausgeht. Wählst du für ein falsch verstandenes Bauteil, einen Raum oder Artikel den richtigen Eintrag, merkt sich die App das Wort
+• Du prüfst jedes Feld, bevor etwas rausgeht. Korrigierst du einen falsch erkannten Vorschlag für Bauteil, Raum oder Artikel, merkt sich die App das Wort
 • Unterschrift des Kunden direkt am Handy. Ist niemand da, schließt du mit Grund ohne Unterschrift ab
 • Bericht als PDF teilen, per E-Mail oder Messenger an Büro und Kunde. Der unterschriebene Bericht bleibt unverändert
 • Fotodokumentation: Typenschild, Schaden, fertige Arbeit, mit Kreis und Pfeil markiert
@@ -146,7 +146,7 @@ Flowret is the job sheet app for plumbers, heating engineers and HVAC technician
 
 What it does:
 • Talk instead of typing: parts, readings, fault code and (for time-and-materials work) labour time are picked out of your voice note, and your description of the work goes into the report as text
-• You check every field before anything goes out. Pick the right entry for a misheard component, room or part once and the app remembers the word
+• You check every field before anything goes out. Correct a wrongly recognised suggestion for a component, room or part once and the app remembers the word
 • Customer signs on the phone. Nobody in? Sign off without a signature and give the reason
 • Share the job sheet as a PDF by email or messenger to the office and the customer. The signed job sheet stays exactly as signed
 • Photo records: data plate, fault, finished work, marked up with circles and arrows

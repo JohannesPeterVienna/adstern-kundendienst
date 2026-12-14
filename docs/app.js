@@ -999,7 +999,7 @@
       toast(T("Wert nicht eindeutig. Bitte prüfen.")); return;
     }
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
-    if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: true }); S.sheet = null; }
+    if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: ex.component.sure !== false }); S.sheet = null; }
     else if (sh.kind === "place") {
       // eine nur gelernte Zuordnung bleibt Vorschlag: sie wird erst durch einen Tipp bestätigt (Codex, Lauf 8e)
       if (ex.place) { r.place = Object.assign({}, ex.place, { sure: ex.place.sure !== false }); S.sheet = null; }

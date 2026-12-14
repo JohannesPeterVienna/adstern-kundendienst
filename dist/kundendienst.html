@@ -2057,7 +2057,10 @@ window.DEMO_JOBS = function () {
     const negRx = new RegExp("(?:^|[^\\p{L}])(?:(?:" + L0.neg + ")\\s+(?:(?:(?:" + L0.negAt + ")\\s+){1,2}" + two + ")?|(?:" + L0.negDirect + ")\\s+" + one + ")$", "u");
     const affirmed = places.filter((h) => !negRx.test(t.slice(0, h.start)));
     const place = affirmed[0];
-    if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned, raw: place.raw };
+    // steht im selben Satzteil vor dem Ort irgendein Verneinungswort, bleibt der Ort Vorschlag: enge Muster treffen nie jede Formulierung (Läufe 8e, 8f)
+    const negAny = new RegExp("(?:^|[^\\p{L}])(?:" + L0.neg + "|" + L0.negDirect + ")(?![\\p{L}])", "u");
+    const partStart = (pos) => { const b = t.slice(0, pos); return Math.max(b.lastIndexOf("."), b.lastIndexOf(";"), b.search(/,(?!\d)[^,]*$/)) + 1; };
+    if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned && !negAny.test(t.slice(partStart(place.start), place.start)), raw: place.raw };
 
     // Bauteil. Nichts gesagt: das Gerät des Einsatzes als Vorschlag (gelb), außer es wurde ein anderer Raum genannt
     const comps = findTerms(t, pack.components || [], learned, "component");
@@ -2083,34 +2086,41 @@ window.DEMO_JOBS = function () {
     }
     // folgt auf den Code eine Aufzählung mit einem weiteren kurzen Kürzel (Buchstaben und Ziffern), gilt er ebenfalls nicht als sicher
     const more = codes.length === 1 && new RegExp("^\\s*(?:,|/|&|\\+|(?:" + Lg(pack).and + ")(?![\\p{L}]))\\s*(?=[\\p{L}\\d]{2,4}(?![\\p{L}\\d]))(?=\\p{L}*\\d)(?=\\d*\\p{L})", "u").test(t.slice(t.indexOf(codes[0].raw) + codes[0].raw.length));
-    if (codes.length) fields.push({ key: "code", label: pack.code.label, value: codes.map((c) => c.code).join(" / "), unit: "", sure: codes.length === 1 && !more, raw: codes.map((c) => c.raw).join(" ") });
+    const moreBefore = codes.length === 1 && new RegExp("(?:^|[^\\p{L}\\d])(?=\\p{L}*\\d)(?=\\d*\\p{L})[\\p{L}\\d]{2,4}\\s*(?:,|/|&|\\+|(?:" + Lg(pack).and + "))\\s*$", "u").test(t.slice(0, t.indexOf(codes[0].raw)));
+    if (codes.length) fields.push({ key: "code", label: pack.code.label, value: codes.map((c) => c.code).join(" / "), unit: "", sure: codes.length === 1 && !more && !moreBefore, raw: codes.map((c) => c.raw).join(" ") });
 
     // Typangabe am Ende eines Katalogartikels (Zahl mit Einheit). Eine Größe mit derselben Einheit direkt vor oder nach dem Artikelwort
     // wird nie ein sicherer Messwert:
     // – gleich der Typangabe, kein Wort für „gemessen“ im Satzteil: gehört zum Artikel, kein Messwert
     // – sonst: als Messwert zählt sie nur, wenn kein anderer Wert für das Feld gesagt wurde, und dann zur Prüfung
     // – abweichend von der Typangabe: das Material bleibt offen (Codex, Läufe 5w, 8b–8e)
-    const specs = {}, doubtAt = [];
+    // Seit Lauf 8f gilt das für jede solche Größe im selben Satz, nicht nur direkt am Wort („mit 6 …“, „(6 …)“, „: 6 …“).
+    // Ausgenommen ist ein Wert, vor dem die Bezeichnung eines Messfelds steht.
+    const specs = {}, doubtNear = [], doubtFar = [];
     const measuredRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).measured + ")(?![\\p{L}])", "u");
     findTerms(t, pack.articles || [], learned, "article").forEach((h) => {
       const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
       if (!spec) return;
-      // der volle Artikelname wurde gesagt: seine Typangabe ist ebenfalls kein Messwert
-      const clause = (to) => { const a = Math.max(t.lastIndexOf(".", h.start), t.lastIndexOf(";", h.start)) + 1, rest = t.slice(to).search(/[.;]/); return t.slice(a, rest < 0 ? t.length : to + rest); };
+      const a = Math.max(t.lastIndexOf(".", h.start), t.lastIndexOf(";", h.start)) + 1, rest = t.slice(h.end).search(/[.;]/), b = rest < 0 ? t.length : h.end + rest;
+      const measured = measuredRx.test(t.slice(a, b));
+      // der volle Artikelname wurde gesagt: seine Typangabe ist ebenfalls kein sicherer Messwert
       if (h.raw === h.item.label.toLowerCase()) {
         const from = h.end - spec[0].trimStart().length;
-        if (measuredRx.test(clause(h.end))) doubtAt.push([from, h.end]); else work = blank(work, from, h.end);
-        return;
+        if (measured) doubtNear.push([from, h.end]); else work = blank(work, from, h.end);
       }
-      const unit = escRe(spec[2]);
-      const after = t.slice(h.end).match(new RegExp("^(\\p{L}{0,2})[\\s,-]+(\\d+(?:,\\d+)?)[\\s-]*" + unit + "(?![\\p{L}])", "u"));
-      const before = after ? null : t.slice(0, h.start).match(new RegExp("(\\d+(?:,\\d+)?)[\\s-]*" + unit + "[\\s,-]+$", "u"));
-      if (!after && !before) return;
-      const from = after ? h.end + after[1].length : before.index, to = after ? h.end + after[0].length : h.start;
-      specs[h.start] = toNum(after ? after[2] : before[1]) === toNum(spec[1]);
-      // eine Zahl direkt am Artikelwort wird nie ein sicherer Messwert: gleich und ohne Messwort gehört sie zum Artikel,
-      // sonst zählt sie nur, wenn kein anderer Wert für das Feld gesagt wurde, und dann zur Prüfung (Codex, Lauf 8e)
-      if (specs[h.start] && !measuredRx.test(clause(to))) work = blank(work, from, to); else doubtAt.push([from, to]);
+      const labels = (pack.measures || []).filter((ms) => String(ms.unit || "").toLowerCase() === spec[2] && ms.label).map((ms) => ms.label.toLowerCase().split(/\s+/)[0]);
+      const rx = new RegExp("(\\d+(?:,\\d+)?)[\\s-]*" + escRe(spec[2]) + "(?![\\p{L}])", "gu"), seg = t.slice(a, b);
+      let m;
+      while ((m = rx.exec(seg))) {
+        const from = a + m.index, to = from + m[0].length;
+        if (from < h.end && to > h.start) continue;
+        const lead = t.slice(Math.max(a, from - 28, from >= h.end ? h.end : 0), from); // das Artikelwort selbst zählt nicht als Bezeichnung
+        if (labels.some((l) => lead.includes(l))) continue; // eigens benannter Messwert
+        const near = (from >= h.end && /^\p{L}{0,2}[\s,-]+$/u.test(t.slice(h.end, from))) || (to <= h.start && /^[\s,-]+$/.test(t.slice(to, h.start)));
+        const same = toNum(m[1]) === toNum(spec[1]);
+        if (!same) specs[h.start] = false;
+        if (same && near && !measured) work = blank(work, from, to); else (near ? doubtNear : doubtFar).push([from, to]);
+      }
     });
 
     // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt).
@@ -2138,7 +2148,9 @@ window.DEMO_JOBS = function () {
       const z = (ms.zero || []).find((w) => work.includes(w));
       if (z) { push("0", ms.unit, z); work = work.replace(z, " ".repeat(z.length)); return; }
       // eine fragliche Artikelgröße zählt nur, wenn sonst kein Wert für dieses Feld gesagt wurde
-      let m = new RegExp(ms.pattern, "i").exec(doubtAt.reduce((w, r) => blank(w, r[0], r[1]), work)), unsure = false;
+      const without = (list) => list.reduce((w, r) => blank(w, r[0], r[1]), work);
+      let m = new RegExp(ms.pattern, "i").exec(without(doubtNear.concat(doubtFar))), unsure = false;
+      if (!m) { m = new RegExp(ms.pattern, "i").exec(without(doubtNear)); unsure = !!m; }
       if (!m) { m = new RegExp(ms.pattern, "i").exec(work); unsure = !!m; }
       if (m) {
         const g = m.slice(1).find((x) => x != null);
@@ -3633,7 +3645,7 @@ window.DEMO_JOBS = function () {
       toast(T("Wert nicht eindeutig. Bitte prüfen.")); return;
     }
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
-    if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: true }); S.sheet = null; }
+    if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: ex.component.sure !== false }); S.sheet = null; }
     else if (sh.kind === "place") {
       // eine nur gelernte Zuordnung bleibt Vorschlag: sie wird erst durch einen Tipp bestätigt (Codex, Lauf 8e)
       if (ex.place) { r.place = Object.assign({}, ex.place, { sure: ex.place.sure !== false }); S.sheet = null; }

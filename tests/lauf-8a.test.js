@@ -244,3 +244,39 @@ test("8d – Verneinung mit Beiwort; eine gelernte Zuordnung geht dem Katalogwor
   const e = ctx.Core.extract("Im Heizraum", ctx.PACKS.de, { learned: { heizraum: { kind: "place", id: "keller" } }, extraFields: [] });
   assert.deepEqual([e.place.id, e.place.sure], ["keller", false]);
 });
+
+// Lauf 8f: breite Vorsicht statt enger Muster
+function roh(lang, text, learned) {
+  const ctx = vm.createContext({ navigator: { language: lang } }); ctx.window = ctx;
+  for (const file of ["i18n.js", lang === "en" ? "pack-shk.en.js" : "pack-shk.js", "core.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs", file), "utf8"), ctx, { filename: file });
+  return ctx.Core.extract(text, ctx.PACKS[lang], { learned: learned || {}, materialMode: true, extraFields: [] });
+}
+
+test("8f – abweichende Größe irgendwo im Satz: kein Artikel, Zahl höchstens zur Prüfung (mit, Doppelpunkt, Klammer, rated at)", () => {
+  for (const [lang, text] of [["de", "Zwei Sicherheitsventile mit 6 bar eingebaut"], ["de", "Zwei Sicherheitsventile: 6 bar eingebaut"], ["en", "Fitted two pressure relief valves rated at 6 bar"], ["en", "Fitted two pressure relief valves (6 bar)"]]) {
+    const r = lesen(lang, text);
+    assert.deepEqual([r.material, r.unklar, r.felder], [[], true, ["druck=6?"]], text);
+  }
+  for (const [lang, text] of [["de", "Sicherheitsventil mit 3 bar eingebaut."], ["en", "Fitted pressure relief valve with 3 bar."]])
+    assert.deepEqual(lesen(lang, text).felder, ["druck=3?"], text);
+});
+
+test("8f – ein Kürzel vor dem Störcode macht ihn unsicher", () => {
+  assert.deepEqual(lesen("de", "Störcodes A9 und F28").felder, ["code=F28?"]);
+  assert.deepEqual(lesen("en", "Fault codes A9 and F28").felder, ["code=F28?"]);
+});
+
+test("8f – ein Verneinungswort im Satzteil vor dem Ort lässt ihn als Vorschlag stehen; ohne Verneinung bleibt er sicher", () => {
+  for (const [lang, text] of [["de", "Nicht unten im Keller"], ["en", "Not down in the basement"], ["de", "Nicht im sehr nett ausgebauten Keller."], ["de", "Kein Druck im Keller"], ["en", "No leaks in the boiler room"]])
+    assert.equal(roh(lang, text).place.sure, false, text);
+  assert.equal(roh("de", "Im Keller zwei Eckventile verbaut").place.sure, true);
+  assert.equal(roh("de", "Nicht im Keller, im Heizraum").place.sure, true);
+});
+
+test("8f – im Bauteildialog bleibt eine nur gelernte Zuordnung Vorschlag", () => {
+  const { S, A, sheet, speak } = start();
+  const P = roh("de", "Gastherme").component, other = roh("de", "Wärmepumpe").component;
+  S.learned = { [P.raw]: { kind: "component", id: other.id } };
+  A.review(); sheet("component"); speak("Gastherme");
+  assert.deepEqual([S.draft.rev.component.id, S.draft.rev.component.sure], [other.id, false]);
+});
