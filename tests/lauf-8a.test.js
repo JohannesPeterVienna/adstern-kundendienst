@@ -280,3 +280,22 @@ test("8f – im Bauteildialog bleibt eine nur gelernte Zuordnung Vorschlag", () 
   A.review(); sheet("component"); speak("Gastherme");
   assert.deepEqual([S.draft.rev.component.id, S.draft.rev.component.sure], [other.id, false]);
 });
+
+test("8g – zwei Werte zur Wahl (Istwert am Artikel, Sollwert danach): der erste im Text, nur zur Prüfung", () => {
+  assert.deepEqual(lesen("de", "Sicherheitsventil geprüft, aktuell 1,4 bar. Sollwert 2 bar.").felder, ["druck=1,4?"]);
+  assert.deepEqual(lesen("en", "Checked the pressure relief valve, currently 1.4 bar. Target 2 bar.").felder, ["druck=1.4?"]);
+});
+
+test("8g – die Bezeichnung eines Messfelds im Satzteil davor nimmt eine Größe direkt am Artikel nicht aus", () => {
+  for (const [lang, text] of [["de", "Anlagendruck stabil, zwei 6 bar Sicherheitsventile eingebaut"], ["en", "System stable, fitted two 6 bar pressure relief valves"]]) {
+    const r = lesen(lang, text);
+    assert.deepEqual([r.material, r.unklar, r.felder], [[], true, ["druck=6?"]], text);
+  }
+});
+
+test("8g – „statt“ zwischen zwei Kürzeln und „niemals“ vor dem Ort: nicht sicher", () => {
+  assert.deepEqual(lesen("de", "Störcode A9 statt F28").felder, ["code=F28?"]);
+  assert.deepEqual(lesen("en", "Fault code A9 instead of F28").felder, ["code=F28?"]);
+  assert.equal(roh("de", "Niemals im Keller gearbeitet").place.sure, false);
+  assert.equal(roh("en", "Never worked in the basement").place.sure, false);
+});

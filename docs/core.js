@@ -101,7 +101,7 @@
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
-      and: "und|oder", measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
+      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder", measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -109,7 +109,7 @@
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
-      and: "and|or", measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
+      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor", measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -271,7 +271,7 @@
     const affirmed = places.filter((h) => !negRx.test(t.slice(0, h.start)));
     const place = affirmed[0];
     // steht im selben Satzteil vor dem Ort irgendein Verneinungswort, bleibt der Ort Vorschlag: enge Muster treffen nie jede Formulierung (Läufe 8e, 8f)
-    const negAny = new RegExp("(?:^|[^\\p{L}])(?:" + L0.neg + "|" + L0.negDirect + ")(?![\\p{L}])", "u");
+    const negAny = new RegExp("(?:^|[^\\p{L}])(?:" + L0.neg + "|" + L0.negDirect + "|" + L0.negWide + ")(?![\\p{L}])", "u");
     const partStart = (pos) => { const b = t.slice(0, pos); return Math.max(b.lastIndexOf("."), b.lastIndexOf(";"), b.search(/,(?!\d)[^,]*$/)) + 1; };
     if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned && !negAny.test(t.slice(partStart(place.start), place.start)), raw: place.raw };
 
@@ -310,6 +310,7 @@
     // Seit Lauf 8f gilt das für jede solche Größe im selben Satz, nicht nur direkt am Wort („mit 6 …“, „(6 …)“, „: 6 …“).
     // Ausgenommen ist ein Wert, vor dem die Bezeichnung eines Messfelds steht.
     const specs = {}, doubtNear = [], doubtFar = [];
+    const named = (pos, labels, min) => { const lead = t.slice(Math.max(min || 0, pos - 32), pos).split(/,(?!\d)/).pop(); return labels.some((l) => lead.includes(l)); };
     const measuredRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).measured + ")(?![\\p{L}])", "u");
     findTerms(t, pack.articles || [], learned, "article").forEach((h) => {
       const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
@@ -321,15 +322,15 @@
         const from = h.end - spec[0].trimStart().length;
         if (measured) doubtNear.push([from, h.end]); else work = blank(work, from, h.end);
       }
-      const labels = (pack.measures || []).filter((ms) => String(ms.unit || "").toLowerCase() === spec[2] && ms.label).map((ms) => ms.label.toLowerCase().split(/\s+/)[0]);
+      const labels = (pack.measures || []).filter((ms) => String(ms.unit || "").toLowerCase() === spec[2] && ms.label).map((ms) => ms.label.toLowerCase());
       const rx = new RegExp("(\\d+(?:,\\d+)?)[\\s-]*" + escRe(spec[2]) + "(?![\\p{L}])", "gu"), seg = t.slice(a, b);
       let m;
       while ((m = rx.exec(seg))) {
         const from = a + m.index, to = from + m[0].length;
         if (from < h.end && to > h.start) continue;
-        const lead = t.slice(Math.max(a, from - 28, from >= h.end ? h.end : 0), from); // das Artikelwort selbst zählt nicht als Bezeichnung
-        if (labels.some((l) => lead.includes(l))) continue; // eigens benannter Messwert
         const near = (from >= h.end && /^\p{L}{0,2}[\s,-]+$/u.test(t.slice(h.end, from))) || (to <= h.start && /^[\s,-]+$/.test(t.slice(to, h.start)));
+        // eigens benannter Messwert: die volle Bezeichnung des Felds steht im selben Satzteil vor der Zahl – nie für eine Zahl direkt am Artikel
+        if (!near && named(from, labels, Math.max(a, from >= h.end ? h.end : 0))) continue;
         const same = toNum(m[1]) === toNum(spec[1]);
         if (!same) specs[h.start] = false;
         if (same && near && !measured) work = blank(work, from, to); else (near ? doubtNear : doubtFar).push([from, to]);
@@ -363,8 +364,10 @@
       // eine fragliche Artikelgröße zählt nur, wenn sonst kein Wert für dieses Feld gesagt wurde
       const without = (list) => list.reduce((w, r) => blank(w, r[0], r[1]), work);
       let m = new RegExp(ms.pattern, "i").exec(without(doubtNear.concat(doubtFar))), unsure = false;
-      if (!m) { m = new RegExp(ms.pattern, "i").exec(without(doubtNear)); unsure = !!m; }
-      if (!m) { m = new RegExp(ms.pattern, "i").exec(work); unsure = !!m; }
+      const far = new RegExp(ms.pattern, "i").exec(without(doubtNear)), any = new RegExp(ms.pattern, "i").exec(work);
+      // gibt es neben einem unbenannten Wert auch eine fragliche Größe, stehen zwei Werte zur Wahl: der erste im Text, zur Prüfung (Codex, Lauf 8g)
+      if (m && any && any.index !== m.index && !/^\p{L}/u.test(m[0]) && !named(m.index, [String(ms.label || "\u0000").toLowerCase()])) { m = far && far.index <= m.index ? far : m; unsure = true; }
+      else if (!m) { m = far || any; unsure = !!m; }
       if (m) {
         const g = m.slice(1).find((x) => x != null);
         let v = toNum(g);

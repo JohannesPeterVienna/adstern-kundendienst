@@ -871,3 +871,18 @@ Codex: **„FREIGABE für Build 6 (TestFlight): nein“** (140/140; 15 Zusatzpr�
 
 152/152 Tests (Node 24). Gegenprüfung: Lauf 8g.
 
+### Lauf 8g – Gegenprüfung am Stand 0c57d22 (14.12.2026)
+**DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“, Codex „nein“** (152/152; zehn Zusatzprüfungen – Build 6 zehn rot, Build 5 acht rot: zwei Fälle neu, acht schon in Build 5 falsch). Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf8g/`. Bestätigt: Bündel, Kaufmodul, Swift wie zuvor.
+
+| Nr. | Befund (Codex) | Erledigung |
+|---|---|---|
+| 8g.1 | BLOCKER, **Rückschritt gegenüber Build 5:** „Sicherheitsventil geprüft, aktuell 1,4 bar. Sollwert 2 bar.“ → 2 bar sicher | behoben: stehen ein unbenannter Wert und eine fragliche Größe zur Wahl, gilt der erste im Text, nur zur Prüfung. Test |
+| 8g.2 | BLOCKER (schon in Build 5): „Anlagendruck stabil, zwei 6 bar Sicherheitsventile eingebaut“ → 3-bar-Ventile und 6 bar sicher (ein Bezeichnungswort irgendwo davor nahm die Größe aus) | Ausnahme nur noch mit voller Feldbezeichnung im selben Satzteil und nie für eine Größe direkt am Artikel. Test |
+| 8g.3 | BLOCKER (schon in Build 5): „A9 statt F28“ → F28 sicher; „Niemals im Keller“ → Keller sicher | „statt/instead of/nicht“ zwischen Kürzeln und „nie/niemals/never …“ vor dem Ort machen den Wert zum Vorschlag. Test |
+| 8g.4 | BLOCKER Prüfnotiz: Bedingung zu „Keep edited ones“ gilt nur ohne Vollversion | berichtigt |
+| 8g.5 | SOLLTE: Lernen nur bei Auswahl aus der Liste | Beschreibung DE/EN so gefasst |
+| 8g.6 | Hinweis: Feldtest-Messdaten (Dauer, Tipps) aus Build 5 entfallen | gewollt: Entwicklungsdaten, kein Nutzerinhalt; Berichte, Fotos, PDFs unberührt (von Codex bestätigt) |
+| 8g.7 | SOLLTE: Ton aus Web-Sicherungen (8d.11); KANN: 45-Sekunden-Grenze beim Wiederherstellen in der Prüfnotiz | zurückgestellt bzw. aus Platzgründen (4000 Zeichen) nicht aufgenommen |
+
+155/155 Tests (Node 24). **Stand der Freigabe, ungeschönt:** Am zuletzt vollständig geprüften Stand (0c57d22) zwei Ja, ein Nein. Die Korrekturen zu 8g sind danach entstanden und von keinem Prüfer gegengeprüft. Claude startet keine weitere Runde von selbst; Johannes entscheidet, ob Build 6 so in TestFlight geht. Für die Einreichung bei Apple bleibt der Schlusslauf am Einreichungsstand Pflicht.
+

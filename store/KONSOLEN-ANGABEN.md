@@ -51,7 +51,7 @@ No login. All app code and assets are bundled; nothing is switched on remotely. 
 On a fresh install "Today" is empty. Tap "Try it first: load 3 example jobs" (if jobs exist but no examples: "More" > "Data" > "Load example jobs"). Example PDFs carry "SAMPLE – not a real job"; remove them with "Delete examples" on "Today".
 
 REVIEW PATH
-1. On "Today", open the first example job "Mr & Mrs Hughes" and tap "Arrived".
+1. On "Today", open the example job "Mr & Mrs Hughes" and tap "Arrived".
 2. Tap "Speak" (first time: allow microphone and speech) and say: "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Tap "Done". Without a microphone: tap the tile "Diagnosis", type the sentence, tap "Next".
 3. The app shows what it picked out (F28, 1.4 bar, "Ignition electrode"). Tap "OK".
 4. Optional, in a further entry: "Photo" / "From gallery" adds a photo; tap it to mark it up.
@@ -60,11 +60,11 @@ REVIEW PATH
 
 IN-APP PURCHASE (one non-consumable product "Full version", ID at.adstern.servicebericht.vollversion)
 - To see it immediately: "More" > card "Full version" > "View full version". The purchase button reads "Buy full version · [localized price] once". After the purchase the screen shows "Full version unlocked. Thank you!" and the entry under "More" reads "View purchase". If the price cannot be loaded it shows "Try again" instead.
-- Three own jobs are free in total, with all functions ("Create your first job" / "New job"). Example jobs do not count; edited examples kept as own jobs ("Keep edited ones", only if enough free jobs remain for all) do. Creating a fourth job opens the same purchase screen before anything is entered.
+- Three own jobs are free in total, with all functions ("Create your first job" / "New job"). Example jobs do not count; edited examples kept as own jobs ("Keep edited ones") do; without the full version that needs a free job per example. Creating a fourth job opens the same purchase screen before anything is entered.
 - Started jobs can always be completed; reports stay readable and shareable without it.
 - "Restore purchases" is on the same screen.
 - The number of jobs created is stored on the device (app storage and keychain) so that deleting jobs, "Delete everything" or reinstalling does not reset it. It is sent nowhere.
-- Ask to Buy: shown as pending; unlocks once Apple confirms.
+- Ask to Buy: shown as pending, unlocks once Apple confirms.
 - No subscription, no other purchases, Family Sharing off.
 
 BEHAVIOUR THAT DEPENDS ON TIME, COUNT OR STATE
@@ -77,7 +77,7 @@ BEHAVIOUR THAT DEPENDS ON TIME, COUNT OR STATE
 TECHNOLOGY AND DATA
 Native iOS app (Capacitor) around our own bundled web code. Native: Apple speech recognition, camera, photo picker, StoreKit 2, keychain, file system, share sheet. Jobs, checklists, photos, signature and PDF work offline; dictation depends on speech recognition for the language; purchase and restore need Apple.
 No account, no server of ours. Ownership and price are requested from Apple at launch. Otherwise data stays on the device unless the user acts: sharing a report, message, parts list or backup, "Directions" (opens the address in the maps app/browser), tapping a phone number, buying/restoring through Apple. Audio is captured only during dictation and processed by Apple's speech recognition (on device when available, otherwise Apple's servers). The app stores no audio.
-Languages: German, English. Help pages opened in the app carry "?app" only to show a back link.
+Languages: German, English. Help pages in the app carry "?app" only to show a back link.
 ```
 
 **Antworten auf Apples 9 Fragen (4.3 / 4.2.6)** – siehe `APPLE-9-FRAGEN.md`.
