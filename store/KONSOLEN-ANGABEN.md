@@ -46,40 +46,39 @@ kein Standort, keine Kontakte.
 
 **Prüfnotiz (Notes, Englisch)**
 ```
-No login is needed. All application code and assets are bundled in the app; nothing is downloaded or switched on remotely.
+No login needed. All code and assets are bundled; nothing is downloaded or switched on remotely.
 
 START
-On a fresh install, "Today" is empty. Tap "Try it first: load 3 example jobs". (If jobs already exist: "More" > "Data" > "Load example jobs".) Example jobs are marked as samples, their PDFs carry "SAMPLE – not a real job", and they can be removed with "More" > "Data" > "Delete examples".
+On a fresh install "Today" is empty. Tap "Try it first: load 3 example jobs" (if jobs exist: "More" > "Data" > "Load example jobs"). Example PDFs carry "SAMPLE – not a real job"; remove examples with "More" > "Data" > "Delete examples".
 
-REVIEW PATH (about 2 minutes)
+REVIEW PATH
 1. On "Today", open the first example job "Mr & Mrs Hughes" and tap "Arrived".
-2. Tap "Speak". Recording starts at once. Say for example: "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Tap "Done".
-   Without a microphone: tap the tile "Diagnosis" instead, type the same sentence and tap "Next".
-3. The app shows what it picked out (fault code F28, system pressure 1.4 bar, part "Ignition electrode") for checking. Yellow items need a tap to confirm. Tap "OK" to save the entry.
-4. Optional: "Photo" or "From gallery" adds a photo; tap it to mark it up with a circle or an arrow.
-5. Tap "Sign-off". Sign with a finger, or tap "Customer not present" and enter a reason. Tap "Send report". The report is created as a PDF and waits in "Outbox", where "Share / email" opens the system share sheet.
-6. "More" contains "Your business" (company details and "Choose logo" for the report header), display modes, "Save backup", "Restore backup", "Parts list (CSV)", "Language · Sprache" and "Help and legal".
+2. Tap "Speak" (recording starts at once) and say: "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Tap "Done". Without a microphone: tap the tile "Diagnosis", type the sentence, tap "Next".
+3. The app shows what it picked out (fault code F28, system pressure 1.4 bar, part "Ignition electrode") for checking. Tap "OK" to save.
+4. Optional: "Photo" or "From gallery" adds a photo; tap it to mark it up.
+5. Tap "Sign-off". Sign with a finger, or tap "Customer not present" and enter a reason. Tap "Send report". The PDF waits in "Outbox"; "Share / email" opens the share sheet.
+6. "More": "Your business" (company details, "Choose logo"), display modes, "Save backup", "Restore backup", "Parts list (CSV)", "Language · Sprache", "Help and legal".
 
 IN-APP PURCHASE (one non-consumable product "Full version", ID at.adstern.servicebericht.vollversion)
-- To see it immediately: "More" > card "Full version" > "View full version". The purchase button reads "Buy full version · [localized price] once". After the purchase the screen shows "Full version unlocked. Thank you!" and the entry under "More" reads "View purchase". If the price cannot be loaded (no connection), the screen shows "Try again" instead of the purchase button.
-- Three jobs of your own are free in total, with all functions. They are created with "Create your first job" or "New job". Example jobs do not count; if edited examples are kept as own jobs ("Keep edited ones"), each of them counts. Trying to create a fourth job opens the same purchase screen before anything is entered.
-- Jobs already started can always be completed, and all reports stay readable, shareable and can be backed up without the purchase.
+- To see it immediately: "More" > card "Full version" > "View full version". The purchase button reads "Buy full version · [localized price] once". After the purchase the screen shows "Full version unlocked. Thank you!" and the entry under "More" reads "View purchase". Without a connection the screen shows "Try again" instead.
+- Three jobs of your own are free in total, with all functions ("Create your first job" / "New job"). Example jobs do not count; edited examples kept as own jobs ("Keep edited ones") do. Creating a fourth job opens the same purchase screen before anything is entered.
+- Started jobs can always be completed; all reports stay readable, shareable and can be backed up without the purchase.
 - "Restore purchases" is on the same screen.
-- The number of jobs created is stored on the device (app storage and the device keychain) so that deleting jobs, "Delete everything" or reinstalling does not reset it. It is not sent anywhere.
-- If a purchase needs approval (Ask to Buy), the app says so and unlocks by itself once Apple confirms it.
-- No subscription, no account, no other purchases. Family Sharing is off for this product.
+- The number of jobs created is stored on the device (app storage and keychain) so that deleting jobs, "Delete everything" or reinstalling does not reset it. It is not sent anywhere.
+- With Ask to Buy the app says the purchase is pending and unlocks by itself once Apple confirms it.
+- No subscription, no other purchases. Family Sharing is off.
 
 BEHAVIOUR THAT DEPENDS ON TIME, COUNT OR STATE
-- Free jobs: the count of three described above. There is no trial period and nothing that unlocks by date.
-- Example jobs that have not been started are moved to today's date at launch so that "Today" is never empty of them.
-- An entry that was started but not saved is restored at the next launch for up to three days ("Your unfinished entry is back.").
-- Speech: a short tap on the microphone starts and a second tap stops dictation; holding it records until release. If Apple's newer on-device speech recognition returns no words twice in a row on this device, the app uses Apple's standard speech recognition instead; a successful dictation resets this. This is a local reliability fallback, not a different feature.
-- If dictation is interrupted (call, app in background), the recognized values are marked for checking.
+- Free jobs: the count of three above. No trial period, nothing unlocks by date.
+- Example jobs not yet started are moved to today's date at launch.
+- An unsaved entry is restored at the next launch for up to three days ("Your unfinished entry is back.").
+- Speech: a short tap on the microphone starts and a second tap stops dictation; holding it records until release. If Apple's newer on-device recognition returns no words twice in a row, the app uses Apple's standard speech recognition instead (local reliability fallback; a successful dictation resets it).
+- If dictation is interrupted (call, app in background), recognized values are marked for checking.
 
 TECHNOLOGY AND DATA
-The app is a native iOS app built with Capacitor around our own bundled web code. Native features: Apple speech recognition, camera and photo picker, StoreKit 2, keychain, file system and the share sheet for PDF export. Jobs, checklists, photos, signature and PDF creation work offline; dictation depends on speech recognition being available for the language, and purchase and restore need a connection to Apple.
-There is no account and no server of ours. Jobs, photos and reports stay on the device unless the user acts: sharing a report or backup, tapping "Directions" (opens the address in the maps app/browser), tapping a phone number, or buying/restoring through Apple. Audio is captured only while dictation is active and is processed by Apple's speech recognition, on the device when available for the language, otherwise by Apple's servers. The app stores no audio.
-Languages: German and English ("More" > "Language · Sprache").
+Native iOS app built with Capacitor around our own bundled web code. Native features: Apple speech recognition, camera and photo picker, StoreKit 2, keychain, file system, share sheet. Jobs, checklists, photos, signature and PDF work offline; dictation depends on speech recognition for the language; purchase and restore need a connection to Apple.
+No account, no server of ours. Data stays on the device unless the user acts: sharing a report or backup, "Directions" (opens the address in the maps app/browser), tapping a phone number, buying/restoring through Apple. Audio is captured only while dictation is active and processed by Apple's speech recognition (on device when available for the language, otherwise Apple's servers). The app stores no audio.
+Languages: German, English.
 ```
 
 **Antworten auf Apples 9 Fragen (4.3 / 4.2.6)** – siehe `APPLE-9-FRAGEN.md`.
