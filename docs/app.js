@@ -940,7 +940,7 @@
       const w = said.toLowerCase(), opt = ((md && md.options) || []).find((x) => w === x.value.toLowerCase() || (x.syn || []).includes(w));
       if (opt) return { value: opt.value, unit: null, sure: true, option: opt };
       // Teiltreffer (z. B. zwei Codes): ganzer Text bleibt sichtbar, Feld offen
-      if (same && !(md && md.options)) return String(same.raw || "").toLowerCase().trim() === t ? { value: same.value, unit: null, sure: true } : { value: said || String(text).trim(), unit: null, sure: false };
+      if (same && !(md && md.options)) return String(same.raw || "").toLowerCase().trim() === t ? { value: same.value, unit: null, sure: same.sure !== false } : { value: said || String(text).trim(), unit: null, sure: false };
       if (f.key === "code") return { value: said || String(text).trim(), unit: null, sure: false };
       const otherField = (P.measures || []).concat(Object.values(FIELD_DEFS)).some((x) => x.key !== f.key && x.label && labelAt(said.toLowerCase(), x.label.toLowerCase()) >= 0);
       return { value: said || String(text).trim(), unit: null, sure: !otherField };
@@ -1001,7 +1001,8 @@
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
     if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: true }); S.sheet = null; }
     else if (sh.kind === "place") {
-      if (ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
+      // eine nur gelernte Zuordnung bleibt Vorschlag: sie wird erst durch einen Tipp bestätigt (Codex, Lauf 8e)
+      if (ex.place) { r.place = Object.assign({}, ex.place, { sure: ex.place.sure !== false }); S.sheet = null; }
       else toast(T("Wert nicht eindeutig. Bitte prüfen."));
     }
     else if (sh.kind === "field") {

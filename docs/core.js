@@ -101,7 +101,7 @@
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
-      measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
+      and: "und|oder", measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -109,7 +109,7 @@
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
-      measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
+      and: "and|or", measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -266,8 +266,8 @@
     // Verneint ist ein Ort nur, wenn das Verneinungswort direkt an ihm hängt („nicht im …“).
     // Steht es weiter vorn im Satz, verneint es etwas anderes, nicht den Ort (Codex, Lauf 8b)
     // dazwischen dürfen nur Verhältnis- und Geschlechtswörter und danach höchstens ein Beiwort stehen; „nicht mehr im …“ verneint den Ort nicht (Codex, Läufe 8c und 8d)
-    const L0 = Lg(pack), one = "(?:\\p{L}+\\s+)?";
-    const negRx = new RegExp("(?:^|[^\\p{L}])(?:(?:" + L0.neg + ")\\s+(?:(?:(?:" + L0.negAt + ")\\s+){1,2}" + one + ")?|(?:" + L0.negDirect + ")\\s+" + one + ")$", "u");
+    const L0 = Lg(pack), one = "(?:\\p{L}+\\s+)?", two = "(?:\\p{L}+\\s+){0,2}";
+    const negRx = new RegExp("(?:^|[^\\p{L}])(?:(?:" + L0.neg + ")\\s+(?:(?:(?:" + L0.negAt + ")\\s+){1,2}" + two + ")?|(?:" + L0.negDirect + ")\\s+" + one + ")$", "u");
     const affirmed = places.filter((h) => !negRx.test(t.slice(0, h.start)));
     const place = affirmed[0];
     if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned, raw: place.raw };
@@ -294,12 +294,15 @@
         work = blank(work, m.index, m.index + m[0].length);
       }
     }
-    if (codes.length) fields.push({ key: "code", label: pack.code.label, value: codes.map((c) => c.code).join(" / "), unit: "", sure: codes.length === 1, raw: codes.map((c) => c.raw).join(" ") });
+    // folgt auf den Code eine Aufzählung mit einem weiteren kurzen Kürzel (Buchstaben und Ziffern), gilt er ebenfalls nicht als sicher
+    const more = codes.length === 1 && new RegExp("^\\s*(?:,|/|&|\\+|(?:" + Lg(pack).and + ")(?![\\p{L}]))\\s*(?=[\\p{L}\\d]{2,4}(?![\\p{L}\\d]))(?=\\p{L}*\\d)(?=\\d*\\p{L})", "u").test(t.slice(t.indexOf(codes[0].raw) + codes[0].raw.length));
+    if (codes.length) fields.push({ key: "code", label: pack.code.label, value: codes.map((c) => c.code).join(" / "), unit: "", sure: codes.length === 1 && !more, raw: codes.map((c) => c.raw).join(" ") });
 
-    // Typangabe am Ende eines Katalogartikels (Zahl mit Einheit). Eine Größe mit derselben Einheit direkt vor oder nach dem Artikelwort:
-    // – gleich der Typangabe: gehört zum Artikel, kein Messwert
-    // – abweichend: das Material bleibt offen; als Messwert zählt sie nur, wenn kein anderer Wert gesagt wurde, und dann nicht als sicher
-    // – im selben Satzteil steht ein Wort für „gemessen“: es ist ein Messwert, die Regel greift nicht (Codex, Läufe 5w, 8b, 8c, 8d)
+    // Typangabe am Ende eines Katalogartikels (Zahl mit Einheit). Eine Größe mit derselben Einheit direkt vor oder nach dem Artikelwort
+    // wird nie ein sicherer Messwert:
+    // – gleich der Typangabe, kein Wort für „gemessen“ im Satzteil: gehört zum Artikel, kein Messwert
+    // – sonst: als Messwert zählt sie nur, wenn kein anderer Wert für das Feld gesagt wurde, und dann zur Prüfung
+    // – abweichend von der Typangabe: das Material bleibt offen (Codex, Läufe 5w, 8b–8e)
     const specs = {}, doubtAt = [];
     const measuredRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).measured + ")(?![\\p{L}])", "u");
     findTerms(t, pack.articles || [], learned, "article").forEach((h) => {
@@ -307,15 +310,20 @@
       if (!spec) return;
       // der volle Artikelname wurde gesagt: seine Typangabe ist ebenfalls kein Messwert
       const clause = (to) => { const a = Math.max(t.lastIndexOf(".", h.start), t.lastIndexOf(";", h.start)) + 1, rest = t.slice(to).search(/[.;]/); return t.slice(a, rest < 0 ? t.length : to + rest); };
-      if (h.raw === h.item.label.toLowerCase()) { if (!measuredRx.test(clause(h.end))) work = blank(work, h.end - spec[0].trimStart().length, h.end); return; }
+      if (h.raw === h.item.label.toLowerCase()) {
+        const from = h.end - spec[0].trimStart().length;
+        if (measuredRx.test(clause(h.end))) doubtAt.push([from, h.end]); else work = blank(work, from, h.end);
+        return;
+      }
       const unit = escRe(spec[2]);
       const after = t.slice(h.end).match(new RegExp("^(\\p{L}{0,2})[\\s,-]+(\\d+(?:,\\d+)?)[\\s-]*" + unit + "(?![\\p{L}])", "u"));
       const before = after ? null : t.slice(0, h.start).match(new RegExp("(\\d+(?:,\\d+)?)[\\s-]*" + unit + "[\\s,-]+$", "u"));
       if (!after && !before) return;
       const from = after ? h.end + after[1].length : before.index, to = after ? h.end + after[0].length : h.start;
-      if (measuredRx.test(clause(to))) return;
       specs[h.start] = toNum(after ? after[2] : before[1]) === toNum(spec[1]);
-      if (specs[h.start]) work = blank(work, from, to); else doubtAt.push([from, to]);
+      // eine Zahl direkt am Artikelwort wird nie ein sicherer Messwert: gleich und ohne Messwort gehört sie zum Artikel,
+      // sonst zählt sie nur, wenn kein anderer Wert für das Feld gesagt wurde, und dann zur Prüfung (Codex, Lauf 8e)
+      if (specs[h.start] && !measuredRx.test(clause(to))) work = blank(work, from, to); else doubtAt.push([from, to]);
     });
 
     // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt).

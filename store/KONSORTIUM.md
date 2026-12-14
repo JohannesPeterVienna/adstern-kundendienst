@@ -838,3 +838,21 @@ Codex: **„FREIGABE für Build 6 (TestFlight): nein“** (140/140; 15 Zusatzpr�
 
 144/144 Tests (Node 24). Gegenprüfung: Lauf 8e (mit höherer Längengrenze für DeepSeek und Gemini).
 
+### Lauf 8e – Gegenprüfung am Stand 64bd2b4 (14.12.2026; Ordner am Mac `servicebericht-20261214-lauf8e2`)
+**Codex „nein“** (144/144; zwölf Zusatzprüfungen, acht rot), **DeepSeek „nein“**, **Gemini 3.5 Flash (EU) „ja“** – diesmal alle drei mit vollständiger Antwort. Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf8e2/`. Bestätigt: Bündel fehlerfrei, Kaufmodul unverändert, die 8d-Beispiele tragen.
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 8e.1 | BLOCKER (Codex): „Sicherheitsventil 3 bar eingebaut, Anlagendruck 1,4 bar gemessen“ → Druck 3 bar sicher; „Fitted a 6 bar pressure relief valve and measured system pressure at 1.4 bar“ → Druck 6 sicher und 3-bar-Ventil sicher (das Messwort galt für den ganzen Satz) | Regel vorsichtiger: eine Zahl direkt am Artikelwort wird **nie** ein sicherer Messwert. Gleich und ohne Messwort → gehört zum Artikel; sonst zählt sie nur, wenn kein anderer Wert für das Feld gesagt wurde, und dann zur Prüfung. Abweichend → Material immer offen. Tests „8e – …“ |
+| 8e.2 | SOLLTE (Codex): „F28 und A9“ → F28 sicher; im Codefeld „F28 F29“ sicher | folgt auf den Code ein weiteres Kürzel, gilt er nicht als sicher; das Codefeld übernimmt die Unsicherheit. Tests |
+| 8e.3 | SOLLTE (Codex): „Nicht im neu ausgebauten Keller“ → Keller; gelernte Zuordnung wurde im Raumdialog sofort bestätigt | zwei Beiwörter erlaubt; gelernte Zuordnung bleibt im Dialog Vorschlag. Tests |
+| 8e.4 | SOLLTE (Codex): Prüfnotiz – Systemberechtigung bei „Speak“, „Try again“ hängt am Preis, Bedingungen der Wiederherstellung | präzisiert |
+| 8e.5 | KANN (Codex): Beschreibung klingt nach automatischem Versand; Lernen gilt bei Wahl des richtigen Eintrags | DE/EN umformuliert („teilst du“, „Wählst du … den richtigen Eintrag“) |
+| 8e.6 | SOLLTE (Codex, wie 8d.11): Ton aus Web-Sicherungen | bleibt zurückgestellt (1.0.1), begründet in 8d.11 |
+| 8e.7 | SOLLTE (DeepSeek): „Kein Heizkörper im Keller“ werde als verneinter Ort gelesen | **widerlegt**, Test: ergibt Keller |
+| 8e.8 | SOLLTE (DeepSeek): „Sicherheitsventil 3 bar. Gemessen.“ verliert den Messwert | **abgelehnt, begründet:** zwei Sätze; die Zahl bleibt im Text des Eintrags, ein Feld wird nicht falsch gefüllt |
+| 8e.9 | SOLLTE (DeepSeek): Bündel-Skript entfernt Markierungen rein textlich, „mechanisch fragil“ | **abgelehnt, begründet:** der Regressionstest baut das echte Bündel, prüft die Syntax jedes Skripts und offene Markierungen; ein Fehler bricht den Bau ab |
+| 8e.10 | KANN (DeepSeek): gelerntes kürzeres Wort verliert gegen längeres Katalogwort; totes Feld `recordAudio` | bekannt, kein Fehlverhalten; nicht geändert |
+
+148/148 Tests (Node 24). **Einschätzung Claude, ungeschönt:** Die Prüfer finden in jeder Runde neue Formulierungen, die ein Regelwerk für freie Sprache nicht alle abdecken kann. Entscheidend ist, dass nichts Falsches als *sicher* übernommen wird; dafür ist die Regel jetzt bewusst vorsichtig, und jeder Eintrag geht vor dem Speichern durch die Prüfansicht. Eine Garantie für jede Formulierung gibt es nicht. Gegenprüfung: Lauf 8f.
+

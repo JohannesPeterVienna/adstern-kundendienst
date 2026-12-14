@@ -187,11 +187,39 @@ test("8c – ein Entwurf aus einer früheren Fassung behält den Vermerk zum abg
   assert.equal(S.draft.rev.place.sure, false);
 });
 
-test("8d – ausdrücklich gemessen: der Wert am Artikelwort ist ein Messwert, auch wenn er der Typangabe gleicht", () => {
-  assert.deepEqual(lesen("de", "Am Sicherheitsventil 3 bar gemessen.").felder, ["druck=3"]);
-  assert.deepEqual(lesen("en", "Measured at the pressure relief valve 3 bar.").felder, ["druck=3"]);
-  assert.deepEqual(lesen("de", "am Sicherheitsventil 2,5 bar gemessen").felder, ["druck=2,5"]);
+test("8d/8e – ausdrücklich gemessen: der Wert am Artikelwort bleibt lesbar, aber zur Prüfung; ohne Messwort gehört er zum Artikel", () => {
+  assert.deepEqual(lesen("de", "Am Sicherheitsventil 3 bar gemessen.").felder, ["druck=3?"]);
+  assert.deepEqual(lesen("en", "Measured at the pressure relief valve 3 bar.").felder, ["druck=3?"]);
+  assert.deepEqual(lesen("de", "am Sicherheitsventil 2,5 bar gemessen").felder, ["druck=2,5?"]);
   assert.deepEqual(lesen("de", "Sicherheitsventil 3 bar eingebaut").felder, []);
+});
+
+test("8e – ein gemessener Anlagenwert im selben Satz geht der Zahl am Artikelwort vor; abweichende Größe lässt das Material offen", () => {
+  const a = lesen("de", "Sicherheitsventil 3 bar eingebaut, Anlagendruck 1,4 bar gemessen.");
+  assert.deepEqual([a.material, a.unklar, a.felder], [["sv"], false, ["druck=1,4"]]);
+  const b = lesen("en", "Fitted a 6 bar pressure relief valve and measured system pressure at 1.4 bar.");
+  assert.deepEqual([b.material, b.unklar, b.felder], [[], true, ["druck=1.4"]]);
+});
+
+test("8e – ein zweites Kürzel nach dem Störcode macht ihn unsicher; ein folgender Messwert nicht", () => {
+  assert.deepEqual(lesen("de", "Störcodes F28 und A9").felder, ["code=F28?"]);
+  assert.deepEqual(lesen("en", "Fault codes F28 and A9").felder, ["code=F28?"]);
+  assert.deepEqual(lesen("de", "F28 und Vorlauf 55 Grad").felder.slice(0, 1), ["code=F28"]);
+});
+
+test("8e – Verneinung mit zwei Beiwörtern; ein anderes Hauptwort nach „kein“ verneint den Ort nicht", () => {
+  assert.equal(lesen("de", "Nicht im neu ausgebauten Keller").ort, null);
+  assert.equal(lesen("en", "Not in the newly renovated basement").ort, null);
+  assert.equal(lesen("de", "Kein Heizkörper im Keller").ort, "keller");
+});
+
+test("8e – im Raumdialog bleibt eine nur gelernte Zuordnung Vorschlag; zwei Codes im Codefeld gelten nicht als sicher", () => {
+  const { S, A, sheet, speak } = start();
+  S.learned = { heizraum: { kind: "place", id: "keller" } };
+  A.review(); sheet("place"); speak("Im Heizraum");
+  assert.deepEqual([S.draft.rev.place.id, S.draft.rev.place.sure], ["keller", false]);
+  A.addfield({ dataset: { k: "code" } }); speak("F28 F29");
+  assert.equal(S.draft.rev.fields.find(f => f.key === "code").sure, false);
 });
 
 test("8d – ein eigens genannter Messwert geht der fraglichen Artikelgröße vor", () => {

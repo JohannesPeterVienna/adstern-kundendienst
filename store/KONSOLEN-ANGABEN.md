@@ -52,14 +52,14 @@ On a fresh install "Today" is empty. Tap "Try it first: load 3 example jobs" (if
 
 REVIEW PATH
 1. On "Today", open the first example job "Mr & Mrs Hughes" and tap "Arrived".
-2. Tap "Speak" (recording starts at once) and say: "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Tap "Done". Without a microphone: tap the tile "Diagnosis", type the sentence, tap "Next".
-3. The app shows what it picked out (F28, 1.4 bar, "Ignition electrode") for checking. Tap "OK".
+2. Tap "Speak" (first time: allow microphone and speech; recording starts at once) and say: "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Tap "Done". Without a microphone: tap the tile "Diagnosis", type the sentence, tap "Next".
+3. The app shows what it picked out (F28, 1.4 bar, "Ignition electrode"). Tap "OK".
 4. Optional, in a further entry: "Photo" / "From gallery" adds a photo; tap it to mark it up.
-5. Tap "Sign-off". Sign, or tap "Customer not present" and give a reason. Tap "Send report". The PDF waits in "Outbox"; "Share / email" opens the share sheet.
+5. Tap "Sign-off". Sign, or tap "Customer not present" and give a reason. Tap "Send report". In "Outbox", "Share / email" opens the share sheet.
 6. "More": "Your business" (company details, "Choose logo"), display modes, "Save backup", "Restore backup", "Parts list (CSV)", "Language · Sprache", "Help and legal".
 
 IN-APP PURCHASE (one non-consumable product "Full version", ID at.adstern.servicebericht.vollversion)
-- To see it immediately: "More" > card "Full version" > "View full version". The purchase button reads "Buy full version · [localized price] once". After the purchase the screen shows "Full version unlocked. Thank you!" and the entry under "More" reads "View purchase". Before purchase and without a connection it shows "Try again" instead.
+- To see it immediately: "More" > card "Full version" > "View full version". The purchase button reads "Buy full version · [localized price] once". After the purchase the screen shows "Full version unlocked. Thank you!" and the entry under "More" reads "View purchase". If the price cannot be loaded it shows "Try again" instead.
 - Three own jobs are free in total, with all functions ("Create your first job" / "New job"). Example jobs do not count; edited examples kept as own jobs ("Keep edited ones") do. Creating a fourth job opens the same purchase screen before anything is entered.
 - Started jobs can always be completed; reports stay readable, shareable and can be backed up without it.
 - "Restore purchases" is on the same screen.
@@ -68,9 +68,9 @@ IN-APP PURCHASE (one non-consumable product "Full version", ID at.adstern.servic
 - No subscription, no other purchases, Family Sharing off.
 
 BEHAVIOUR THAT DEPENDS ON TIME, COUNT OR STATE
-- Free jobs: the count of three above. No trial period; nothing unlocks by date.
+- Free jobs: three, as above. No trial; nothing unlocks by date.
 - Example jobs not yet started are moved to today at launch.
-- An unsaved entry is restored at the next launch for up to three days ("Your unfinished entry is back.").
+- An entry or new job left unsaved when the app goes to the background is restored at the next launch for up to three days.
 - Speech: tap the microphone to start and again to stop; holding it records until release. If Apple's newer on-device recognition returns no words in two dictations longer than 4 s, the app uses Apple's standard speech recognition instead from then on (local reliability fallback).
 - If dictation is interrupted (call, app in background), recognized values are marked for checking.
 
