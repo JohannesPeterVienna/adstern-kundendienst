@@ -206,6 +206,8 @@
     plug() { const C = window.Capacitor; return (fullId() && isNative() && C.getPlatform && C.getPlatform() === "ios" && C.Plugins && C.Plugins.Vollversion) || null; },
     may() { return Core.License.mayCreate(this.s); },
     left() { return Core.License.left(this.s.used); },
+    ready: false, // erst wenn Gerätespeicher und Schlüsselbund gelesen sind, darf angelegt und umgewandelt werden (Codex, Lauf 7c)
+    pgen: 0, // Preisabfragen: nur die jüngste gilt, auch wenn eine ältere später scheitert
     gen: 0, // jede Abfrage und jeder Kauf zählt hoch: eine ältere, verspätete Antwort ändert nichts mehr (Codex, Lauf 7b)
     rec() { return { used: this.s.used, full: this.s.full }; },
     // Schlüsselbund mit dem gespeicherten Stand abgleichen; schlägt das fehl, gilt der Gerätespeicher und es wird beim nächsten Start nachgeholt
@@ -215,8 +217,11 @@
     async load() {
       const st = (await Store.get("lizenz", null)) || {};
       this.s.used = Core.License.used(st.used); this.s.full = st.full === true;
-      const p = this.plug(); if (!p) return;
+      const p = this.plug(); if (!p) { this.ready = true; return; }
       this.s.active = true;
+      // Zähler aus dem Schlüsselbund: ohne Netz und sofort. Ist er höher als der Gerätespeicher (z. B. nach einer Neuinstallation), gilt er
+      try { const k = await p.used(); const u = Core.License.used(this.s.used, k.used); if (u !== this.s.used) { this.s.used = u; await Store.set("lizenz", this.rec()); } } catch (e) { /* Schlüsselbund nicht lesbar: der Gerätespeicher gilt */ }
+      this.ready = true;
       // bestätigt Apple einen Kauf später (z. B. eine Kaufanfrage in der Familie), meldet das Kaufmodul „changed“
       try { p.addListener("changed", () => { this.ask().then(() => { if (this.s.full) this.s.note = ""; render(); }); }); } catch (e) { /* ohne Meldung: der Stand wird beim nächsten Start gelesen */ }
     },
@@ -234,8 +239,13 @@
           if (r.used !== this.s.used) await this.sync();
         }
       } catch (e) { /* Besitz ungeklärt: der gespeicherte Stand bleibt */ }
-      try { const r = await p.price({ product: fullId() }); this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { this.s.price = ""; }
+      const pg = ++this.pgen;
+      try { const r = await p.price({ product: fullId() }); if (pg === this.pgen) this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { if (pg === this.pgen) this.s.price = ""; }
     },
+    // nach einer Speicherung, die den Zähler mitgesichert hat: ein inzwischen höherer Stand bleibt erhalten
+    took(lic, n) { const now = Core.License.used(this.s.used); this.s.used = Math.max(lic.used, now); if (this.s.used !== lic.used) Store.set("lizenz", this.rec()); this.sync(); },
+    // solange der Stand vom Gerät noch gelesen wird, wird nichts angelegt
+    wait() { if (this.ready) return false; toast(T("Einen Moment, die App liest noch den Stand auf diesem Gerät.")); return true; },
     // neuer Zählerstand für eine Speicherung, die Einsatz und Zähler gemeinsam sichert
     next(n) { return { used: Core.License.used(this.s.used) + (n || 1), full: this.s.full }; },
     async buy() {
@@ -399,7 +409,7 @@
     // alles, was im PDF steht: Inhalt, Zeiten, Namen, Betrieb, Sprache
     // Kopf des Berichts: Anschrift, Telefon, UID, Logo, Beispiel-Kennzeichen. Nur angehängt, wenn etwas davon gesetzt ist – so bleibt der
     // Fingerabdruck bereits unterschriebener Berichte aus älteren Fassungen gleich (Codex, Lauf 7b)
-    const st = S.settings, head = [st.companyAddress || "", st.companyPhone || "", st.companyUid || "", (st.logo && st.logo.data) || "", j.demo ? 1 : 0];
+    const st = S.settings, head = [st.companyAddress || "", st.companyPhone || "", st.companyUid || "", (st.logo && st.logo.data) ? [st.logo.data, st.logo.w, st.logo.h] : "", j.demo ? 1 : 0];
     const s = JSON.stringify([j.customer, j.asset, j.issue, j.kind, j.crew, j.checklist, j.signer, j.arrivedAt, j.departedAt, j.leftAt, S.settings.company, S.settings.tech, P.lang,
       j.entries.map((e) => [e.id, e.type, e.text, e.component, e.place, e.fields, e.materials, e.status, (e.photos || []).map((p) => [p.data, p.marked]), (e.audio || []).length])]
       .concat(head.some(Boolean) ? [head] : []));
@@ -498,6 +508,7 @@
   async function delDemos(keep) {
     const old = { jobs: S.jobs, outbox: S.outbox, settings: S.settings };
     const demos = S.jobs.filter((j) => j.demo), kept = keep ? demos.filter(demoUsed) : [];
+    if (kept.length && Lic.wait()) return;
     // behaltene Beispiele werden eigene Einsätze und zählen: reichen die freien Einsätze nicht, bleibt alles, wie es ist
     if (kept.length && Lic.s.active && !Lic.s.full && kept.length > Lic.left()) {
       toast(T("{n} bearbeitete Beispiele zu behalten braucht {n} freie Einsätze, frei sind noch {m}. Mit der Vollversion (unter Mehr) geht es; sonst „Alle löschen“.", { n: kept.length, m: Lic.left() })); return;
@@ -511,7 +522,7 @@
     const dropWork = !!(S.workRef && ids.has(S.workRef.jobId)); // gesicherter Entwurf eines gelöschten Beispiels: in derselben Transaktion weg
     if (!(await save(false, Object.assign({}, lic ? { lizenz: lic } : null, dropWork ? { work: null } : null)))) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
     if (dropWork) S.workRef = null;
-    if (lic) { Lic.s.used = lic.used; Lic.sync(); } // behaltene Beispiele sind ab jetzt eigene Einsätze
+    if (lic) Lic.took(lic); // behaltene Beispiele sind ab jetzt eigene Einsätze
     if (S.draft && ids.has(S.draft.jobId || S.jobId)) S.draft = null;
     if (ids.has(S.jobId)) S.jobId = null;
     go("today"); toast(kept.length ? T("Beispiele gelöscht, {n} bearbeitete als eigene Einsätze behalten.", { n: kept.length }) : T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
@@ -1827,7 +1838,9 @@
         txt(T("Unterschrift {who}", { who: P.labels.customer }), 11, true);
         if (j.absent) { txt(T("{who} nicht anwesend – ohne Bestätigung.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }), 10.5, true); if (j.absentReason) txt(T("Grund") + ": " + j.absentReason, 9.5, false, MUTED); return; }
         // vor dem Abschluss nur eine Unterschrift, die genau zu diesem Inhalt gehört
-        const sigOk = j.signature && (j.closedAt || j.sigFor === contentKey(j));
+        // ein abgeschlossener Bericht ohne eingefrorenes Original (z. B. aus einer Sicherung) wird neu erzeugt: auch dann nur mit passendem Inhalt (Codex, Lauf 7c)
+        const sigOk = j.signature && (j.sigFor ? j.sigFor === contentKey(j) : !!j.closedAt);
+        if (j.signature && !sigOk && j.closedAt) txt(T("Die Unterschrift gehört zu einer früheren Fassung dieses Berichts und wird hier nicht gezeigt."), 9.5, false, MUTED);
         if (sigOk) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) { sigFail = true; } y += 31; }
         else y += 20;
         doc.setDrawColor(INK); doc.line(M, y, M + 80, y); y += 4;
@@ -2267,6 +2280,7 @@
     licbuy: () => { Lic.buy(); },
     licrestore: () => { Lic.restore(); },
     newjob: () => {
+      if (Lic.wait()) return;
       // drei eigene Einsätze sind frei; vor dem vierten steht die Vollversion – noch bevor etwas eingegeben ist
       if (!Lic.may()) { A.upgrade(); return; }
       const tr = (P.trades || [])[0] || null;
@@ -2284,6 +2298,7 @@
     njcomp: (el) => { S.newJob.component = el.dataset.v; render(); },
     njsave: () => {
       const n = S.newJob; if (!n.name.trim()) { toast(T("Bitte den Namen des Kunden eintragen.")); return; }
+      if (Lic.wait()) return;
       // ein wiederhergestellter Entwurf kann hierher führen, obwohl kein freier Einsatz mehr da ist: die Eingaben bleiben stehen
       if (!Lic.may()) { toast(T("Die drei freien Einsätze sind verbraucht. Zum Anlegen weiterer Einsätze braucht es die Vollversion (unter Mehr).")); return; }
       // Anliegen wird noch diktiert: erst den Schlusstext abwarten, dann speichern
@@ -2299,7 +2314,7 @@
         S.njSaving = false;
         if (ok && dropWork) S.workRef = null;
         if (!ok) { S.jobs.splice(S.jobs.indexOf(j), 1); render(); toast(T("Nicht gespeichert. Ist der Speicher des Handys voll? Die Eingaben bleiben stehen.")); return; }
-        Lic.s.used = lic.used; Lic.sync();
+        Lic.took(lic);
         go("job", { jobId: j.id, newJob: null });
       });
     },

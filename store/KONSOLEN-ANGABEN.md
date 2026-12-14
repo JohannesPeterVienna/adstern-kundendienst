@@ -15,7 +15,9 @@ Datenschutzerklärung anpassen.
 | Kopien geteilter PDFs; Android: Original der Kamera-App | Cache bzw. Bilderordner der App | werden beim nächsten Start und bei „Alles löschen“ entfernt |
 | Berichte, Nachrichten, Sicherung, CSV | Teilen-Menü des Systems an eine App, die der Nutzer wählt | nur auf Tipp |
 | Adresse eines Einsatzes | Google Maps (Browser/App) | nur auf Tipp „Route“ |
-| Analyse, Werbung, Absturzberichte, Konto, Käufe | keine | – |
+| Analyse, Werbung, Absturzberichte, Konto | keine | – |
+| Kauf der Vollversion (iPhone-App) | Apple (StoreKit) | nur auf Tipp „Vollversion kaufen“; die App erhält keine Zahlungsdaten, nur Besitz und Preis |
+| Zähler der eigenen Einsätze | Gerätespeicher und Schlüsselbund des Geräts | verlässt das Gerät nicht |
 
 Berechtigungen: iOS Kamera, Mikrofon, Spracherkennung, Fotos (Zwecktexte DE/EN in `Info.plist` und `de.lproj`).
 Android `RECORD_AUDIO`, `INTERNET` (WebView, Spracherkennung). Kein `CAMERA` (Fotos über die Kamera-App des Systems),
@@ -44,7 +46,13 @@ kein Standort, keine Kontakte.
 
 **Prüfnotiz (Notes, Englisch)**
 ```
-No login is needed. The app opens with example jobs so every feature can be tried right away.
+No login is needed. On a fresh install, "Today" starts empty. To try the reporting workflow with sample data, tap "Try it first: load 3 example jobs" on "Today".
+
+IN-APP PURCHASE (non-consumable "Full version", product ID at.adstern.servicebericht.vollversion):
+- To review the purchase immediately, open "More" → "Full version" → "View full version". Tap "Buy full version" next to the localized one-time price and confirm in Apple's purchase sheet. The screen then confirms that the full version is unlocked.
+- Three jobs of your own are free in total (example jobs do not count; keeping edited examples as your own jobs does). Attempting to create a fourth job opens the same purchase screen before anything is entered. Jobs already started can always be completed, and all reports stay readable, shareable and can be backed up without the purchase.
+- "Restore purchases" is on the same screen. The count of created jobs is kept on the device (app storage and the device keychain) so that reinstalling does not reset it; it is not sent anywhere.
+- No subscription, no account, no other purchases. Family Sharing is off for this product.
 
 Review path:
 1. On "Today", tap the first example job, then "Arrived" (top of the job).

@@ -731,3 +731,19 @@ Codex (eigene Kopie mit Testrecht: 103/103, sechs Zusatztests, davon vier rot), 
 | 7b.15 | DeepSeek (SOLLTE) | Familienfreigabe | **Entscheidung:** für das Kaufprodukt aus (nicht umkehrbar, wenn an); die App spricht nur von „Ihrer Apple-ID“ |
 
 114/114 Tests, Browser-Ablauf mit nachgebildetem Kaufmodul erneut bestanden. Nachprüfung: Lauf 7c.
+
+### Lauf 7c – Nachprüfung, Stand 26cb95b (14.12.2026)
+DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“, Codex „nein“ (114/114; zehn Zusatztests, acht rot; 7b.1, .3, .4, .6, .8–.12 bestätigt behoben). Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf7c/`.
+
+| Nr. | Befund (Codex) | Erledigung |
+|---|---|---|
+| 7c.1 | NEU: Beim Start (z. B. nach Neuinstallation) ließ sich vor der Store-Antwort trotz verbrauchten Kontingents anlegen bzw. Beispiele umwandeln; ein während des Speicherns eintreffender höherer Stand fiel zurück | Schlüsselbundzähler getrennt und ohne Netz gelesen (`used`), bis dahin wird nichts angelegt oder umgewandelt (`Lic.ready`, Hinweis); nach dem Speichern bleibt der höhere Stand (`Lic.took`). Tests |
+| 7c.2 | NEU: ältere, gescheiterte Preisabfrage entfernt die Kauftaste | eigene Zählung der Preisabfragen (`pgen`), nur die jüngste gilt. Test |
+| 7c.3 | 7b.5: abgeschlossener Bericht ohne eingefrorenes Original bekam neue Anschrift und alte Unterschrift | Unterschrift nur bei passendem Fingerabdruck, auch nach dem Abschluss; sonst Hinweis im Bericht. Logo-Maße gehören zum Fingerabdruck |
+| 7c.4 | 7b.7: Kurzfassungen der Datenschutzerklärung verneinten den Kauf | DE/EN berichtigt. Test |
+| 7c.5 | SOLLTE: ungeprüfte Transaktion = „nicht vorhanden“ | Besitz dreistufig (vorhanden / nicht vorhanden / ungeklärt); ungeklärt ändert nichts |
+| 7c.6 | SOLLTE: Apple-Fassungen nicht direkt kopierbar; Konsolenangaben „Käufe: keine“, Prüfnotiz mit geladenen Beispielen | Beschreibung nennt keine andere Plattform mehr; Konsolenangaben und Prüfnotiz (Kaufweg Mehr → Vollversion, leerer Erststart) neu |
+| 7c.7 | SOLLTE: Transaction.updates für fremde Produkte | nur das eigene Produkt |
+| 7c.8 | KANN: Logo beim Einspielen dekodieren | zurückgestellt (kein Fehlverhalten: ein unlesbares Logo wird im Bericht ausgelassen) |
+
+118/118 Tests. Nachprüfung: Lauf 7d.

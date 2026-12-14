@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const docs = path.resolve(__dirname, '../docs');
-function fixture(plugin = {}) {
+function fixture(plugin = {}, opts = {}) {
   const noop = () => {};
   const root = { addEventListener: noop, setAttribute: noop, appendChild: noop, querySelector: () => null };
   const ctx = vm.createContext({
@@ -27,6 +27,7 @@ function fixture(plugin = {}) {
   ctx.Core.Store.set = async () => true;
   ctx.Core.Store.setMany = async () => true;
   ctx.testApp.Lic.s.active = true;
+  ctx.testApp.Lic.ready = !opts.loading;
   return { ...ctx.testApp, store: ctx.Core.Store, ctx };
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -135,4 +136,45 @@ test('„Alles löschen“ fasst den Zähler nicht an', async () => {
   assert.equal(Lic.s.used, 3);
   assert.equal(Lic.left(), 0);
   assert.ok(calls.every((o) => !('lizenz' in o)), 'der Zähler wird beim Löschen nicht überschrieben');
+});
+
+test('Start nach einer Neuinstallation: vor dem Abgleich wird nichts angelegt, danach gilt der Zähler aus dem Schlüsselbund', async () => {
+  const { A, S, Lic } = fixture({ used: async () => ({ used: 3 }), status: async () => ({ checked: true, owned: false, used: 3 }), addListener: () => {} }, { loading: true });
+  Lic.s.active = false;
+  A.newjob();
+  assert.notEqual(S.view, 'newjob', 'vor dem Abgleich öffnet sich das Anlegen nicht');
+  await Lic.load();
+  assert.equal(Lic.ready, true);
+  assert.equal(Lic.s.used, 3);
+  A.newjob();
+  assert.equal(S.view, 'upgrade');
+});
+
+test('ein höherer Stand, der während des Speicherns eintrifft, bleibt erhalten', async () => {
+  const { A, S, Lic, store } = fixture();
+  let release; store.setMany = () => new Promise((r) => { release = () => r(true); });
+  Lic.s.used = 0;
+  A.newjob(); S.newJob.name = 'Prüfbetrieb'; A.njsave();
+  Lic.s.used = 3; // der Schlüsselbund meldet inzwischen drei
+  release(); await settle();
+  assert.ok(Lic.s.used >= 3, 'der Zähler fällt nicht auf 1 zurück');
+});
+
+test('eine ältere, gescheiterte Preisabfrage entfernt den schon geladenen Preis nicht', async () => {
+  const first = Promise.withResolvers();
+  let n = 0;
+  const { Lic } = fixture({ status: async () => ({ checked: true, owned: false }), price: () => (++n === 1 ? first.promise : Promise.resolve({ price: '29,99 €' })) });
+  const a = Lic.ask();
+  await settle();
+  await Lic.ask();
+  assert.equal(Lic.s.price, '29,99 €');
+  first.reject(new Error('Zeit')); await a.catch(() => {});
+  assert.equal(Lic.s.price, '29,99 €');
+});
+
+test('Kurzfassungen der Datenschutzerklärung verneinen den Kauf nicht', () => {
+  for (const f of ['datenschutz.html', 'privacy.html']) {
+    const t = fs.readFileSync(path.join(docs, 'rechtliches', f), 'utf8');
+    assert.doesNotMatch(t, /keine Käufe|no purchases|verkauft nichts|sells nothing/, f);
+  }
 });

@@ -344,6 +344,8 @@
       "Zeichen Text": "Text characters",
       "Zur Checkliste": "Go to checklist",
       "Zurück": "Back",
+      "Einen Moment, die App liest noch den Stand auf diesem Gerät.": "One moment, the app is still reading the state on this device.",
+      "Die Unterschrift gehört zu einer früheren Fassung dieses Berichts und wird hier nicht gezeigt.": "The signature belongs to an earlier version of this report and is not shown here.",
       "{n} bearbeitete Beispiele zu behalten braucht {n} freie Einsätze, frei sind noch {m}. Mit der Vollversion (unter Mehr) geht es; sonst „Alle löschen“.": "Keeping {n} edited examples needs {n} free jobs; {m} are left. It works with the full version (under More); otherwise choose “Delete all”.",
       "Logo (steht oben rechts auf dem Bericht)": "Logo (shown top right on the report)",
       "Ihr Logo": "Your logo",

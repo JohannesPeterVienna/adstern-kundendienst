@@ -55,7 +55,7 @@ Kurzbeschreibung (≤80; kein „gratis“, keine Emojis)
 Regiebericht für Installateure: Foto und Sprache statt Tippen, mit Unterschrift.
 ```
 
-**Apple (Richtlinie 2.3.10, keine Nennung anderer Plattformen):** in der Apple-Fassung der Beschreibung DE „(Apple bzw. Google)“ durch „(Apple)“ ersetzen, EN „(Apple or Google)“ durch „(Apple)“. Für Google Play gilt der Preis-Absatz erst, wenn der Kauf dort eingebaut ist.
+**Apple (Richtlinie 2.3.10):** Die Beschreibung nennt keine andere Plattform; sie ist für beide Stores wörtlich kopierbar. Für Google Play gilt der Preis-Absatz erst, wenn der Kauf dort eingebaut ist (bis dahin dort weglassen).
 
 ### Beschreibung (beide Stores)
 ```
@@ -82,7 +82,7 @@ Welche Berichte:
 Für welche Anlagen:
 Gastherme, Gaskessel, Wärmepumpe, Boiler, Heizkörper, Fußbodenheizung, Split-Klimagerät, WC-Spülkasten, Armatur, Abfluss, Wasser- und Gasleitung.
 
-Kein Konto und kein Server von uns: Einsätze, Fotos und Berichte bleiben auf deinem Handy, bis du sie teilst. Zum Diktieren nutzt die App die Spracherkennung deines Handys (Apple bzw. Google).
+Kein Konto und kein Server von uns: Einsätze, Fotos und Berichte bleiben auf deinem Handy, bis du sie teilst. Zum Diktieren nutzt die App die Spracherkennung deines Handys.
 
 Preis: Drei eigene Einsätze sind kostenlos – mit Messwerten, Material, Fotos, Unterschrift und PDF. Für weitere Einsätze kaufst du einmalig die Vollversion in der App (kein Abo). Begonnene Einsätze kannst du immer fertigstellen, bisherige Berichte bleiben zugänglich und teilbar.
 ```
@@ -165,7 +165,7 @@ Which reports:
 For which equipment:
 Gas boilers, heat pumps, hot water cylinders, radiators, underfloor heating, split air conditioning, cisterns, taps, drains, water and gas pipework.
 
-No account and no server of ours: jobs, photos and job sheets stay on your phone until you share them. For dictation the app uses your phone's speech recognition (Apple or Google).
+No account and no server of ours: jobs, photos and job sheets stay on your phone until you share them. For dictation the app uses your phone's speech recognition.
 
 Price: three jobs of your own are free – with readings, parts, photos, signature and PDF. For further jobs you buy the full version once in the app (no subscription). Jobs you have started can always be finished, and existing job sheets stay accessible and shareable.
 ```

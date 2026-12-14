@@ -13,6 +13,7 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "price", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "used", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "buy", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setUsed", returnType: CAPPluginReturnPromise)
@@ -25,7 +26,7 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
         updates = Task.detached { [weak self] in
             for await result in Transaction.updates {
                 // nur geprüfte Vorgänge; erst der Oberfläche melden (sie liest den Besitz neu), dann abschließen
-                guard case .verified(let transaction) = result else { continue }
+                guard case .verified(let transaction) = result, transaction.productID == Self.service else { continue }
                 let product = transaction.productID
                 await MainActor.run { self?.notifyListeners("changed", data: ["product": product]) }
                 await transaction.finish()
@@ -38,21 +39,27 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
     // MARK: Besitz
 
     /// Besitzt die Apple-ID das Produkt? Liest die geprüften Berechtigungen, die StoreKit auch ohne Netz bereithält.
-    private func owns(_ product: String) async -> Bool {
+    /// Ergebnis: true = geprüft vorhanden, false = geprüft nicht vorhanden, nil = ungeklärt (ein Eintrag ließ sich nicht prüfen).
+    private func owns(_ product: String) async -> Bool? {
+        var unclear = false
         for await result in Transaction.currentEntitlements {
-            if case .verified(let transaction) = result, transaction.productID == product, transaction.revocationDate == nil {
-                return true
+            switch result {
+            case .verified(let transaction):
+                if transaction.productID == product, transaction.revocationDate == nil { return true }
+            case .unverified(let transaction, _):
+                if transaction.productID == product { unclear = true }
             }
         }
-        return false
+        return unclear ? nil : false
     }
 
     @objc func status(_ call: CAPPluginCall) {
         guard let id = call.getString("product"), !id.isEmpty else { call.reject("product fehlt"); return }
         Task {
             // Besitz aus den geprüften Berechtigungen (auch ohne Netz); der Preis wird getrennt geladen (price)
+            // ungeklärter Besitz: checked = false, die App behält dann ihren zuletzt bekannten Stand
             let owned = await self.owns(id)
-            var out: [String: Any] = ["checked": true, "owned": owned]
+            var out: [String: Any] = ["checked": owned != nil, "owned": owned == true]
             // Zähler nur melden, wenn der Schlüsselbund lesbar war; sonst gilt der Stand im Gerätespeicher
             if let used = Self.readUsed() { out["used"] = used }
             call.resolve(out)
@@ -103,7 +110,7 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             do {
                 try await AppStore.sync()
-                call.resolve(["owned": await self.owns(id)])
+                call.resolve(["owned": await self.owns(id) == true])
             } catch {
                 call.reject(error.localizedDescription)
             }
@@ -129,6 +136,11 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
         if status == errSecItemNotFound { return 0 }
         guard status == errSecSuccess, let data = out as? Data, let text = String(data: data, encoding: .utf8), let n = Int(text), n >= 0 else { return nil }
         return n
+    }
+
+    /// Nur der Zähler aus dem Schlüsselbund: ohne Netz, für den Start der App.
+    @objc func used(_ call: CAPPluginCall) {
+        if let n = Self.readUsed() { call.resolve(["used": n]) } else { call.reject("Schlüsselbund nicht lesbar") }
     }
 
     /// Schreibt den Zähler; er geht nie zurück. Meldet einen Fehler, wenn der Schlüsselbund nicht erreichbar war (die App holt es dann nach).
