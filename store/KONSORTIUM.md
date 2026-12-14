@@ -759,3 +759,13 @@ DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“, Codex „nein“ (118/118; ze
 | 7d.4 | SOLLTE (7c.5): „ungeklärt“ beim Wiederherstellen als „nicht gekauft“ gewertet | das Kaufmodul meldet den Abgleich dann als nicht gelungen; die Freischaltung bleibt. Test |
 
 122/122 Tests. Nachprüfung: Lauf 7e.
+
+### Lauf 7e – Nachprüfung, Stand e53e789 (14.12.2026)
+Codex „ja“ (122/122; elf Zusatztests; 7d.1–7d.4 bestätigt behoben, kein Blocker), DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“. Freigabe gilt für den nächsten Schritt (Kaufprodukt anlegen, TestFlight-Build 5), nicht für die Einreichung. Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf7e/` (Codex: `repo/PRUEFBERICHT-7e.md`, `repo/tests/codex-7e/`). Von Codex ausdrücklich nicht geprüft: Kauf und Wiederherstellen mit echtem StoreKit am Gerät.
+
+| Nr. | Befund (Codex) | Erledigung |
+|---|---|---|
+| 7e.1 | SOLLTE: Schlüsselbund unlesbar, kein Stand im Gerätespeicher, zwei Statusabfragen gleichzeitig → die ältere, verworfene Antwort gab das Anlegen frei; ein zusätzlicher freier Einsatz war möglich | nach dem geprüften Stand behoben: der Zähler gilt auch aus einer älteren Antwort (er steigt nur), der Besitz nur aus der jüngsten; ohne Antwort gibt erst die jüngste Abfrage das Anlegen frei. Zwei Tests |
+
+124/124 Tests. Diese Änderung liegt nach Lauf 7e und wird im Schlusslauf am Einreichungsstand mitgeprüft.
+

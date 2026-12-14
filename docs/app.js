@@ -208,6 +208,7 @@
     left() { return Core.License.left(this.s.used); },
     ready: false, // erst wenn Gerätespeicher und Schlüsselbund gelesen sind, darf angelegt und umgewandelt werden (Codex, Lauf 7c)
     pgen: 0, // Preisabfragen: nur die jüngste gilt, auch wenn eine ältere später scheitert
+    asked: 0, // die jüngste Statusabfrage: nur sie gibt ohne gelesenen Zähler das Anlegen frei
     gen: 0, // jede Abfrage und jeder Kauf zählt hoch: eine ältere, verspätete Antwort ändert nichts mehr (Codex, Lauf 7b)
     rec() { return { used: this.s.used, full: this.s.full }; },
     // Schlüsselbund mit dem gespeicherten Stand abgleichen; schlägt das fehl, gilt der Gerätespeicher und es wird beim nächsten Start nachgeholt
@@ -231,17 +232,20 @@
     async ask() {
       const p = this.plug(); if (!p) return;
       const g = ++this.gen, pg = ++this.pgen; // Reihenfolge für Besitz und Preis steht beim Eintritt fest
+      this.asked = g;
+      let read = false;
       try {
         const r = await p.status({ product: fullId() });
-        if (g === this.gen) {
-          const before = JSON.stringify(this.rec());
-          this.s.used = Core.License.used(this.s.used, r.used);
-          if (r.checked === true) this.s.full = r.owned === true;
-          if (before !== JSON.stringify(this.rec())) await Store.set("lizenz", this.rec());
-          if (r.used !== this.s.used) await this.sync();
-        }
+        read = true;
+        const before = JSON.stringify(this.rec());
+        // der Zähler steigt nur: er gilt auch aus einer älteren Antwort. Der Besitz gilt nur aus der jüngsten (Codex, Lauf 7e)
+        this.s.used = Core.License.used(this.s.used, r.used);
+        if (g === this.gen && r.checked === true) this.s.full = r.owned === true;
+        if (before !== JSON.stringify(this.rec())) await Store.set("lizenz", this.rec());
+        if (r.used !== this.s.used) await this.sync();
       } catch (e) { /* Besitz ungeklärt: der gespeicherte Stand bleibt */ }
-      this.ready = true; // spätestens jetzt: mit oder ohne Schlüsselbund gilt der beste bekannte Stand
+      // Anlegen freigeben: mit einem gelesenen Zähler sofort; ohne Antwort erst, wenn auch die jüngste Abfrage gescheitert ist
+      if (read || g === this.asked) this.ready = true;
       try { const r = await p.price({ product: fullId() }); if (pg === this.pgen) this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { if (pg === this.pgen) this.s.price = ""; }
     },
     // nach einer Speicherung, die den Zähler mitgesichert hat: ein inzwischen höherer Stand bleibt erhalten

@@ -217,3 +217,38 @@ test('Unterschrift im neu erzeugten Bericht nur mit passendem Fingerabdruck', ()
   const src = fs.readFileSync(path.join(docs, 'app.js'), 'utf8');
   assert.match(src, /const sigOk = j\.signature && !!j\.sigFor && j\.sigFor === contentKey\(j\);/);
 });
+
+test('zwei Statusabfragen ohne lesbaren Schlüsselbund: die ältere Antwort gibt keinen zusätzlichen freien Einsatz frei (Codex, Lauf 7e)', async () => {
+  const older = Promise.withResolvers(), newer = Promise.withResolvers();
+  let n = 0;
+  const { A, S, Lic, store } = fixture({ used: async () => { throw new Error('gesperrt'); }, status: () => (++n === 1 ? older.promise : newer.promise),
+    price: async () => ({ price: '29,99 €' }), setUsed: async () => ({}), addListener: () => {} }, { loading: true });
+  store.get = async () => null;
+  await Lic.load();
+  const first = Lic.ask(), second = Lic.ask();
+  assert.equal(Lic.ready, false);
+  older.resolve({ used: 3, checked: true, owned: false });
+  await first;
+  A.newjob();
+  assert.equal(S.view, 'upgrade');
+  assert.equal(S.jobs.length, 0);
+  newer.resolve({ used: 3, checked: true, owned: false });
+  await second;
+  assert.equal(Lic.s.used, 3);
+});
+
+test('zwei Statusabfragen ohne lesbaren Schlüsselbund: scheitert die ältere, bleibt das Anlegen bis zur jüngeren gesperrt', async () => {
+  const older = Promise.withResolvers(), newer = Promise.withResolvers();
+  let n = 0;
+  const { Lic, store } = fixture({ used: async () => { throw new Error('gesperrt'); }, status: () => (++n === 1 ? older.promise : newer.promise),
+    price: async () => ({ price: '29,99 €' }), setUsed: async () => ({}), addListener: () => {} }, { loading: true });
+  store.get = async () => null;
+  await Lic.load();
+  const first = Lic.ask(), second = Lic.ask();
+  older.reject(new Error('kein Netz'));
+  await first;
+  assert.equal(Lic.ready, false);
+  newer.reject(new Error('kein Netz'));
+  await second;
+  assert.equal(Lic.ready, true);
+});
