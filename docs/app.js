@@ -7,7 +7,7 @@
   // Pack der gewählten Sprache (window.PACKS: de, en …); usePack() wechselt es zur Laufzeit
   const PACKS = window.PACKS || { de: window.PACK };
   let P = PACKS[window.I18N.pick(Object.keys(PACKS))] || window.PACK;
-  const { Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum } = window.Core;
+  const { Store, extract, normalize, readPlate, Checklists, Speech, /*WEB-ANFANG*/Recorder, /*WEB-ENDE*/compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum } = window.Core;
   // Texte der Oberfläche: T(„deutscher Text“, {Platzhalter}) liefert sie in der Sprache des Packs
   const T = window.I18N.T;
   window.I18N.set(P.lang || "de"); window.Core.setLang(P.lang || "de");
@@ -77,7 +77,6 @@
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 20a6.5 6.5 0 0 0-3-5.5"/>',
     door: '<path d="M5 21V4h11v17M16 7h3v14M3 21h18"/><path d="M13 12.5v.01"/>',
-    timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5M19 6l1.5-1.5"/>',
     dial: '<circle cx="12" cy="10" r="7"/><path d="M12 10l3.5-3M8.5 21h7M12 17v4"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/>',
     plate: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 12h10M7 15h8"/>',
@@ -110,7 +109,7 @@
     jobs: [], outbox: [], learned: {}, usage: {},
     // Erweiterung des Betriebs: eigene Artikel und Räume, Favoriten. Ergänzt das Pack, ohne es zu ändern
     ext: { articles: [], places: [], fav: { article: [], place: [] } }, extNew: { article: "", articleUnit: "", place: "" }, plate: null,
-    settings: { company: P.labels.company, companyAddress: "", companyPhone: "", companyUid: "", logo: null, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: "auto", testCond: "normal" },
+    settings: { company: P.labels.company, companyAddress: "", companyPhone: "", companyUid: "", logo: null, tech: "", officeEmail: "", stockEmail: "", /*WEB-ANFANG*/recordAudio: false, /*WEB-ENDE*/theme: "auto" },
     view: "today", jobId: null, draft: null, sheet: null, toast: null, entryFilter: "all", entryGroup: "time",
     listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null, markup: null, importData: null,
   };
@@ -165,7 +164,7 @@
       if (S.markup || S.viewer) { S.markup = null; S.viewer = null; render(); return; }
       const parent = { job: "today", capture: "job", review: "capture", checklist: "job", finish: "job", outbox: "today", settings: "today", newjob: "today", upgrade: "today" }[S.view];
       if (!parent) { AppP.minimizeApp(); return; }
-      if (S.view === "capture" && S.draft && (S.draft.text.trim() || S.draft.photos.length || (S.draft.audio || []).length) && Date.now() - backArmed > 2500) {
+      if (S.view === "capture" && S.draft && (S.draft.text.trim() || S.draft.photos.length/*WEB-ANFANG*/ || (S.draft.audio || []).length/*WEB-ENDE*/) && Date.now() - backArmed > 2500) {
         backArmed = Date.now(); toast(T("Eintrag noch nicht gespeichert. Nochmal Zurück verwirft ihn.")); return;
       }
       const nj = S.newJob;
@@ -188,6 +187,12 @@
     if (!w && S.workOrphan) return Promise.resolve(true); // beim Start nicht zuzuordnender Entwurf bleibt, bis er verfällt
     S.workOrphan = false;
     return Store.set("work", w).then((ok) => { if (ok) S.workRef = w; return ok; });
+  }
+  // Vorhandene Bestände und ältere Web-Sicherungen können ausgemusterte Metadaten enthalten.
+  function discardOldCounters(jobs, settings, work) {
+    delete settings.testCond;
+    for (const j of jobs) for (const entry of j.entries || []) delete entry.metrics;
+    if (work && work.draft) delete work.draft.m;
   }
   async function restoreWork() {
     const w = S.workRef;
@@ -306,7 +311,7 @@
     // „Übernehmen“ während des Diktats: erst nach dem Schlusstext ausführen (siehe savefield/platesave)
     if (S.afterStop) { const f = S.afterStop; S.afterStop = null; setTimeout(f, 0); }
     if (S.reviewAfter) { S.reviewAfter = false; if (S.view === "capture" && S.draft && hasContent(S.draft)) setTimeout(() => A.review(), 0); } }
-  const hasContent = (d) => !!(d && (d.text.trim() || d.photos.length || (d.audio || []).length));
+  const hasContent = (d) => !!(d && (d.text.trim() || d.photos.length/*WEB-ANFANG*/ || (d.audio || []).length/*WEB-ENDE*/));
   // eben erst gestartet: ein zweiter Tipp (Doppeltipp, Handschuh) auf eine andere Taste an derselben Stelle zählt nicht
   const justStarted = () => !!S.listen && Date.now() - S.listen.t0 < 1500;
   function startListening(target) {
@@ -318,8 +323,10 @@
     if (target === "field" && ref) { ref.heard = false; ref.unclear = false; }
     S.partial = "";
     paintTalk();
+/*WEB-ANFANG*/
     const withAudio = target === "draft" && S.settings.recordAudio === true && Recorder.supported;
     const ended = () => { if (withAudio) finishRecording(); };
+/*WEB-ENDE*/
     Speech.start({
       partial: (t) => { S.partial = t || ""; const el = document.getElementById("partial"); if (el) el.textContent = S.partial; },
       final: (t, cut) => onSpoken(target, t, ref, cut),
@@ -329,7 +336,7 @@
         S.listen.state = st;
         if (st === "idle") {
           buzz(12);
-          S.listen = null; S.partial = ""; ended(); afterListen();
+          S.listen = null; S.partial = ""; /*WEB-ANFANG*/ended(); /*WEB-ENDE*/afterListen();
           if (reason === "not_granted") toast(T("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen."));
           else if (reason === "unavailable") { Speech.kind = "none"; toast(T("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen.")); }
         }
@@ -339,19 +346,23 @@
         if (!S.listen) return;
         // Abbruch: vorgemerktes Speichern von Schild oder Störungsbeschreibung entfällt, der Dialog bleibt offen
         if ((target === "plate" || target === "issue") && code !== "stopped" && code !== "dismissed") S.afterStop = null;
-        S.listen = null; S.partial = ""; paintTalk(); ended(); afterListen();
-        if (code === "audio_conflict" && withAudio) { S.settings.recordAudio = false; save(); toast(T("Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen.")); }
-        else if (code === "no_speech") toast(T("Nichts gehört. Taste halten und deutlich reden."));
+        S.listen = null; S.partial = ""; paintTalk(); /*WEB-ANFANG*/ended(); /*WEB-ENDE*/afterListen();
+/*WEB-ANFANG*/
+        if (code === "audio_conflict" && withAudio) { S.settings.recordAudio = false; save(); toast(T("Aufnahme und Erkennung zugleich klappt auf diesem Gerät nicht. Aufnahme ist aus, bitte nochmal sprechen.")); return; }
+/*WEB-ENDE*/
+        if (code === "no_speech") toast(T("Nichts gehört. Taste halten und deutlich reden."));
         else if (code === "not_granted") toast(T("Mikrofon nicht erlaubt. Bitte die Mikrofon-Taste der Tastatur nutzen."));
         else if (code === "unavailable") { Speech.kind = "none"; toast(T("Sprache ist hier nicht verfügbar. Mikrofon-Taste der Tastatur nutzen.")); render(); }
         else if (code !== "stopped" && code !== "dismissed") toast(T("Spracherkennung gerade nicht erreichbar. Text tippen oder später nochmal."));
       },
     }, P.locale, speechHints());
+/*WEB-ANFANG*/
     if (withAudio) Recorder.start();
+/*WEB-ENDE*/
     // einmal sagen, wer die Sprache erkennt (Datenschutz)
-    if ((Speech.kind === "native" || Speech.kind === "webspeech") && !S.settings.speechInfo) {
+    if ((Speech.kind === "native"/*WEB-ANFANG*/ || Speech.kind === "webspeech"/*WEB-ENDE*/) && !S.settings.speechInfo) {
       S.settings.speechInfo = true; save();
-      toast(Speech.kind === "native" ? T("Die Sprache erkennt die Spracherkennung des Handys (Apple bzw. Google), je nach Gerät auch über deren Server. Details: „Mehr“ → Datenschutz.") : T("Die Sprache erkennt die Spracherkennung des Browsers, meist über den Server des Browser-Anbieters. Details: „Mehr“ → Datenschutz."));
+      toast(/*WEB-ANFANG*/Speech.kind === "native" ? /*WEB-ENDE*/T("Die Sprache erkennt die Spracherkennung des Handys (Apple bzw. Google), je nach Gerät auch über deren Server. Details: „Mehr“ → Datenschutz.")/*WEB-ANFANG*/ : T("Die Sprache erkennt die Spracherkennung des Browsers, meist über den Server des Browser-Anbieters. Details: „Mehr“ → Datenschutz.")/*WEB-ENDE*/);
     }
     return true;
   }
@@ -365,6 +376,7 @@
     return out.slice(0, 100);
   }
   function stopListening() { if (S.listen) { Speech.stop(); } }
+/*WEB-ANFANG*/
   async function finishRecording() {
     const clip = await Recorder.stop();
     if (!clip || !S.draft) return;
@@ -372,12 +384,15 @@
     S.draft.audio.push(clip);
     if (S.view === "capture" || S.view === "review") render();
   }
+/*WEB-ENDE*/
   const mmss = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+/*WEB-ANFANG*/
   function audioList(list, delAction) {
     if (!list || !list.length) return "";
     return '<div class="audios">' + list.map((a, i) => '<div class="audio"><span class="small muted num">' + ic("mic").replace("<svg", '<svg width="16" height="16"') + " " + mmss(a.ms) + '</span><audio controls preload="none" src="' + srcOf(a.data) + '"></audio>' +
       (delAction ? '<button class="iconbtn" style="width:44px;height:44px" data-a="' + delAction + '" data-i="' + i + '" aria-label="' + esc(T("Aufnahme löschen")) + '">' + ic("trash") + "</button>" : "") + "</div>").join("") + "</div>";
   }
+/*WEB-ENDE*/
   function paintTalk() {
     document.querySelectorAll("[data-talk]").forEach((b) => {
       const live = !!S.listen && S.listen.target === b.dataset.talk;
@@ -459,7 +474,9 @@
     e.materials.forEach((m) => lines.push("  " + T("Material") + ": " + fmtQty(m.qty) + " " + m.unit + " " + m.label));
     if (e.text) lines.push("  " + T("Notiz") + ": " + quote(e.text.trim()));
     if (e.photos.length) lines.push("  " + T("Fotos") + ": " + e.photos.length + (e.photos.some((p) => p.marked) ? " (" + T("markiert") + ")" : ""));
+/*WEB-ANFANG*/
     if ((e.audio || []).length) lines.push("  " + T("Sprachaufnahme") + ": " + e.audio.length);
+/*WEB-ENDE*/
     return lines.join("\n");
   }
   function jobHead(j) {
@@ -598,7 +615,9 @@
       '<div class="chips-ro">' + e.fields.map((f) => '<span class="chip-ro">' + esc(f.label) + " <b>" + esc(f.value) + (f.unit ? " " + esc(f.unit) : "") + "</b></span>").join("") +
       e.materials.map((m) => '<span class="chip-ro">' + ics("box", 14) + " <b>" + esc(fmtQty(m.qty)) + " " + esc(m.unit) + "</b> " + esc(m.label) + "</span>").join("") + "</div>" +
       (e.text ? '<div class="text">' + esc(quote(e.text.trim())) + "</div>" : "") +
+/*WEB-ANFANG*/
       audioList(e.audio) +
+/*WEB-ENDE*/
       '<div class="head"><span class="pills">' + (open ? '<span class="pill warn">' + ic("clock") + esc(T("offen")) + "</span>" : '<span class="pill ok">' + ic("check") + esc(T("erledigt")) + "</span>") +
       e.route.map((r) => '<span class="pill water">' + ic("send") + esc(recip(r).label) + "</span>").join("") + "</span>" +
       '<span class="acts">' + (open ? "" : '<button class="btn ghost sm" data-a="reopen" data-j="' + esc(j.id) + '" data-i="' + ri + '">' + ic("undo") + esc(T("Wieder öffnen")) + "</button>") +
@@ -710,7 +729,9 @@
         '<section class="typebar" aria-label="' + esc(T("Art des Eintrags")) + '">' + P.entryTypes.map((x) => '<button class="toggle' + toneCls(x) + '" data-a="settype" data-type="' + esc(x.id) + '" aria-pressed="' + (x.id === d.type) + '">' + ic(x.icon) + esc(x.label) + "</button>").join("") + "</section>" +
         talkBtn("draft", talkIdle) +
         '<div class="partial" id="partial" aria-live="polite"></div>' +
+/*WEB-ANFANG*/
         audioList(d.audio, "delaudio") +
+/*WEB-ENDE*/
         '<label class="lbl" for="say">' + esc(T("Erkannt · kann korrigiert werden")) + "</label>" +
         '<textarea class="say" id="say" data-bind="draft.text" placeholder="' + esc(t.example ? T("z. B. {ex}", { ex: quote(t.example) }) : P.examples.capture) + '">' + esc(d.text) + "</textarea>" +
         '<section class="section"><div class="section-head"><h3>' + esc(T("Fotos")) + " · " + d.photos.length + '</h3><button class="btn ghost" data-a="gallery">' + ic("file") + esc(T("Aus der Galerie")) + "</button></div>" +
@@ -718,7 +739,7 @@
         (d.photos.length ? '<div class="photos">' + d.photos.map((p, i) => '<div class="ph"><button class="phbtn" data-a="markup" data-i="' + i + '" aria-label="' + esc(T("Foto {n} markieren", { n: i + 1 })) + '"><img alt="" src="' + srcOf(p.data) + '">' + (p.marked ? '<span class="badge">' + esc(T("markiert")) + "</span>" : "") + '</button><button class="del" data-a="delphoto" data-i="' + i + '" aria-label="' + esc(T("Foto entfernen")) + '">' + ic("x") + "</button></div>").join("") + "</div>" +
           '<p class="small muted" style="margin:0">' + esc(T("Foto antippen, um etwas einzukreisen oder einen Pfeil zu setzen.")) + "</p>" : "") + "</section>",
       dock: '<button class="btn water xl" style="flex:.75" data-a="photo">' + ic("camera") + esc(T("Foto")) + "</button>" +
-        '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length || (d.audio || []).length ? "" : " disabled") + ">" + esc(T("Weiter")) + ic("chev") + "</button>",
+        '<button class="btn primary xl" id="to-review" data-a="review"' + (d.text.trim() || d.photos.length/*WEB-ANFANG*/ || (d.audio || []).length/*WEB-ENDE*/ ? "" : " disabled") + ">" + esc(T("Weiter")) + ic("chev") + "</button>",
     };
   }
 
@@ -807,7 +828,7 @@
         ["erledigt", "offen"].map((s) => '<button class="toggle st-' + s + '" data-a="setstatus" data-s="' + s + '" aria-pressed="' + (r.status === s) + '">' + (s === "erledigt" ? ic("check") + esc(T("Erledigt")) : ic("clock") + esc(T("Offen"))) + "</button>").join("") + "</div></section>" +
         '<section class="section"><h3>' + esc(T("Weiterleiten an")) + '</h3><div class="toggles">' +
         P.recipients.map((x) => '<button class="toggle" data-a="route" data-r="' + esc(x.id) + '" aria-pressed="' + r.route.includes(x.id) + '">' + ic("send") + esc(x.label) + "</button>").join("") + "</div></section>" +
-        (d.text || (d.audio || []).length ? '<section class="card"><h3>' + esc(T("Original-Sprachnotiz")) + "</h3>" + (d.text ? '<div class="text muted" style="font-style:italic">' + esc(quote(d.text.trim())) + "</div>" : "") + audioList(d.audio) + "</section>" : ""),
+        (d.text/*WEB-ANFANG*/ || (d.audio || []).length/*WEB-ENDE*/ ? '<section class="card"><h3>' + esc(T("Original-Sprachnotiz")) + "</h3>" + (d.text ? '<div class="text muted" style="font-style:italic">' + esc(quote(d.text.trim())) + "</div>" : "")/*WEB-ANFANG*/ + audioList(d.audio)/*WEB-ENDE*/ + "</section>" : ""),
       dock: '<button class="btn xl" style="flex:.6" data-a="backcapture">' + ic("pen") + esc(T("Ändern")) + "</button>" +
         '<button class="btn primary xl" data-a="saveentry">' + ic(r.route.length ? "send" : "check") + esc(r.route.length ? T("Passt · senden") : T("Passt")) + "</button>",
     };
@@ -1211,12 +1232,14 @@
         inp("tech", leadRole(), "text", "Vor- und Nachname") +
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
         licCard() + extCard() +
-        (isNative() ? "" : fieldTestCard()) +
         '<section class="card"><h3>' + esc(T("Gerät")) + "</h3><dl class=\"kv\"><dt>" + esc(T("Speicher")) + "</dt><dd>" + esc({ idb: T("IndexedDB (groß, dauerhaft)"), ls: T("Browser-Speicher (klein)"), ram: T("Nur im Arbeitsspeicher") }[Store.kind] || Store.kind) + "</dd><dt>" + esc(T("Spracherkennung")) + "</dt><dd>" +
-        esc({ dictation: T("claude.ai-Diktat"), native: T("Spracherkennung des Handys"), webspeech: T("Spracherkennung des Browsers"), none: T("Mikrofon der Tastatur") }[Speech.kind]) +
+        esc({ /*WEB-ANFANG*/dictation: T("claude.ai-Diktat"), /*WEB-ENDE*/native: T("Spracherkennung des Handys"), /*WEB-ANFANG*/webspeech: T("Spracherkennung des Browsers"), /*WEB-ENDE*/none: T("Mikrofon der Tastatur") }[Speech.kind]) +
         "</dd><dt>" + esc(T("Version")) + "</dt><dd>" + esc(APP_VERSION) + " · " + esc(P.name) + " " + esc(P.version) + "</dd><dt>" + esc(T("Gelernt")) + "</dt><dd>" + esc(T("{n} Korrekturen", { n: Object.keys(S.learned).length })) + "</dd></dl>" +
+        /*WEB-ANFANG*/
         (Recorder.supported ? '<button class="toggle" data-a="togglerec" aria-pressed="' + (s.recordAudio === true) + '">' + ic("mic") + esc(T("Original-Aufnahme mitspeichern")) + "</button>" +
-          '<p class="small muted" style="margin:0">' + esc(T("Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.")) + "</p>" : "") + "</section>" +
+          '<p class="small muted" style="margin:0">' + esc(T("Speichert beim Sprechen auch den Ton. Falls die Erkennung dann nicht mehr geht, hier ausschalten.")) + "</p>" : "") +
+/*WEB-ENDE*/
+        "</section>" +
         '<section class="card"><h3>' + esc(T("Sichern und an das Büro geben")) + "</h3>" +
         '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + esc(T("Sicherung speichern")) + '</button><button class="btn" data-a="exportcsv">' + ic("box") + esc(T("Materialliste (CSV)")) + "</button></div>" +
         (S.importData ? "<p>" + esc(T("Sicherung vom {d} mit {n} Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.", { d: dShort(S.importData.at), n: S.importData.jobs.length })) + "</p>" +
@@ -1302,22 +1325,6 @@
       '<div class="row"><button class="btn" data-a="extexport">' + ic("file") + esc(T("Liste weitergeben")) + '</button><button class="btn ghost" data-a="extimport">' + ic("tray") + esc(T("Liste einspielen")) + "</button></div></section>";
   }
 
-  // Feldtest aus dem Startplan: Sekunden und Tipps pro Eintrag, je Bedingung (Handschuhe, Keller, Sonne)
-  function fieldTestCard() {
-    const rows = []; S.jobs.forEach((j) => j.entries.forEach((e) => { if (e.metrics) rows.push(e.metrics); }));
-    const conds = ["normal", "handschuhe", "keller", "sonne"];
-    const cur = S.settings.testCond || "normal";
-    const avg = (list, f) => list.reduce((a, x) => a + f(x), 0) / list.length;
-    const table = conds.map((c) => { const l = rows.filter((m) => (m.cond || "normal") === c); return l.length ? "<tr><td>" + esc(condLabel(c)) + '</td><td class="num">' + l.length + '</td><td class="num">' + Math.round(avg(l, (m) => m.ms) / 1000) + ' s</td><td class="num">' + esc(fmtNum(Math.round(avg(l, (m) => m.taps) * 10) / 10)) + "</td></tr>" : ""; }).join("");
-    return '<section class="card"><div class="section-head"><h3>' + esc(T("Feldtest")) + "</h3>" + ics("timer", 22) + "</div>" +
-      '<p class="small muted" style="margin:0">' + esc(T("Misst bei jedem Eintrag die Sekunden und Tipps vom Start bis „Passt“. Vor dem Test einstellen, unter welcher Bedingung gearbeitet wird.")) + "</p>" +
-      '<div class="seg">' + conds.map((c) => '<button class="toggle" data-a="cond" data-c="' + c + '" aria-pressed="' + (cur === c) + '">' + esc(condLabel(c)) + "</button>").join("") + "</div>" +
-      (rows.length
-        ? '<table class="mt"><thead><tr><th>' + esc(T("Bedingung")) + '</th><th class="num">' + esc(T("Einträge")) + '</th><th class="num">' + esc(T("Ø Zeit")) + '</th><th class="num">' + esc(T("Ø Tipps")) + "</th></tr></thead><tbody>" + table + "</tbody></table>" +
-          '<button class="btn" data-a="exportmetrics">' + ic("file") + esc(T("Messwerte als CSV")) + "</button>"
-        : '<p class="small muted" style="margin:0">' + esc(T("Noch keine Messung. Einfach einen Eintrag erfassen.")) + "</p>") + "</section>";
-  }
-
   /* ---------- Bildschirm: Einsatz anlegen ---------- */
   function vNewJob() {
     const n = S.newJob;
@@ -1380,7 +1387,7 @@
   }
   function updateDock() {
     const b = document.getElementById("to-review");
-    if (b && S.draft) b.disabled = !(S.draft.text.trim() || S.draft.photos.length || (S.draft.audio || []).length);
+    if (b && S.draft) b.disabled = !(S.draft.text.trim() || S.draft.photos.length/*WEB-ANFANG*/ || (S.draft.audio || []).length/*WEB-ENDE*/);
   }
 
   /* ---------- Foto markieren ---------- */
@@ -1572,7 +1579,7 @@
     if (d.outbox != null && new Set(d.outbox.map((m) => m && m.id)).size !== d.outbox.length) return false;
     const st = d.settings || {};
     if (!(st.logo == null || (obj(st.logo) && typeof st.logo.data === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]{100,}={0,2}$/.test(st.logo.data) && st.logo.data.length < 1500000 && Number.isInteger(st.logo.w) && Number.isInteger(st.logo.h) && st.logo.w > 0 && st.logo.h > 0 && st.logo.w <= 600 && st.logo.h <= 600))) return false;
-    if (!["company", "companyAddress", "companyPhone", "companyUid", "tech", "officeEmail", "stockEmail", "lang", "testCond"].every((k) => str(st[k])) || !(st.theme == null || ["auto", "light", "dark", "sun"].includes(st.theme)) || !(st.recordAudio == null || typeof st.recordAudio === "boolean")) return false;
+    if (!["company", "companyAddress", "companyPhone", "companyUid", "tech", "officeEmail", "stockEmail", "lang"].every((k) => str(st[k])) || !(st.theme == null || ["auto", "light", "dark", "sun"].includes(st.theme))/*WEB-ANFANG*/ || !(st.recordAudio == null || typeof st.recordAudio === "boolean")/*WEB-ENDE*/) return false;
     return d.outbox == null || d.outbox.every((m) => obj(m) && typeof m.id === "string" && str(m.subject) && str(m.body) && str(m.to) && str(m.attach) && (m.docs == null || Array.isArray(m.docs)));
   }
   // Liste eines anderen Handys dazunehmen: Neues anhängen (gleiche Bezeichnung = gleicher Eintrag), Favoriten vereinen
@@ -1662,17 +1669,19 @@
     if (window.Capacitor.getPlatform() === "android") ok = (await rm("Pictures", "EXTERNAL")) && ok;
     return ok;
   }
-  function canShare() { return !window.claude && (!!navigator.share || !!nativeShare()); }
+  function canShare() { return /*WEB-ANFANG*/!window.claude && /*WEB-ENDE*/(!!navigator.share || !!nativeShare()); }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); toast(T("Text kopiert. In Mail oder WhatsApp einfügen.")); return true; }
     catch (e) { toast(T("Kopieren nicht möglich. Text bitte markieren.")); return false; }
   }
   async function deliverFile(blob, filename, text) {
     try {
+/*WEB-ANFANG*/
       if (window.claude && window.claude.use) {
         const dl = await window.claude.use("downloads");
         if (dl) { await dl.save({ filename, data: blob }); toast(T("PDF gespeichert")); return true; }
       }
+/*WEB-ENDE*/
       const file = new File([blob], filename, { type: blob.type });
       if (nativeShare() || (navigator.canShare && navigator.canShare({ files: [file] }))) { await shareAny({ files: [file], title: filename, text: text || "" }); return true; }
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
@@ -1762,7 +1771,9 @@
       if (h > 0 && pers && toNum(pers.value) > 1) txt("    = " + fmtH(h) + " " + H, 10, true);
       e.materials.forEach((m) => txt("    " + T("Material") + ": " + fmtQty(m.qty) + " " + m.unit + " " + m.label, 10));
       if (e.text) txt("    " + quote(e.text.trim()), 9.5, false, MUTED);
+/*WEB-ANFANG*/
       if ((e.audio || []).length) txt("    " + T("Sprachaufnahme liegt vor ({x})", { x: e.audio.map((a) => mmss(a.ms)).join(", ") }), 9, false, MUTED);
+/*WEB-ENDE*/
       if ((e.log || []).length > 1) txt("    " + T("Verlauf") + ": " + e.log.map((l) => T(l.s) + " " + dShort(l.at) + " " + tFmt(l.at)).join(T(", dann ")), 9, false, MUTED);
       y += 1.5;
     };
@@ -1908,8 +1919,7 @@
     capture: (el) => {
       const j = S.jobs.find((x) => x.id === (el.dataset.id || S.jobId));
       const type = el.dataset.type || kindOf(j.kind).firstEntry || P.entryTypes[0].id;
-      // m = Feldtest-Messung: ab diesem Tipp bis „Passt“
-      go("capture", { jobId: j.id, draft: Object.assign({ type, photos: [], text: "", jobId: j.id }, isNative() ? {} : { m: { t0: Date.now(), taps: 1 } }) });
+      go("capture", { jobId: j.id, draft: { type, photos: [], text: "", jobId: j.id } });
       // gleich loslegen: Diktat läuft bis zum nächsten Tipp auf das Mikrofon oder „Weiter“; Foto öffnet die Kamera
       if (el.dataset.start === "talk" && !startListening("draft")) { const ta = document.getElementById("say"); if (ta) { ta.focus(); toast(T("Mikrofon-Taste der Tastatur antippen und reden.")); } }
       else if (el.dataset.start === "photo") pickPhoto("draft");
@@ -2075,8 +2085,7 @@
         toast(T("Bitte noch eintragen: {x}", { x: miss.map(lab).join(", ") })); render(); return;
       }
       const now = new Date().toISOString();
-      const metrics = d.m ? { ms: Date.now() - d.m.t0, taps: d.m.taps, cond: S.settings.testCond || "normal", theme: S.settings.theme || "auto" } : null;
-      const e = { id: uid(), at: now, by: S.settings.tech || "", type: d.type, photos: d.photos, audio: d.audio || [], text: d.text, component: r.component, place: r.place || null, fields: fieldOrder(typeOf(d.type), r.fields), materials: r.materials, status: r.status, route: r.route.slice(), log: [{ at: now, s: r.status, by: S.settings.tech || "" }], metrics };
+      const e = { id: uid(), at: now, by: S.settings.tech || "", type: d.type, photos: d.photos, /*WEB-ANFANG*/audio: d.audio || [], /*WEB-ENDE*/text: d.text, component: r.component, place: r.place || null, fields: fieldOrder(typeOf(d.type), r.fields), materials: r.materials, status: r.status, route: r.route.slice(), log: [{ at: now, s: r.status, by: S.settings.tech || "" }] };
       j.entries.push(e);
       countUse("component", r.component && r.component.id); countUse("place", r.place && r.place.id);
       r.materials.forEach((m) => countUse("article", m.id));
@@ -2125,18 +2134,12 @@
       const j = job(), i = +el.dataset.i; const [p] = j.crew.splice(i, 1); save(); render();
       undoFn = () => { j.crew.splice(i, 0, p); save(); render(); }; toast(roleLabel(p.role) + " entfernt", true);
     },
-    cond: (el) => { S.settings.testCond = el.dataset.c; save(); render(); },
-    exportmetrics: async () => {
-      const rows = [[T("Datum"), T("Uhrzeit"), P.labels.customer, T("Art"), T("Sekunden"), T("Tipps"), T("Bedingung"), T("Anzeige"), T("Fotos"), T("Zeichen Text")]];
-      S.jobs.forEach((j) => j.entries.forEach((e) => { if (e.metrics) rows.push([dShort(e.at), tFmt(e.at), j.customer.name, typeOf(e.type).label, Math.round(e.metrics.ms / 1000), e.metrics.taps, condLabel(e.metrics.cond), e.metrics.theme, e.photos.length, (e.text || "").trim().length]); }));
-      if (rows.length === 1) { toast(T("Noch keine Messung.")); return; }
-      const csv = "\ufeff" + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(csvSep())).join("\r\n");
-      await deliverFile(new Blob([csv], { type: "text/csv" }), T("Feldtest").replace(/\s+/g, "_") + "_" + new Date().toISOString().slice(0, 10) + ".csv", T("Feldtest"));
-    },
+/*WEB-ANFANG*/
     delaudio: (el) => {
       const i = +el.dataset.i; const [a] = S.draft.audio.splice(i, 1); render();
       undoFn = () => { S.draft.audio.splice(i, 0, a); render(); }; toast(T("Aufnahme entfernt"), true);
     },
+/*WEB-ENDE*/
     markup: (el) => { S.markup = { i: +el.dataset.i, tool: "pen", strokes: [] }; render(); },
     mkTool: (el) => { S.markup.tool = el.dataset.t; render(); },
     mkUndo: () => { S.markup.strokes.pop(); drawMarkup(); },
@@ -2155,7 +2158,9 @@
     viewClose: () => { S.viewer = null; render(); },
     logopick: () => { logoInput.click(); },
     logodel: () => { S.settings.logo = null; save(); render(); },
+/*WEB-ANFANG*/
     togglerec: () => { S.settings.recordAudio = S.settings.recordAudio !== true; save(); render(); },
+/*WEB-ENDE*/
     exportjson: async () => {
       const data = JSON.stringify({ app: "feldapp", pack: P.id, packVersion: P.version, at: new Date().toISOString(), jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, settings: S.settings, ext: S.ext });
       await deliverFile(new Blob([data], { type: "application/json" }), T("Sicherung") + "_" + P.id + "_" + new Date().toISOString().slice(0, 10) + ".json", T("Sicherung") + " " + brandName());
@@ -2177,6 +2182,7 @@
       const keepJob = S.jobId;
       try {
         S.jobs = d.jobs; S.outbox = d.outbox || []; S.learned = d.learned || {}; S.usage = d.usage || {}; S.settings = Object.assign({}, old.settings, d.settings || {});
+        discardOldCounters(S.jobs, S.settings);
         if (d.ext) S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, d.ext);
         applyExt();
         // Store-Fassungen bewahren keinen Originalton auf: Tonaufnahmen aus einer Web-Sicherung werden nicht übernommen
@@ -2308,7 +2314,7 @@
       S.jobs = []; S.outbox = []; S.learned = {}; S.usage = {};
       S.ext = { articles: [], places: [], fav: { article: [], place: [] } }; applyExt();
       // nur Sprache und Anzeige bleiben
-      S.settings = { company: P.labels.company, companyAddress: "", companyPhone: "", companyUid: "", logo: null, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: old.settings.theme || "auto", testCond: "normal", lang: old.settings.lang, demosOff: true };
+      S.settings = { company: P.labels.company, companyAddress: "", companyPhone: "", companyUid: "", logo: null, tech: "", officeEmail: "", stockEmail: "", /*WEB-ANFANG*/recordAudio: false, /*WEB-ENDE*/theme: old.settings.theme || "auto", lang: old.settings.lang, demosOff: true };
       if (!(await save(false, { work: null }))) { Object.assign(S, old); applyExt(); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
       Object.assign(S, { draft: null, newJob: null, plate: null, importData: null, jobId: null, extNew: { article: "", articleUnit: "", place: "" } });
       S.workRef = null;
@@ -2404,7 +2410,6 @@
     map.open = open.length ? fill(cm.open, { list: open.join("; ") }) : "";
     queue("kunde", fill(cm.subject || T("{report} vom {date}"), map), fill(cm.body || "{docs}", map).replace(/\n{3,}/g, "\n\n"), j.id, j.id, docs.map((t) => t.id), { email: j.customer.email.trim() });
   }
-  const condLabel = (id) => T({ normal: "Normal", handschuhe: "Handschuhe", keller: "Keller", sonne: "Sonne" }[id] || id || "Normal");
   function learn(raw, kind, id, label) {
     if (!raw) return; S.learned[raw] = { kind, id }; save();
     setTimeout(() => toast(T("Gemerkt: {raw} heißt {x}", { raw: quote(raw), x: label })), 60);
@@ -2445,8 +2450,6 @@
     }
     else if (b.startsWith("extNew.")) { S.extNew[b.slice(7)] = el.value; }
   });
-  // Feldtest: jede Berührung in der App zählt als Tipp, solange ein Eintrag erfasst wird
-  document.addEventListener("pointerdown", (ev) => { if (S.draft && S.draft.m && ev.isPrimary !== false && $app.contains(ev.target)) S.draft.m.taps++; }, true);
 
   // Wischen auf einem Eintrag: ab 96 px zur Seite wechselt der Status (offen ↔ erledigt)
   let sw = null;
@@ -2523,7 +2526,9 @@
     document.title = brandName();
     document.documentElement.lang = P.lang === "en" ? "en-GB" : "de-AT"; // Vorlesen (VoiceOver/TalkBack) und Hinweise im CSS
     const m = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (m) m.content = (P.brand && P.brand.short) || brandName();
+/*WEB-ANFANG*/
     const mf = document.getElementById("manifest"); if (mf) mf.href = P.lang && P.lang !== "de" ? "manifest." + P.lang + ".webmanifest" : "manifest.webmanifest";
+/*WEB-ENDE*/
   }
   // Sprache wechseln: Pack, Kern-Regeln und Oberfläche, ohne neu zu laden. Eigene Artikel und Einsätze bleiben
   function usePack(l) {
@@ -2557,6 +2562,7 @@
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
     S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, await Store.get("ext", {}));
     S.workRef = await Store.get("work", null); // einmal lesen: für den Startfilter und die Wiederherstellung
+    discardOldCounters(S.jobs, S.settings, S.workRef);
     // Vollversion: erst der Stand vom Gerät, dann – ohne die Bedienung aufzuhalten – Besitz und Preis vom Store
     await Lic.load();
     Lic.ask().then(() => { if (S.view === "today" || S.view === "settings" || S.view === "upgrade") render(); });
@@ -2567,6 +2573,7 @@
       let n = 0;
       if (Array.isArray(lj)) lj.forEach((j) => { if (j && j.id && !j.demo && !S.jobs.some((x) => x.id === j.id)) { S.jobs.push(j); n++; } });
       if (Array.isArray(lo)) lo.forEach((m) => { if (m && m.id && !S.outbox.some((x) => x.id === m.id)) S.outbox.push(m); });
+      discardOldCounters(S.jobs, S.settings);
       if (await save()) Store.lsClear();
       if (n) toast(T("{n} Einsätze aus dem Ausweichspeicher übernommen.", { n }));
     }
@@ -2598,7 +2605,9 @@
     nativeBack();
     if (isNative()) await restoreWork();
     clearFiles();
+/*WEB-ANFANG*/
     // nicht in der App aus dem Store: dort kommt jede neue Version mit dem Update, ein Cache würde die alte zeigen
     if ("serviceWorker" in navigator && !window.claude && location.protocol === "https:" && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) navigator.serviceWorker.register("sw.js").catch(() => {});
+/*WEB-ENDE*/
   })();
 })();

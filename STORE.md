@@ -1,6 +1,6 @@
 # App Store und Google Play: technische Schritte
 
-Die Web-App in `docs/` ist zugleich der Inhalt der Store-App (Capacitor 9). Name, Icon und Texte für die Stores:
+Capacitor 9 übernimmt die Store-Dateien aus `build/native-web/`. Beim Laden der Konfiguration erzeugt `scripts/build-native.js` sie aus `docs/` und entfernt die mit WEB-ANFANG und WEB-ENDE markierten Browser-Teile. Name, Icon und Texte für die Stores:
 siehe Pack `brand` und `design/store-auftritt.html` im Projekt.
 
 | | Android | iOS |
@@ -11,11 +11,11 @@ siehe Pack `brand` und `design/store-auftritt.html` im Projekt.
 | Rechte | Mikrofon (AndroidManifest); Fotos über die Kamera-App des Systems, keine eigene Kameraberechtigung | Kamera, Mikrofon, Spracherkennung, Fotos (Info.plist) |
 
 **Kennung (Bundle ID / applicationId):** `at.adstern.servicebericht` (Schema der AdStern-Apps), gleich in
-`capacitor.config.json`, `android/app/build.gradle` und im Xcode-Projekt. Sie lässt sich nach dem ersten Hochladen nie mehr ändern.
+`capacitor.config.js`, `android/app/build.gradle` und im Xcode-Projekt. Sie lässt sich nach dem ersten Hochladen nie mehr ändern.
 
 ## Ablauf nach einer Änderung in `docs/`
     npm test
-    npx cap sync          # kopiert docs/ in beide Apps (Node 24 nötig)
+    npx cap sync          # erzeugt build/native-web aus docs/ und kopiert die Store-Dateien in beide Apps (Node 24 nötig)
 
 ## Android
 - Testversion: GitHub Actions „Android-Testversion“ baut bei jedem Push eine APK (Lauf → Artifacts → app-debug).

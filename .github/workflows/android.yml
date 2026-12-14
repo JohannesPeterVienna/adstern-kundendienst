@@ -4,7 +4,7 @@ name: Android-Testversion
 on:
   push:
     branches: [main, store-huelle]
-    paths: ["docs/**", "android/**", "capacitor.config.json", "package.json", "package-lock.json", ".github/workflows/android.yml"]
+    paths: ["docs/**", "android/**", "capacitor.config.js", "scripts/build-native.js", "package.json", "package-lock.json", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -461,15 +461,18 @@
     },
   };
 
-  /* ---------- Sprache: claude.ai-Diktat, Spracherkennung des Handys (App aus dem Store), des Browsers oder Tastatur ---------- */
+  /* ---------- Sprache: Spracherkennung oder Tastatur ---------- */
   // In der App aus dem Store (Capacitor) liegen die nativen Teile unter window.Capacitor.Plugins
   const native = (name) => { const C = typeof window !== "undefined" && window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins ? C.Plugins[name] || null : null; };
   const Speech = {
     kind: "none",
-    _dict: null, _nat: null, _last: "", _active: false, _sid: null, _ptt: false,
+    /*WEB-ANFANG*/_dict: null, /*WEB-ENDE*/_nat: null, _last: "", _active: false, _sid: null, _ptt: false,
+/*WEB-ANFANG*/
     _rec: null,
+/*WEB-ENDE*/
     _handlers: null,
     async init() {
+/*WEB-ANFANG*/
       try {
         if (window.claude && typeof window.claude.use === "function") {
           const d = await window.claude.use("dictation");
@@ -482,6 +485,7 @@
           }
         }
       } catch (e) { /* weiter */ }
+/*WEB-ENDE*/
       try {
         const N = native("SpeechRecognition");
         if (N && (await N.available()).available) {
@@ -537,11 +541,13 @@
           return;
         }
       } catch (e) { /* weiter */ }
+/*WEB-ANFANG*/
       // in der App aus dem Store nie auf die Browser-Erkennung ausweichen: in der Android-WebView gibt es sie nur zum Schein.
       // Ohne Erkennung am Gerät bleibt die Mikrofon-Taste der Tastatur
       const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SR && !window.claude) this.kind = "webspeech";
+/*WEB-ENDE*/
     },
     available() { return this.kind !== "none"; },
     // Wem gehört eine Sitzungs-ID? Das Plugin vergibt sie (iOS und Android) fortlaufend und nur in start(), in der Reihenfolge
@@ -608,10 +614,12 @@
     start(handlers, lang, hints) {
       this._userStop = false;
       this._handlers = handlers;
+/*WEB-ANFANG*/
       if (this.kind === "dictation") {
         this._dict.start().catch((err) => handlers.error(err && err.code || "upstream_error"));
         return;
       }
+/*WEB-ENDE*/
       if (this.kind === "native") {
         clearTimeout(this._stopT); // ein Aufräum-Timer des vorigen Versuchs darf diesen nicht beenden
         const N = this._nat; this._last = ""; this._done = ""; this._seg = ""; this._active = true; if (this._sid != null) this._oldSid = this._sid;
@@ -662,6 +670,7 @@
         });
         return;
       }
+/*WEB-ANFANG*/
       if (this.kind === "webspeech") {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         const r = new SR();
@@ -681,9 +690,12 @@
         this._rec = r;
         try { r.start(); handlers.state("starting"); } catch (e) { handlers.error("upstream_error"); }
       }
+/*WEB-ENDE*/
     },
     stop() {
+/*WEB-ANFANG*/
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
+/*WEB-ENDE*/
       if (this.kind === "native" && this._nat) {
         this._userStop = true;
         if (this._ptt && this._nat.setPTTState) this._nat.setPTTState({ held: false }).catch(() => {});
@@ -692,11 +704,14 @@
         else if (this._active) { clearTimeout(this._stopT); const my = this._try; this._stopT = setTimeout(() => { if (my === this._try) this._finish(); }, 3000); }
         return this._nat.stop().catch(() => {});
       }
+/*WEB-ANFANG*/
       if (this._rec) { try { this._rec.stop(); } catch (e) {} }
+/*WEB-ENDE*/
       return Promise.resolve();
     },
   };
 
+/*WEB-ANFANG*/
   /* ---------- Original-Aufnahme: läuft neben der Erkennung mit (nur eigenständige App) ---------- */
   const Recorder = {
     supported: !!(typeof navigator !== "undefined" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") && !(typeof window !== "undefined" && window.claude) && !native("SpeechRecognition"),
@@ -729,6 +744,7 @@
       return data ? { data, mime: blob.type, ms, at: new Date().toISOString() } : null;
     },
   };
+/*WEB-ENDE*/
 
   /* ---------- Fotos: verkleinern, bevor sie gespeichert werden ---------- */
   function compressImage(file, maxSide, quality) {
@@ -798,5 +814,5 @@
     mayCreate(state) { return !state.active || state.full === true || this.used(state.used) < this.FREE; },
   };
 
-  window.Core = { License, Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum, setLang, langs: Object.keys(LANG) };
+  window.Core = { License, Store, extract, normalize, readPlate, Checklists, Speech, /*WEB-ANFANG*/Recorder, /*WEB-ENDE*/compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum, setLang, langs: Object.keys(LANG) };
 })();
