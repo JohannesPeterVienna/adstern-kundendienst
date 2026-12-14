@@ -212,6 +212,8 @@
       this.s.used = Core.License.used(st.used); this.s.full = st.full === true;
       const p = this.plug(); if (!p) return;
       this.s.active = true;
+      // bestätigt Apple einen Kauf später (z. B. eine Kaufanfrage in der Familie), meldet das Kaufmodul „changed“
+      try { p.addListener("changed", () => { this.ask().then(render); }); } catch (e) { /* ohne Meldung: der Stand wird beim nächsten Start gelesen */ }
       await this.ask();
     },
     // Stand vom Store holen: Preis, Besitz, Zähler im Schlüsselbund. Schlägt die Abfrage fehl, bleibt der zuletzt bekannte Besitz gültig
