@@ -1888,7 +1888,7 @@ window.DEMO_JOBS = function () {
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
-      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder", measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
+      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder|keinesfalls|keineswegs|sondern", measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -1896,7 +1896,7 @@ window.DEMO_JOBS = function () {
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
-      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor", measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
+      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor|but", measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -2059,12 +2059,15 @@ window.DEMO_JOBS = function () {
     const place = affirmed[0];
     // steht im selben Satzteil vor dem Ort irgendein Verneinungswort, bleibt der Ort Vorschlag: enge Muster treffen nie jede Formulierung (Läufe 8e, 8f)
     const negAny = new RegExp("(?:^|[^\\p{L}])(?:" + L0.neg + "|" + L0.negDirect + "|" + L0.negWide + ")(?![\\p{L}])", "u");
+    const sentence0 = (pos) => { const a = Math.max(t.lastIndexOf(".", pos), t.lastIndexOf(";", pos)) + 1, r = t.slice(pos).search(/[.;]/); return t.slice(a, r < 0 ? t.length : pos + r); };
     const partStart = (pos) => { const b = t.slice(0, pos); return Math.max(b.lastIndexOf("."), b.lastIndexOf(";"), b.search(/,(?!\d)[^,]*$/)) + 1; };
-    if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned && !negAny.test(t.slice(partStart(place.start), place.start)), raw: place.raw };
+    if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned && !negAny.test(t.slice(partStart(place.start), place.start)) && !new RegExp("(?:^|[^\\p{L}])(?:" + L0.negWide + ")(?![\\p{L}])", "u").test(sentence0(place.start)), raw: place.raw };
 
     // Bauteil. Nichts gesagt: das Gerät des Einsatzes als Vorschlag (gelb), außer es wurde ein anderer Raum genannt
     const comps = findTerms(t, pack.components || [], learned, "component");
-    if (comps.length) out.component = { id: comps[0].item.id, label: comps[0].item.label, sure: !comps[0].learned, raw: comps[0].raw };
+    // wie beim Ort: ein Verneinungs- oder Berichtigungswort im selben Satz lässt das Bauteil Vorschlag bleiben (Lauf 9a)
+    const sentence = (pos) => { const a = Math.max(t.lastIndexOf(".", pos), t.lastIndexOf(";", pos)) + 1, r = t.slice(pos).search(/[.;]/); return t.slice(a, r < 0 ? t.length : pos + r); };
+    if (comps.length) out.component = { id: comps[0].item.id, label: comps[0].item.label, sure: !comps[0].learned && !negAny.test(sentence(comps[0].start)), raw: comps[0].raw };
     else if (opts.defaultComponent && !out.place) {
       const c = (pack.components || []).find((x) => x.id === opts.defaultComponent);
       if (c) out.component = { id: c.id, label: c.label, sure: false, raw: "" };
@@ -2085,8 +2088,12 @@ window.DEMO_JOBS = function () {
       }
     }
     // folgt auf den Code eine Aufzählung mit einem weiteren kurzen Kürzel (Buchstaben und Ziffern), gilt er ebenfalls nicht als sicher
-    const more = codes.length === 1 && new RegExp("^\\s*(?:,|/|&|\\+|(?:" + Lg(pack).and + ")(?![\\p{L}]))\\s*(?=[\\p{L}\\d]{2,4}(?![\\p{L}\\d]))(?=\\p{L}*\\d)(?=\\d*\\p{L})", "u").test(t.slice(t.indexOf(codes[0].raw) + codes[0].raw.length));
-    const moreBefore = codes.length === 1 && new RegExp("(?:^|[^\\p{L}\\d])(?=\\p{L}*\\d)(?=\\d*\\p{L})[\\p{L}\\d]{2,4}\\s*(?:,|/|&|\\+|(?:" + Lg(pack).and + "))\\s*$", "u").test(t.slice(0, t.indexOf(codes[0].raw)));
+    // steht im selben Satz ein weiteres kurzes Kürzel aus Buchstaben und Ziffern, kann es ein zweiter oder der berichtigte Code sein: nicht sicher (Läufe 8d–9a)
+    const more = codes.length === 1 && (() => {
+      const at = t.indexOf(codes[0].raw), a = Math.max(t.lastIndexOf(".", at), t.lastIndexOf(";", at)) + 1, r = t.slice(at).search(/[.;]/);
+      const rest = blank(t, at, at + codes[0].raw.length).slice(a, r < 0 ? t.length : at + r);
+      return /(?:^|[^\p{L}\d])(?=\p{L}{0,3}\d)(?=\d{0,3}\p{L})[\p{L}\d]{2,4}(?![\p{L}\d])/u.test(rest);
+    })(), moreBefore = false;
     if (codes.length) fields.push({ key: "code", label: pack.code.label, value: codes.map((c) => c.code).join(" / "), unit: "", sure: codes.length === 1 && !more && !moreBefore, raw: codes.map((c) => c.raw).join(" ") });
 
     // Typangabe am Ende eines Katalogartikels (Zahl mit Einheit). Eine Größe mit derselben Einheit direkt vor oder nach dem Artikelwort
@@ -2097,7 +2104,7 @@ window.DEMO_JOBS = function () {
     // Seit Lauf 8f gilt das für jede solche Größe im selben Satz, nicht nur direkt am Wort („mit 6 …“, „(6 …)“, „: 6 …“).
     // Ausgenommen ist ein Wert, vor dem die Bezeichnung eines Messfelds steht.
     const specs = {}, doubtNear = [], doubtFar = [];
-    const named = (pos, labels, min) => { const lead = t.slice(Math.max(min || 0, pos - 32), pos).split(/,(?!\d)/).pop(); return labels.some((l) => lead.includes(l)); };
+    const named = (pos, labels, min) => { const lead = t.slice(Math.max(min || 0, pos - 40), pos).split(/,(?!\d)/).pop(); return labels.some((l) => { const i = lead.lastIndexOf(l); return i >= 0 && lead.length - (i + l.length) <= 14; }); };
     const measuredRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).measured + ")(?![\\p{L}])", "u");
     findTerms(t, pack.articles || [], learned, "article").forEach((h) => {
       const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
@@ -2156,6 +2163,10 @@ window.DEMO_JOBS = function () {
       if (m && any && any.index !== m.index && !/^\p{L}/u.test(m[0]) && !named(m.index, [String(ms.label || "\u0000").toLowerCase()])) { m = far && far.index <= m.index ? far : m; unsure = true; }
       else if (!m) { m = far || any; unsure = !!m; }
       if (m) {
+        // mehrere verschiedene Zahlen, die auf dieses Feld passen (Ist- und Sollwert, Wert und Artikelgröße): keiner gilt als sicher (Lauf 9a)
+        const vals = new Set(); const gx = new RegExp(ms.pattern, "gi"); let x;
+        while ((x = gx.exec(work))) { const v = x.slice(1).find((y) => y != null); if (v != null) vals.add(toNum(v)); if (!x[0]) gx.lastIndex++; }
+        if (vals.size > 1) unsure = true;
         const g = m.slice(1).find((x) => x != null);
         let v = toNum(g);
         // Vorzeichen: „-5“, „− 5“ oder „minus 5“ direkt vor der Zahl (Wörter aus dem Pack, sonst „minus“)

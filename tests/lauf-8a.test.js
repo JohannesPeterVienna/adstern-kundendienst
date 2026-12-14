@@ -194,11 +194,11 @@ test("8d/8e – ausdrücklich gemessen: der Wert am Artikelwort bleibt lesbar, a
   assert.deepEqual(lesen("de", "Sicherheitsventil 3 bar eingebaut").felder, []);
 });
 
-test("8e – ein gemessener Anlagenwert im selben Satz geht der Zahl am Artikelwort vor; abweichende Größe lässt das Material offen", () => {
+test("8e – ein gemessener Anlagenwert im selben Satz wird statt der Zahl am Artikelwort gewählt, aber bei zwei Zahlen nur zur Prüfung; abweichende Größe lässt das Material offen", () => {
   const a = lesen("de", "Sicherheitsventil 3 bar eingebaut, Anlagendruck 1,4 bar gemessen.");
-  assert.deepEqual([a.material, a.unklar, a.felder], [["sv"], false, ["druck=1,4"]]);
+  assert.deepEqual([a.material, a.unklar, a.felder], [["sv"], false, ["druck=1,4?"]]);
   const b = lesen("en", "Fitted a 6 bar pressure relief valve and measured system pressure at 1.4 bar.");
-  assert.deepEqual([b.material, b.unklar, b.felder], [[], true, ["druck=1.4"]]);
+  assert.deepEqual([b.material, b.unklar, b.felder], [[], true, ["druck=1.4?"]]);
 });
 
 test("8e – ein zweites Kürzel nach dem Störcode macht ihn unsicher; ein folgender Messwert nicht", () => {
@@ -222,8 +222,8 @@ test("8e – im Raumdialog bleibt eine nur gelernte Zuordnung Vorschlag; zwei Co
   assert.equal(S.draft.rev.fields.find(f => f.key === "code").sure, false);
 });
 
-test("8d – ein eigens genannter Messwert geht der fraglichen Artikelgröße vor", () => {
-  for (const [lang, text, feld] of [["de", "Sicherheitsventil 6 bar eingebaut, Anlagendruck 1,4 bar.", "druck=1,4"], ["en", "Fitted a pressure relief valve 6 bar, system pressure 1.4 bar.", "druck=1.4"]]) {
+test("8d – ein eigens genannter Messwert wird statt der fraglichen Artikelgröße gewählt, bei zwei Zahlen nur zur Prüfung", () => {
+  for (const [lang, text, feld] of [["de", "Sicherheitsventil 6 bar eingebaut, Anlagendruck 1,4 bar.", "druck=1,4?"], ["en", "Fitted a pressure relief valve 6 bar, system pressure 1.4 bar.", "druck=1.4?"]]) {
     const r = lesen(lang, text);
     assert.deepEqual([r.material, r.unklar, r.felder], [[], true, [feld]], text);
   }
@@ -298,4 +298,30 @@ test("8g – „statt“ zwischen zwei Kürzeln und „niemals“ vor dem Ort: n
   assert.deepEqual(lesen("en", "Fault code A9 instead of F28").felder, ["code=F28?"]);
   assert.equal(roh("de", "Niemals im Keller gearbeitet").place.sure, false);
   assert.equal(roh("en", "Never worked in the basement").place.sure, false);
+});
+
+test("9a – mehrere Zahlen für dasselbe Feld (Ist und Soll, beide Reihenfolgen): keine gilt als sicher", () => {
+  for (const [lang, text] of [["de", "Sicherheitsventil geprüft, aktuell 1,4 bar. Anlagendruck soll 2 bar betragen."], ["de", "Sollwert 2 bar. Am Sicherheitsventil aktuell 1,4 bar gemessen."], ["en", "Checked the pressure relief valve, currently 1.4 bar. Target system pressure 2 bar."], ["de", "Anlagendruck 1,4 bar, später 1,8 bar"]]) {
+    const f = lesen(lang, text).felder.filter(x => x.startsWith("druck="));
+    assert.ok(f.length === 1 && f[0].endsWith("?"), text + " → " + f);
+  }
+  assert.deepEqual(lesen("de", "Anlagendruck 1,4 bar, Vordruck 0,8 bar").felder.sort(), ["druck=1,4", "vordruck=0,8"]);
+  assert.deepEqual(lesen("de", "Gastherme gewartet, Anlagendruck 1,5 bar").felder, ["druck=1,5"]);
+});
+
+test("9a – Bezeichnung weit vor der Zahl nimmt eine Artikelgröße nicht aus; weiteres Kürzel im Satz, Berichtigungswörter", () => {
+  const r = lesen("de", "Anlagendruck stabil und zwei für 6 bar ausgelegte Sicherheitsventile eingebaut");
+  assert.deepEqual([r.material, r.unklar, r.felder], [[], true, ["druck=6?"]]);
+  assert.deepEqual(lesen("de", "Störcode A9, statt F28").felder, ["code=F28?"]);
+  assert.deepEqual(lesen("en", "Fault code A9, instead of F28").felder, ["code=F28?"]);
+  assert.deepEqual(lesen("de", "Therme zeigt F28, Anlagendruck 1,4 bar").felder, ["code=F28", "druck=1,4"]);
+  assert.equal(roh("de", "Keinesfalls im Keller gearbeitet").place.sure, false);
+  assert.equal(roh("de", "Nicht die Gastherme, sondern die Wärmepumpe repariert").component.sure, false);
+  assert.equal(roh("de", "Gastherme gewartet, Anlagendruck 1,5 bar").component.sure, true);
+});
+
+test("9a – Datenschutzerklärung beschreibt die Abfrage bei Apple beim Start", () => {
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/datenschutz.html"), "utf8"), /fragt beim Start[^.]*bei Apple ab/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/privacy.html"), "utf8"), /At start-up[^.]*asks Apple/);
+  for (const f of ["datenschutz.html", "privacy.html"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../docs/rechtliches", f), "utf8"), /laden sie nichts aus dem Internet|nothing is loaded from the internet/);
 });

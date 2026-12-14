@@ -886,3 +886,20 @@ Codex: **„FREIGABE für Build 6 (TestFlight): nein“** (140/140; 15 Zusatzpr�
 
 155/155 Tests (Node 24). **Stand der Freigabe, ungeschönt:** Am zuletzt vollständig geprüften Stand (0c57d22) zwei Ja, ein Nein. Die Korrekturen zu 8g sind danach entstanden und von keinem Prüfer gegengeprüft. Claude startet keine weitere Runde von selbst; Johannes entscheidet, ob Build 6 so in TestFlight geht. Für die Einreichung bei Apple bleibt der Schlusslauf am Einreichungsstand Pflicht.
 
+### Schlusslauf 9a – Einreichung bei Apple ja/nein, Stand von Build 6 (15.12.2026)
+**Codex „nein“** (155/155; 14 Zusatzprüfungen gegen die Web-Dateien beider Archive: Build 6 sechs grün, Build 5 zwei grün), **DeepSeek „nein“**, **Gemini 3.5 Flash (EU) „ja“** (die Textdatei blieb leer, das Urteil steht in `gemini.json`). Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf9a/`. Codex: Risiko 4.2/4.3/4.2.6 gering; kein Fernschalter, kein nachgeladener Code, kein versteckter Prüfmodus; Archiv = Produktionsdateien; öffentliche Rechtsseiten 200 und textgleich mit dem Repo.
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 9a.1 | BLOCKER (Codex, Rückschritt in Build 6): „… aktuell 1,4 bar. Anlagendruck soll 2 bar betragen.“ → 2 bar sicher | **Grundregel:** passen mehrere verschiedene Zahlen auf ein Messfeld (Ist und Soll, Wert und Artikelgröße), gilt keine als sicher – in beiden Reihenfolgen. Test „9a – mehrere Zahlen …“ |
+| 9a.2 | BLOCKER (Codex, schon in Build 5): „Anlagendruck stabil und zwei für 6 bar ausgelegte Sicherheitsventile“ → 6 bar sicher | die Feldbezeichnung nimmt eine Zahl nur aus, wenn sie direkt davor steht (höchstens 14 Zeichen). Test |
+| 9a.3 | BLOCKER (Codex, schon in Build 5): „A9, statt F28“ → F28 sicher; „Keinesfalls im Keller“; „Nicht die Gastherme, sondern die Wärmepumpe“ → Gastherme sicher | **Grundregeln:** ein weiteres Kürzel im selben Satz macht den Code zum Vorschlag; ein Verneinungs- oder Berichtigungswort im Satz macht Ort und Bauteil zum Vorschlag. Test |
+| 9a.4 | BLOCKER 5.1.1 (Codex): Datenschutzerklärung DE/EN sagte, beim Start werde nichts aus dem Internet geladen; die App fragt beim Start Apple nach Kaufstatus und Preis | Satz in beiden Sprachen berichtigt (öffentlich und im Bündel). Test |
+| 9a.5 | BLOCKER 2.1/3.1.1 (Codex, DeepSeek): Kauf am echten iPhone unbelegt; Screenshots, Prüfbild, App-Datenschutz, Build-Auswahl, Kaufprodukt an der Version fehlen | offen – Voraussetzung der Einreichung (Johannes' Testkauf; Rest durch Claude) |
+| 9a.6 | BLOCKER (DeepSeek): Prüfnotiz beschreibe Kaufverhalten, das im Build nicht belegt sei | **widerlegt:** DeepSeek sah nur den Diff seit Build 5; der Kaufcode ist seit Build 5 unverändert im Build (`docs/app.js`, `VollversionPlugin.swift`), Codex hat die Texte gegen den Code bestätigt |
+| 9a.7 | BLOCKER (DeepSeek): App-Datenschutz müsse Fotos, Kontakt- und Kundendaten nennen | **abgelehnt, begründet:** Apple fragt nach Daten, die die App vom Gerät weg an den Entwickler oder Dritte überträgt. Fotos, Kunden- und Firmendaten bleiben am Gerät und werden nur vom Nutzer selbst geteilt. Es bleibt bei „Audiodaten, App-Funktionalität, nicht verknüpft, kein Tracking“ wie im Manifest (von Codex als passend bestätigt) |
+| 9a.8 | BLOCKER (DeepSeek): Bündelprüfung am Release-Archiv | erledigt am Archiv von Build 6 (0 Treffer, STAND 15.12.); wird für Build 7 wiederholt |
+| 9a.9 | SOLLTE: Ton aus Web-Sicherungen; Barrierefreiheit am Gerät; Platzhalter in den neun Antworten | zurückgestellt bzw. vor der Einreichung auszufüllen |
+
+158/158 Tests (Node 24). Die Änderungen verlangen **Build 7**. **Entscheidung Claude (im Auftrag Johannes, 15.12.):** Mit den Grundregeln („bei Mehrdeutigkeit nie sicher“) ist die Klasse der Sprachbefunde geschlossen, nicht nur der Einzelfall; weitere Formulierungen können noch offen bleiben oder gelb erscheinen, aber nicht mehr falsch als sicher gelten, soweit die Regeln greifen. Eine weitere Prüfrunde läuft am Stand von Build 7 als Bestätigung.
+
