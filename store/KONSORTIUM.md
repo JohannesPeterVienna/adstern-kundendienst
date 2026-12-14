@@ -784,3 +784,23 @@ Auftrag Johannes 14.12.: „lass sie auch Codex machen“. Codex arbeitete in ei
 
 Einschätzung Claude: Änderungen klein und vorsichtig (im Zweifel bleibt ein Feld offen). Anmerkung: Die Verneinungswörter (nicht, kein, not, no …) stehen fest im Kern statt im Sprachpaket; funktional richtig für Deutsch und Englisch, bei einer dritten Sprache nachzuziehen. Von Codex nicht geprüft: Gerät, echtes Mikrofon, Pausenereignis des Systems, Darstellung. Zurückgestellt bleiben 5x.4 und 6f.4 (Android, brauchen Gerätetest). **Diese Änderungen sind nicht in Build 5 (TestFlight, Stand 08237e9); sie kommen in Build 6 und werden im Schlusslauf von allen drei Prüfern mitgeprüft.**
 
+### Lauf 8b – Richtlinien-Prüfung Punkt für Punkt und Zweitblick auf 8a, Stand 1d12275 (14.12.2026)
+Codex (nur lesend; 131/131 Tests; Archiv von Build 5 mitgeprüft). Urteil: **„EINREICHUNG AUS DEINER SICHT: nein“** – weder Build 5 noch der Stand unverändert. Rohbericht `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf8b/CODEX.md` (38 KB, mit Satz-für-Satz-Abgleich von Beschreibung und Prüfnotiz). Gemini und DeepSeek haben diesen Lauf nicht gesehen; sie prüfen im Schlusslauf.
+
+| Nr. | Befund (Codex) | Erledigung |
+|---|---|---|
+| 8b.1 | BLOCKER: „fitted a pressure relief valve 6-bar“ → 3-bar-Artikel als sicher; ohne Bindestrich wurde die Ventilgröße als Anlagendruck gelesen (auch in Build 5) | behoben in e147a0e: die direkt am Artikel gesagte Größe mit derselben Einheit gehört zum Artikel und wird nie Messwert; weicht sie ab, bleibt das Material offen. DE/EN, mit und ohne Bindestrich. Tests „8b – …“ |
+| 8b.2 | SOLLTE (Rückschritt aus 8a): „No leaks in the boiler room“, „Kein Druck im Keller“ verloren den Ort | behoben: verneint ist ein Ort nur, wenn „nicht“/„not“ direkt an ihm hängt; „kein“/„no“ verneinen nicht mehr. Wörter in der Sprachtabelle des Kerns. Tests |
+| 8b.3 | SOLLTE: Vermerk „Diktat unterbrochen“ blieb für immer; Hinweise bei jedem Neulesen; Materialhinweis wurde verdrängt | behoben: Vermerk gilt für den Textstand beim Abbruch; Hinweis je Textstand einmal; Materialhinweis geht vor. Test |
+| 8b.4 | SOLLTE: Hilfe DE/EN nannte „Beispieldaten neu laden“ als Weg zum Löschen | berichtigt (Alles löschen → Ja, alles löschen; Zähler und Kauf bleiben) |
+| 8b.5 | BLOCKER: Prüfnotiz führte zu „Record“ statt „Speak“, Kaufknopf ungenau, zustandsabhängiges Verhalten fehlte | Prüfnotiz neu geschrieben (`store/KONSOLEN-ANGABEN.md`): echter Pfad, wörtliche Knopftexte (gegen `docs/i18n.js` geprüft), Abschnitt „Behaviour that depends on time, count or state“ (Zähler, Beispiele auf heute, Entwurf bis drei Tage, Rückfall der Spracherkennung, Ask to Buy) |
+| 8b.6 | SOLLTE (2.3): Beschreibung versprach erkannte „Tätigkeit“, Lernen nach einmaliger Wahl, „Daten bleiben am Handy“ ohne Diktat/Route | Beschreibung DE/EN enger gefasst, auch im App-Eintrag bei Apple |
+| 8b.7 | SOLLTE (4.3): Funktionsvergleich nannte das Logo als fehlend; neun Fragen auf Build 3 | beide aktualisiert; Platzhalter für Einreichungs-Build und Gerätetest ausdrücklich markiert |
+| 8b.8 | SOLLTE: Zwecktext Fotos ohne Firmenlogo | Info.plist und deutsche Fassung ergänzt (wirkt ab Build 6) |
+| 8b.9 | SOLLTE (5.6, Regel von Johannes): „Feldtest“, `window.claude`-Zweige, Web Speech, Originalton-Recorder und Service Worker liegen im iOS-Bündel (im iPhone-Pfad ausgeblendet bzw. unerreichbar) | **offen → Lauf 8c:** Feldtest ganz entfernen, Browser-Teile aus dem iOS-Bündel nehmen, Regressionstest „0 Treffer“ |
+| 8b.10 | BLOCKER (2.1, 3.1.1, 5.1.1): Screenshots, Altersfreigabe, App-Datenschutz, Prüfangaben, Build-Auswahl, Kaufprodukt an der Version fehlen; Kauf am iPhone nicht belegt | offen: Gerätetest durch Johannes; Eintrag vor der Einreichung vervollständigen; Entscheidung „Audiodaten“ bleibt bei der vorsichtigen Angabe laut `KONSOLEN-ANGABEN.md` |
+| 8b.11 | SOLLTE: Barrierefreiheit – feste Grundschrift 17 px, Unterschrift nur per Fingerzeichnung, Platzhalter statt Beschriftung im Abschluss | offen für Build 6: Beschriftungen ergänzen; größte Schrift und VoiceOver am Gerät prüfen |
+| 8b.12 | SOLLTE: Störcode-Mehrfachnennung nur in der Feldkorrektur gelöst; Test 6o.1 nennt „Bestätigung“, der Dialog übernimmt aber schon beim Schließen | offen für 8c/Build 6 (Zweitcode im ersten Diktat testen; Testname berichtigen) |
+
+135/135 Tests am Stand e147a0e.
+
