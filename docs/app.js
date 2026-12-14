@@ -215,20 +215,22 @@
     async keep() { const ok = await Store.set("lizenz", this.rec()); await this.sync(); return ok; },
     // nur der Gerätespeicher: schnell und ohne Netz. Der Store wird danach gefragt, die Bedienung wartet nicht darauf
     async load() {
-      const st = (await Store.get("lizenz", null)) || {};
+      const rec = await Store.get("lizenz", null), st = rec || {};
       this.s.used = Core.License.used(st.used); this.s.full = st.full === true;
       const p = this.plug(); if (!p) { this.ready = true; return; }
       this.s.active = true;
       // Zähler aus dem Schlüsselbund: ohne Netz und sofort. Ist er höher als der Gerätespeicher (z. B. nach einer Neuinstallation), gilt er
-      try { const k = await p.used(); const u = Core.License.used(this.s.used, k.used); if (u !== this.s.used) { this.s.used = u; await Store.set("lizenz", this.rec()); } } catch (e) { /* Schlüsselbund nicht lesbar: der Gerätespeicher gilt */ }
-      this.ready = true;
+      let read = false;
+      try { const k = await p.used(); read = true; const u = Core.License.used(this.s.used, k.used); if (u !== this.s.used) { this.s.used = u; await Store.set("lizenz", this.rec()); } } catch (e) { /* Schlüsselbund nicht lesbar */ }
+      // gibt es weder einen Stand im Gerätespeicher noch einen lesbaren Schlüsselbund, wartet das Anlegen auf die erste Antwort von ask() (Codex, Lauf 7d)
+      this.ready = read || !!rec;
       // bestätigt Apple einen Kauf später (z. B. eine Kaufanfrage in der Familie), meldet das Kaufmodul „changed“
       try { p.addListener("changed", () => { this.ask().then(() => { if (this.s.full) this.s.note = ""; render(); }); }); } catch (e) { /* ohne Meldung: der Stand wird beim nächsten Start gelesen */ }
     },
     // Stand vom Store holen: Besitz und Zähler im Schlüsselbund, getrennt davon der Preis. Schlägt die Abfrage fehl, bleibt der zuletzt bekannte Besitz gültig
     async ask() {
       const p = this.plug(); if (!p) return;
-      const g = ++this.gen;
+      const g = ++this.gen, pg = ++this.pgen; // Reihenfolge für Besitz und Preis steht beim Eintritt fest
       try {
         const r = await p.status({ product: fullId() });
         if (g === this.gen) {
@@ -239,7 +241,7 @@
           if (r.used !== this.s.used) await this.sync();
         }
       } catch (e) { /* Besitz ungeklärt: der gespeicherte Stand bleibt */ }
-      const pg = ++this.pgen;
+      this.ready = true; // spätestens jetzt: mit oder ohne Schlüsselbund gilt der beste bekannte Stand
       try { const r = await p.price({ product: fullId() }); if (pg === this.pgen) this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { if (pg === this.pgen) this.s.price = ""; }
     },
     // nach einer Speicherung, die den Zähler mitgesichert hat: ein inzwischen höherer Stand bleibt erhalten
@@ -1838,8 +1840,8 @@
         txt(T("Unterschrift {who}", { who: P.labels.customer }), 11, true);
         if (j.absent) { txt(T("{who} nicht anwesend – ohne Bestätigung.", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() }), 10.5, true); if (j.absentReason) txt(T("Grund") + ": " + j.absentReason, 9.5, false, MUTED); return; }
         // vor dem Abschluss nur eine Unterschrift, die genau zu diesem Inhalt gehört
-        // ein abgeschlossener Bericht ohne eingefrorenes Original (z. B. aus einer Sicherung) wird neu erzeugt: auch dann nur mit passendem Inhalt (Codex, Lauf 7c)
-        const sigOk = j.signature && (j.sigFor ? j.sigFor === contentKey(j) : !!j.closedAt);
+        // ein abgeschlossener Bericht ohne eingefrorenes Original (z. B. aus einer Sicherung) wird neu erzeugt: auch dann nur mit nachweislich passendem Inhalt (Codex, Läufe 7c und 7d)
+        const sigOk = j.signature && !!j.sigFor && j.sigFor === contentKey(j);
         if (j.signature && !sigOk && j.closedAt) txt(T("Die Unterschrift gehört zu einer früheren Fassung dieses Berichts und wird hier nicht gezeigt."), 9.5, false, MUTED);
         if (sigOk) { try { doc.addImage(j.signature, "PNG", M, y, 80, 30); } catch (e) { sigFail = true; } y += 31; }
         else y += 20;

@@ -747,3 +747,15 @@ DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“, Codex „nein“ (114/114; ze
 | 7c.8 | KANN: Logo beim Einspielen dekodieren | zurückgestellt (kein Fehlverhalten: ein unlesbares Logo wird im Bericht ausgelassen) |
 
 118/118 Tests. Nachprüfung: Lauf 7d.
+
+### Lauf 7d – Nachprüfung, Stand a31dd61 (14.12.2026)
+DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“, Codex „nein“ (118/118; zehn Zusatztests, vier rot; kein neuer Blocker; 7c.4, 7c.6, 7c.7 bestätigt). Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf7d/`.
+
+| Nr. | Befund (Codex) | Erledigung |
+|---|---|---|
+| 7d.1 | BLOCKER (aus 7c.3): abgeschlossener Bericht ohne eingefrorenes Original und ohne gespeicherten Fingerabdruck → alte Unterschrift unter neuer Anschrift | Unterschrift nur noch bei vorhandenem, passendem Fingerabdruck (`sigFor`); sonst Hinweis im Bericht |
+| 7d.2 | SOLLTE (7c.1): Schlüsselbund nicht lesbar und kein Stand im Gerätespeicher → Anlegen vor der Statusantwort möglich | in diesem Fall wartet das Anlegen auf die erste Antwort der Statusabfrage. Test |
+| 7d.3 | SOLLTE (7c.2): älterer Aufruf, dessen Status später kommt, löscht den Preis des jüngeren | Reihenfolge für Besitz und Preis steht beim Eintritt in `ask()` fest. Test |
+| 7d.4 | SOLLTE (7c.5): „ungeklärt“ beim Wiederherstellen als „nicht gekauft“ gewertet | das Kaufmodul meldet den Abgleich dann als nicht gelungen; die Freischaltung bleibt. Test |
+
+122/122 Tests. Nachprüfung: Lauf 7e.

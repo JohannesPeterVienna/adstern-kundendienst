@@ -178,3 +178,42 @@ test('Kurzfassungen der Datenschutzerklärung verneinen den Kauf nicht', () => {
     assert.doesNotMatch(t, /keine Käufe|no purchases|verkauft nichts|sells nothing/, f);
   }
 });
+
+test('Schlüsselbund nicht lesbar und kein Stand im Gerätespeicher: das Anlegen wartet auf die Statusantwort', async () => {
+  const status = Promise.withResolvers();
+  const { A, S, Lic } = fixture({ used: async () => { throw new Error('gesperrt'); }, status: () => status.promise, addListener: () => {} }, { loading: true });
+  await Lic.load();
+  assert.equal(Lic.ready, false);
+  A.newjob();
+  assert.notEqual(S.view, 'newjob');
+  const asked = Lic.ask();
+  status.resolve({ checked: true, owned: false, used: 3 });
+  await asked;
+  assert.equal(Lic.ready, true);
+  A.newjob();
+  assert.equal(S.view, 'upgrade');
+});
+
+test('ein älterer Aufruf, dessen Status später kommt, entfernt den Preis des jüngeren nicht', async () => {
+  const slow = Promise.withResolvers();
+  let s = 0, pr = 0;
+  const { Lic } = fixture({ status: () => (++s === 1 ? slow.promise : Promise.resolve({ checked: true, owned: false })),
+    price: () => (++pr === 1 ? Promise.resolve({ price: '29,99 €' }) : Promise.reject(new Error('Netz'))) });
+  const older = Lic.ask();
+  await Lic.ask();
+  assert.equal(Lic.s.price, '29,99 €');
+  slow.resolve({ checked: true, owned: false }); await older;
+  assert.equal(Lic.s.price, '29,99 €');
+});
+
+test('ein nicht gelungener Abgleich beim Wiederherstellen nimmt die Vollversion nicht zurück', async () => {
+  const { Lic } = fixture({ restore: async () => { throw new Error('Besitz ungeklärt'); } });
+  Lic.s.full = true;
+  await Lic.restore();
+  assert.equal(Lic.s.full, true);
+});
+
+test('Unterschrift im neu erzeugten Bericht nur mit passendem Fingerabdruck', () => {
+  const src = fs.readFileSync(path.join(docs, 'app.js'), 'utf8');
+  assert.match(src, /const sigOk = j\.signature && !!j\.sigFor && j\.sigFor === contentKey\(j\);/);
+});

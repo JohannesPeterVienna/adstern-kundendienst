@@ -110,7 +110,9 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             do {
                 try await AppStore.sync()
-                call.resolve(["owned": await self.owns(id) == true])
+                // ungeklärter Besitz ist kein „nicht gekauft“: dann gilt der Abgleich als nicht gelungen
+                guard let owned = await self.owns(id) else { call.reject("Besitz ungeklärt"); return }
+                call.resolve(["owned": owned])
             } catch {
                 call.reject(error.localizedDescription)
             }
