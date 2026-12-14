@@ -769,3 +769,18 @@ Codex „ja“ (122/122; elf Zusatztests; 7d.1–7d.4 bestätigt behoben, kein B
 
 124/124 Tests. Diese Änderung liegt nach Lauf 7e und wird im Schlusslauf am Einreichungsstand mitgeprüft.
 
+### Lauf 8a – Codex behebt die zurückgestellten Sprach-Sonderfälle, Stand 5865e4d → 18711b8 (14.12.2026)
+Auftrag Johannes 14.12.: „lass sie auch Codex machen“. Codex arbeitete in einer eigenen Kopie, Claude hat den Diff gelesen und übernommen. Frage, Antwort und Patch: `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf8a/`; Codex' eigener Bericht: `store/PRUEFBERICHT-8a.md`; Tests: `tests/lauf-8a.test.js` (vorher rot, nachher grün). 131/131 Tests.
+
+| Nr. | Ergebnis |
+|---|---|
+| 5w.4 | „Sicherheitsventil sechs bar“ wählt nicht mehr den 3-bar-Artikel: Position bleibt offen, Hinweis „Artikelgröße unklar. Bitte Material prüfen.“ |
+| 5w.5 | „Nicht im Keller, im Heizraum“ → Heizraum; nur „Nicht im Keller“ → Raum bleibt offen |
+| 5w.6 | zwei Störcodes („EA und A9“) bleiben vollständig stehen und sind zur Prüfung markiert |
+| 6f.5 | nach abgebrochenem Diktat sind alle gelesenen Angaben des Entwurfs zur Prüfung markiert, Hinweis „Diktat unterbrochen. Bitte alle Angaben prüfen.“ |
+| 6o.1 | offener Dialog „Material hinzufügen“ übersteht den Neustart (im vorhandenen Entwurfsspeicher) |
+| 6o.2 | gleichnamiger eigener Artikel geht vor dem Katalog-Synonym |
+| 6o.3 | Materialsumme wird beim Summieren gerundet (0,1 + 0,2 = 0,3) |
+
+Einschätzung Claude: Änderungen klein und vorsichtig (im Zweifel bleibt ein Feld offen). Anmerkung: Die Verneinungswörter (nicht, kein, not, no …) stehen fest im Kern statt im Sprachpaket; funktional richtig für Deutsch und Englisch, bei einer dritten Sprache nachzuziehen. Von Codex nicht geprüft: Gerät, echtes Mikrofon, Pausenereignis des Systems, Darstellung. Zurückgestellt bleiben 5x.4 und 6f.4 (Android, brauchen Gerätetest). **Diese Änderungen sind nicht in Build 5 (TestFlight, Stand 08237e9); sie kommen in Build 6 und werden im Schlusslauf von allen drei Prüfern mitgeprüft.**
+
