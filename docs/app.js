@@ -179,7 +179,7 @@
   // Angefangene Eingabe (Eintrag oder neuer Einsatz) beim Wechsel in den Hintergrund sichern: beendet das System die App, kommt sie beim nächsten Start wieder
   // heard: bis eben gesprochener Text, der wegen des Wechsels noch nicht im Entwurf steht (sein Endergebnis kommt evtl. nicht mehr an)
   function saveWork(heard) {
-    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.draft.jobId || S.jobId, draft: Object.assign({}, S.draft, heard ? { text: (S.draft.text.trim() + " " + heard).trim(), speechCut: true } : {}) }
+    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.draft.jobId || S.jobId, draft: Object.assign({}, S.draft, heard ? { text: (S.draft.text.trim() + " " + heard).trim(), speechCut: (S.draft.text.trim() + " " + heard).trim() } : {}) }
       : S.newJob && S.view === "newjob" ? { at: Date.now(), newJob: S.newJob } : null;
     if (w && w.draft && S.view === "review" && S.sheet && S.sheet.kind === "addmaterial") {
       w.pendingMaterial = { tmp: Object.assign({}, S.sheet.tmp), name: S.extNew.article };
@@ -401,8 +401,9 @@
     if (target === "draft" && (ref || S.draft)) {
       // in den Entwurf schreiben, für den das Diktat gestartet wurde – auch wenn inzwischen ein anderer offen ist
       const d = ref || S.draft;
-      if (cut && text.trim()) d.speechCut = true;
       d.text = (d.text ? d.text : "") + (d.text ? text : text.replace(/^\s+/, ""));
+      // abgebrochenes Diktat: gilt für genau diesen Textstand; wird weiter diktiert oder getippt, ist der Vermerk erledigt (Codex, Lauf 8b)
+      if (cut && text.trim()) d.speechCut = d.text;
       if (d === S.draft) { const ta = document.getElementById("say"); if (ta) ta.value = d.text; updateDock(); }
     } else if (target === "field" && S.draft && S.sheet && S.sheet === ref) {
       applyFieldSpeech(text.trim(), cut);
@@ -749,10 +750,13 @@
   function readDraft(d) {
     const j = job(), t = typeOf(d.type);
     const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
-    if (d.speechCut) {
-      for (const item of [ex.component, ex.place, ...ex.fields, ...ex.materials]) if (item) item.sure = false;
-      toast(T("Diktat unterbrochen. Bitte alle Angaben prüfen."));
-    } else if (ex.materialUnclear) toast(T("Artikelgröße unklar. Bitte Material prüfen."));
+    const cutNow = typeof d.speechCut === "string" && d.speechCut === d.text;
+    if (cutNow) for (const item of [ex.component, ex.place, ...ex.fields, ...ex.materials]) if (item) item.sure = false;
+    // Hinweis je Textstand nur einmal; der genauere Hinweis zum Material geht vor
+    if ((cutNow || ex.materialUnclear) && d.toldFor !== d.text) {
+      d.toldFor = d.text;
+      toast(ex.materialUnclear ? T("Artikelgröße unklar. Bitte Material prüfen.") : T("Diktat unterbrochen. Bitte alle Angaben prüfen."));
+    }
     // Personen nicht gesagt: so viele, wie beim Einsatz eingetragen sind
     if ((t.fields || []).includes("personen") && !ex.fields.some((f) => f.key === "personen")) ex.fields.push(Object.assign({}, FIELD_DEFS.personen, { value: String(Times.crew(j, P.crewRoles).length), sure: true, raw: "" }));
     return ex;

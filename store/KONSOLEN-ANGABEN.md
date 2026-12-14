@@ -46,24 +46,40 @@ kein Standort, keine Kontakte.
 
 **Prüfnotiz (Notes, Englisch)**
 ```
-No login is needed. On a fresh install, "Today" starts empty. To try the reporting workflow with sample data, tap "Try it first: load 3 example jobs" on "Today".
+No login is needed. All application code and assets are bundled in the app; nothing is downloaded or switched on remotely.
 
-IN-APP PURCHASE (non-consumable "Full version", product ID at.adstern.servicebericht.vollversion):
-- To review the purchase immediately, open "More" → "Full version" → "View full version". Tap "Buy full version" next to the localized one-time price and confirm in Apple's purchase sheet. The screen then confirms that the full version is unlocked.
-- Three jobs of your own are free in total (example jobs do not count; keeping edited examples as your own jobs does). Attempting to create a fourth job opens the same purchase screen before anything is entered. Jobs already started can always be completed, and all reports stay readable, shareable and can be backed up without the purchase.
-- "Restore purchases" is on the same screen. The count of created jobs is kept on the device (app storage and the device keychain) so that reinstalling does not reset it; it is not sent anywhere.
+START
+On a fresh install, "Today" is empty. Tap "Try it first: load 3 example jobs". (If jobs already exist: "More" > "Data" > "Load example jobs".) Example jobs are marked as samples, their PDFs carry "SAMPLE – not a real job", and they can be removed with "More" > "Data" > "Delete examples".
+
+REVIEW PATH (about 2 minutes)
+1. On "Today", open the first example job "Mr & Mrs Hughes" and tap "Arrived".
+2. Tap "Speak". Recording starts at once. Say for example: "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Tap "Done".
+   Without a microphone: tap the tile "Diagnosis" instead, type the same sentence and tap "Next".
+3. The app shows what it picked out (fault code F28, system pressure 1.4 bar, part "Ignition electrode") for checking. Yellow items need a tap to confirm. Tap "OK" to save the entry.
+4. Optional: "Photo" or "From gallery" adds a photo; tap it to mark it up with a circle or an arrow.
+5. Tap "Sign-off". Sign with a finger, or tap "Customer not present" and enter a reason. Tap "Send report". The report is created as a PDF and waits in "Outbox", where "Share / email" opens the system share sheet.
+6. "More" contains "Your business" (company details and "Choose logo" for the report header), display modes, "Save backup", "Restore backup", "Parts list (CSV)", "Language · Sprache" and "Help and legal".
+
+IN-APP PURCHASE (one non-consumable product "Full version", ID at.adstern.servicebericht.vollversion)
+- To see it immediately: "More" > card "Full version" > "View full version". The purchase button reads "Buy full version · [localized price] once". After the purchase the screen shows "Full version unlocked. Thank you!" and the entry under "More" reads "View purchase". If the price cannot be loaded (no connection), the screen shows "Try again" instead of the purchase button.
+- Three jobs of your own are free in total, with all functions. They are created with "Create your first job" or "New job". Example jobs do not count; if edited examples are kept as own jobs ("Keep edited ones"), each of them counts. Trying to create a fourth job opens the same purchase screen before anything is entered.
+- Jobs already started can always be completed, and all reports stay readable, shareable and can be backed up without the purchase.
+- "Restore purchases" is on the same screen.
+- The number of jobs created is stored on the device (app storage and the device keychain) so that deleting jobs, "Delete everything" or reinstalling does not reset it. It is not sent anywhere.
+- If a purchase needs approval (Ask to Buy), the app says so and unlocks by itself once Apple confirms it.
 - No subscription, no account, no other purchases. Family Sharing is off for this product.
 
-Review path:
-1. On "Today", tap the first example job, then "Arrived" (top of the job).
-2. Tap "Record", hold the big microphone button (or tap once to start and once to stop) and say for example "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Optional: "Photo" or "From gallery" adds a photo; tap it to mark it up.
-3. Tap "Next": the app picks out the reading, the part and the fault code and shows them for checking; tap "OK" to save the entry. Typing works the same way if the microphone is not allowed.
-4. Tap "Sign-off", let the customer sign with a finger (or tap "Customer not present" and enter a reason), then "Send report". The job sheet is created as a PDF and waits in "Outbox", where "Share / email" opens the system share sheet.
-5. "More" contains display modes, backup/restore, the CSV parts list and "Help and legal" (privacy policy, terms, support).
+BEHAVIOUR THAT DEPENDS ON TIME, COUNT OR STATE
+- Free jobs: the count of three described above. There is no trial period and nothing that unlocks by date.
+- Example jobs that have not been started are moved to today's date at launch so that "Today" is never empty of them.
+- An entry that was started but not saved is restored at the next launch for up to three days ("Your unfinished entry is back.").
+- Speech: a short tap on the microphone starts and a second tap stops dictation; holding it records until release. If Apple's newer on-device speech recognition returns no words twice in a row on this device, the app uses Apple's standard speech recognition instead; a successful dictation resets this. This is a local reliability fallback, not a different feature.
+- If dictation is interrupted (call, app in background), the recognized values are marked for checking.
 
-The app is a native iOS app built with Capacitor around our own web code (no remote content: all code, fonts and the PDF library are bundled; it works offline). Native features used: Apple speech recognition (on-device when available for the language), camera/photos through the file picker, the share sheet and the file system for PDF export.
-Data stays on the device; there is no account and no server of ours. Audio is captured only while the user holds the speech button (or between two taps) and is processed by Apple's speech recognition, on the device when available for the language, otherwise by Apple's servers. The app stores no audio.
-Languages: German and English (switch under "More").
+TECHNOLOGY AND DATA
+The app is a native iOS app built with Capacitor around our own bundled web code. Native features: Apple speech recognition, camera and photo picker, StoreKit 2, keychain, file system and the share sheet for PDF export. Jobs, checklists, photos, signature and PDF creation work offline; dictation depends on speech recognition being available for the language, and purchase and restore need a connection to Apple.
+There is no account and no server of ours. Jobs, photos and reports stay on the device unless the user acts: sharing a report or backup, tapping "Directions" (opens the address in the maps app/browser), tapping a phone number, or buying/restoring through Apple. Audio is captured only while dictation is active and is processed by Apple's speech recognition, on the device when available for the language, otherwise by Apple's servers. The app stores no audio.
+Languages: German and English ("More" > "Language · Sprache").
 ```
 
 **Antworten auf Apples 9 Fragen (4.3 / 4.2.6)** – siehe `APPLE-9-FRAGEN.md`.

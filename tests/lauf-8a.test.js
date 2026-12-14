@@ -109,3 +109,47 @@ test("6o.3 – Materialsumme in Kilogramm ergibt numerisch 0,3", () => {
   const entries = [0.1, 0.2].map(qty => ({ materials: [{ id: "a", label: "A", unit: "kg", qty }] }));
   assert.equal(aggregateMaterials(entries)[0].qty, 0.3);
 });
+
+// Lauf 8b (Codex): Artikelgröße ist kein Messwert, Verneinung hängt am Ort
+function lesen(lang, text) {
+  const ctx = vm.createContext({ navigator: { language: lang } }); ctx.window = ctx;
+  for (const file of ["i18n.js", lang === "en" ? "pack-shk.en.js" : "pack-shk.js", "core.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs", file), "utf8"), ctx, { filename: file });
+  const e = ctx.Core.extract(text, ctx.PACKS[lang], { learned: {}, materialMode: true, extraFields: [] });
+  return JSON.parse(JSON.stringify({ ort: e.place ? e.place.id : null, material: e.materials.map(m => m.id), unklar: !!e.materialUnclear, felder: e.fields.map(f => f.key + "=" + f.value) }));
+}
+
+test("8b – abweichende Artikelgröße: kein Artikel, kein Messwert (DE und EN, mit und ohne Bindestrich)", () => {
+  for (const [lang, text] of [["en", "fitted a pressure relief valve 6-bar"], ["en", "fitted a pressure relief valve 6 bar"], ["de", "Sicherheitsventil sechs bar"], ["de", "Sicherheitsventil 6-bar eingebaut"]])
+    assert.deepEqual(lesen(lang, text), { ort: null, material: [], unklar: true, felder: [] }, text);
+});
+
+test("8b – passende Artikelgröße wählt den Artikel und erzeugt keinen Messwert; ein eigens genannter Messwert bleibt", () => {
+  for (const [lang, text] of [["en", "fitted a pressure relief valve 3 bar"], ["en", "fitted a pressure relief valve 3-bar"], ["de", "Sicherheitsventil drei bar"]])
+    assert.deepEqual(lesen(lang, text), { ort: null, material: ["sv"], unklar: false, felder: [] }, text);
+  assert.deepEqual(lesen("en", "fitted a pressure relief valve, system pressure 1.4 bar").felder, ["druck=1.4"]);
+  assert.deepEqual(lesen("de", "Sicherheitsventil getauscht, Anlagendruck 1,4 bar").felder, ["druck=1,4"]);
+});
+
+test("8b – Verneinung gilt nur direkt am Ort", () => {
+  assert.equal(lesen("en", "No leaks in the boiler room").ort, "heizraum");
+  assert.equal(lesen("en", "No hot water in the basement").ort, "keller");
+  assert.equal(lesen("de", "Kein Druck im Keller").ort, "keller");
+  assert.equal(lesen("de", "Nicht im Keller, im Heizraum").ort, "heizraum");
+  assert.equal(lesen("en", "not in the basement, in the boiler room").ort, "heizraum");
+  assert.equal(lesen("de", "Nicht im Keller").ort, null);
+  assert.equal(lesen("en", "not in the boiler room").ort, null);
+});
+
+test("8b – wird nach einem abgebrochenen Diktat weiter diktiert oder getippt, gilt der Vermerk nicht mehr; der Hinweis kommt je Textstand einmal", () => {
+  const { S, A, onSpoken } = start();
+  S.draft.text = "";
+  onSpoken("draft", "Im Keller zwei Eckventile verbaut", S.draft, true);
+  A.review();
+  assert.equal(S.draft.rev.place.sure, false);
+  assert.match(S.toast.text, /Diktat unterbrochen/);
+  S.toast = null; S.draft.rev = null; A.review();
+  assert.equal(S.toast, null);
+  onSpoken("draft", " Vorlauf 55 Grad", S.draft, false);
+  S.draft.rev = null; A.review();
+  assert.equal(S.draft.rev.place.sure, true);
+});

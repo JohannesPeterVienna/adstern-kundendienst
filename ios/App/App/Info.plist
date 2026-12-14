@@ -9,7 +9,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Your spoken notes are turned into text and fields for the report.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Pick existing photos for the report.</string>
+	<string>Pick existing photos for the report or your company logo for the report header.</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>

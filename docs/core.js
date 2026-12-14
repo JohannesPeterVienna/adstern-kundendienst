@@ -101,6 +101,7 @@
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
+      neg: "nicht",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -108,6 +109,7 @@
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
+      neg: "not",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -260,10 +262,10 @@
 
     // Raum / Ort (Liste kommt aus dem Pack)
     const places = findTerms(t, pack.places || [], learned, "place");
-    const affirmed = places.filter((h) => {
-      const clause = t.slice(0, h.start).split(/[,;.!?]|\b(?:sondern|aber|but)\b/).pop();
-      return !/\b(?:nicht|kein(?:e[nmrs]?)?|not|no)\b/.test(clause);
-    });
+    // Verneint ist ein Ort nur, wenn das Verneinungswort direkt an ihm hängt („nicht im …“).
+    // Steht es weiter vorn im Satz, verneint es etwas anderes, nicht den Ort (Codex, Lauf 8b)
+    const negRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).neg + ")\\s+(?:\\p{L}+\\s+){0,2}$", "u");
+    const affirmed = places.filter((h) => !negRx.test(t.slice(0, h.start)));
     const place = affirmed[0];
     if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned, raw: place.raw };
 
@@ -286,6 +288,21 @@
         break;
       }
     }
+
+    // Typangabe am Ende eines Katalogartikels (Zahl mit Einheit): eine direkt danach gesagte Größe mit derselben Einheit gehört zum Artikel.
+    // Sie wird nie als Messwert gelesen; weicht sie ab, bleibt das Material offen (Codex, Läufe 5w und 8b)
+    const specs = {};
+    findTerms(t, pack.articles || [], learned, "article").forEach((h) => {
+      const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
+      if (!spec) return;
+      // der volle Artikelname wurde gesagt: seine Typangabe ist ebenfalls kein Messwert
+      if (h.raw === h.item.label.toLowerCase()) { const n = spec[0].trimStart().length; work = work.slice(0, h.end - n) + " ".repeat(n) + work.slice(h.end); return; }
+      const said = t.slice(h.end).match(/^(\p{L}{0,2})[\s-]+(\d+(?:,\d+)?)[\s-]*([\p{L}%°]+)/u);
+      if (!said || said[3] !== spec[2]) return;
+      specs[h.start] = toNum(said[2]) === toNum(spec[1]);
+      const from = h.end + said[1].length, to = h.end + said[0].length;
+      work = work.slice(0, from) + " ".repeat(to - from) + work.slice(to);
+    });
 
     // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt).
     // types: gilt nur für diese Eintragsarten. options: Auswahl statt Zahl. kind "duration": Dauer in Minuten.
@@ -334,15 +351,7 @@
       findTerms(work, pack.articles || [], learned, "article").forEach((h) => {
         const before = work.slice(Math.max(0, h.start - 32), h.start);
         const after = work.slice(h.end, h.end + 40);
-        // Typangabe im Artikelnamen: die gesagte Größe am Original prüfen, auch wenn sie schon als Messwert gelesen wurde.
-        const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
-        if (spec && h.raw !== h.item.label.toLowerCase()) {
-          const said = t.slice(h.end).match(/^(?:en|es|n|e|s)?\s+(\d+(?:,\d+)?)\s*([\p{L}%°]+)/u);
-          if (said && (toNum(said[1]) !== toNum(spec[1]) || said[2] !== spec[2])) {
-            out.materialUnclear = true;
-            return;
-          }
-        }
+        if (specs[h.start] === false) { out.materialUnclear = true; return; }
         let qty = null, unit = h.item.unit, sure = !h.learned;
         let m = new RegExp("(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")?\\s*(?:x\\s*)?(?:" + Lg(pack).fillers + ")?\\s*$").exec(before);
         if (!m) m = new RegExp("^[^\\d]{0,22}?(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")(?=[^a-zäöüß]|$)").exec(after);

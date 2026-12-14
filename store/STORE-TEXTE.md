@@ -62,8 +62,8 @@ Regiebericht für Installateure: Foto und Sprache statt Tippen, mit Unterschrift
 Servicebericht für SHK: Foto machen, sagen was du gemacht hast, Kunde unterschreibt, der Bericht geht als PDF ans Büro. Für Installateure, Heizungsbauer, Anlagenmechaniker und Kundendienst-Monteure in Heizung, Sanitär und Klima.
 
 Was die App kann:
-• Sprechen statt tippen: Tätigkeit, Material, Messwerte, Störcode und Arbeitszeit werden aus deiner Sprachnotiz erkannt
-• Du prüfst jedes Feld, bevor etwas rausgeht. Bauteil, Raum oder Artikel einmal richtig gewählt, merkt sich die App die Zuordnung
+• Sprechen statt tippen: Material, Messwerte, Störcode und Arbeitszeit werden aus deiner Sprachnotiz erkannt, deine Beschreibung der Arbeit steht als Text im Bericht
+• Du prüfst jedes Feld, bevor etwas rausgeht. Korrigierst du ein falsch verstandenes Bauteil, einen Raum oder Artikel, merkt sich die App das Wort
 • Unterschrift des Kunden direkt am Handy. Ist niemand da, schließt du mit Grund ohne Unterschrift ab
 • Bericht als PDF teilen, per E-Mail oder Messenger an Büro und Kunde. Der unterschriebene Bericht bleibt unverändert
 • Fotodokumentation: Typenschild, Schaden, fertige Arbeit, mit Kreis und Pfeil markiert
@@ -82,7 +82,7 @@ Welche Berichte:
 Für welche Anlagen:
 Gastherme, Gaskessel, Wärmepumpe, Boiler, Heizkörper, Fußbodenheizung, Split-Klimagerät, WC-Spülkasten, Armatur, Abfluss, Wasser- und Gasleitung.
 
-Kein Konto und kein Server von uns: Einsätze, Fotos und Berichte bleiben auf deinem Handy, bis du sie teilst. Zum Diktieren nutzt die App die Spracherkennung deines Handys.
+Kein Konto und kein Server von uns: Einsätze, Fotos und Berichte bleiben auf deinem Handy, bis du sie teilst. Zum Diktieren nutzt die App die Spracherkennung deines Handys; je nach Gerät und Sprache läuft sie auf dem Gerät oder beim Anbieter des Betriebssystems. „Route“ öffnet die Adresse in der Karten-App.
 
 Preis: Drei eigene Einsätze sind kostenlos – mit Messwerten, Material, Fotos, Unterschrift und PDF. Für weitere Einsätze kaufst du einmalig die Vollversion in der App (kein Abo). Begonnene Einsätze kannst du immer fertigstellen, bisherige Berichte bleiben zugänglich und teilbar.
 ```
@@ -145,8 +145,8 @@ Service reports for plumbing, heating and HVAC: photo and voice, signed on site.
 Flowret is the job sheet app for plumbers, heating engineers and HVAC technicians. Take a photo, say what you did, get the customer to sign, and the service report goes to the office as a PDF.
 
 What it does:
-• Talk instead of typing: work done, parts, readings, fault code and labour time are picked out of your voice note
-• You check every field before anything goes out. Pick the right component, room or part once and the app remembers it
+• Talk instead of typing: parts, readings, fault code and labour time are picked out of your voice note, and your description of the work goes into the report as text
+• You check every field before anything goes out. Correct a misheard component, room or part once and the app remembers the word
 • Customer signs on the phone. Nobody in? Sign off without a signature and give the reason
 • Share the job sheet as a PDF by email or messenger to the office and the customer. The signed job sheet stays exactly as signed
 • Photo records: data plate, fault, finished work, marked up with circles and arrows
@@ -165,7 +165,7 @@ Which reports:
 For which equipment:
 Gas boilers, heat pumps, hot water cylinders, radiators, underfloor heating, split air conditioning, cisterns, taps, drains, water and gas pipework.
 
-No account and no server of ours: jobs, photos and job sheets stay on your phone until you share them. For dictation the app uses your phone's speech recognition.
+No account and no server of ours: jobs, photos and job sheets stay on your phone until you share them. For dictation the app uses your phone's speech recognition; depending on device and language it runs on the device or with the operating system's provider. "Directions" opens the address in the maps app.
 
 Price: three jobs of your own are free – with readings, parts, photos, signature and PDF. For further jobs you buy the full version once in the app (no subscription). Jobs you have started can always be finished, and existing job sheets stay accessible and shareable.
 ```
@@ -185,7 +185,7 @@ Price: three jobs of your own are free – with readings, parts, photos, signatu
 | Aussage | Im Build? |
 |---|---|
 | Foto, Sprache, Unterschrift, PDF | ja |
-| Tätigkeit, Material, Messwerte, Störcode, Arbeitszeit aus Sprache | ja, Deutsch und Englisch (Tests) |
+| Material, Messwerte, Störcode, Arbeitszeit aus Sprache; Tätigkeit als Text | ja, Deutsch und Englisch (Tests) |
 | Wartungs-, Inbetriebnahme-, Druckprüfprotokoll, Störungsbericht | ja |
 | Ohne Netz: Fotos, Checklisten, Unterschrift, PDF | ja (alles lokal, jsPDF und Schriften im Paket) |
 | Diktieren ohne Netz | nur wenn das Handy die Sprache offline erkennt, deshalb nicht pauschal versprochen |

@@ -3,4 +3,4 @@
 "NSCameraUsageDescription" = "Fotos vom Einsatz (Gerät, Typenschild, Mängel) kommen in den Bericht.";
 "NSMicrophoneUsageDescription" = "Sie sprechen Ihre Notizen, statt zu tippen.";
 "NSSpeechRecognitionUsageDescription" = "Ihre gesprochenen Notizen werden zu Text und Feldern im Bericht.";
-"NSPhotoLibraryUsageDescription" = "Vorhandene Fotos für den Bericht auswählen.";
+"NSPhotoLibraryUsageDescription" = "Vorhandene Fotos für den Bericht oder Ihr Firmenlogo für den Berichtskopf auswählen.";

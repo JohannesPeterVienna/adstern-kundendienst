@@ -30,7 +30,8 @@ aus DACH und UK sowie ein bekannter internationaler Außendienst-Planer (Service
 | Deutsch und Englisch | ja | ja | ja | nur EN | nur EN | ja |
 | Angebote / Rechnungen | – | – | – | ja | ja | **nein** |
 | Abgleich mit Büro / Cloud | optional | iCloud (alt) | ERP | ja | ja | **nein** (Teilen, Sicherungsdatei) |
-| Firmenlogo im Bericht | – | ja (Zusatzkauf) | – | – | – | **nein** (Firmenname ja) |
+| Firmenlogo im Bericht | – | ja (Zusatzkauf) | – | – | – | **ja** (Logo, Anschrift, Telefon, UID im Kopf; seit Build 5, ohne Zusatzkauf) |
+| Preis (unser Stand 14.12.2026; Preise der anderen dort nicht erhoben) | | | | | | Download kostenlos, 3 eigene Einsätze frei, danach einmalig 29,99 € (kein Abo) |
 
 ## Was wir haben, was dort fehlt (belegbar)
 1. Erkennung aus der Sprachnotiz für SHK: Messwerte mit Einheit, Material mit Menge, Störcode, Arbeitszeit, Folgetermin – mit Prüfschritt, bevor etwas gespeichert wird. Keiner der Einträge beschreibt das für Berichte.
@@ -44,4 +45,4 @@ Hinweis: Punkt 1 ist der belegbare Kern. „Keiner der Einträge beschreibt das�
 ## Lücken (offen, für Johannes zur Entscheidung, kein Hinderungsgrund für den internen Test)
 - Angebote und Rechnungen: bewusst nicht – die Zielgruppe rechnet im Büroprogramm ab; der Bericht geht dorthin.
 - Abgleich mit dem Büro / mehreren Geräten: braucht einen Server und damit Konto, Datenschutz und laufende Kosten. Kandidat für ein späteres Abo (siehe Codex-Empfehlung im Konsortium).
-- Firmenlogo im PDF: klein umzusetzen; Vorschlag für Version 1.1.
+- Firmenlogo im PDF: seit Build 5 enthalten (14.12.2026).

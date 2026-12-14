@@ -1,6 +1,6 @@
 # Antworten auf Apples 9 Fragen (Guideline 4.3 / 4.2.6) – Servicebericht für SHK / Flowret
 
-Stand 01.12.2026, Version 1.0.0 (Build 3). Entwurf für die Prüfnotiz bzw. die Antwort, falls Apple den Fragenkatalog schickt.
+Stand 14.12.2026, Version 1.0.0 (nach Build 5; Kauf der Vollversion und Firmenlogo ergänzt). **Vor dem Absenden die Nummer des Einreichungs-Builds und die Zahl der Tests am Einreichungsstand eintragen.** Entwurf für die Prüfnotiz bzw. die Antwort, falls Apple den Fragenkatalog schickt.
 Regeln: nur belegbare Aussagen, „we have not found“ statt „no other app“, Betatest ehrlich. Vor dem Absenden Build-Nummer
 und gegebenenfalls TestFlight-Angaben ergänzen.
 
@@ -18,17 +18,17 @@ Self-employed installers and engineers and the field staff of small heating, plu
 We compared the apps a heating or plumbing engineer finds for "Servicebericht" or "job sheet" (iReport Business, Service Report (Tagelohn), L-mobile Service, Gas Engineer Software, ServiceM8; listings read on 30 November 2026). Their listings describe form or certificate tools filled in by typing, or job-management systems that work with an account, subscription or back-office system. In those listings we did not find the combination this app offers: a spoken note turned into checked heating and plumbing fields (readings with units, parts with quantities, fault codes, labour time), a signed PDF fixed at sign-off, and no account or server.
 
 **4. Was the app beta tested?**
-[Vor dem Absenden ergänzen: TestFlight-Gruppe, Anzahl Tester, Zeitraum, Änderungen daraus. Bis dahin nur den folgenden Text verwenden.]
-Not with external testers yet; internal TestFlight and Google Play internal testing started on 1 December 2026 with build 2; build 3 the same day fixed what the first iPhone test found (header overlapping content, dictation with pauses keeping only the last sentence, too many sample jobs). Testing so far: 74 automated tests (speech parsing in German and English for readings, signs, units, parts, fault codes and times; report and checklist logic; translation completeness; the speech-plugin adapter including a stale-session case; data kept across updates), scripted browser tests through every screen in both languages including an update from the previous build with existing data and simulated storage failures, an automated run of the native Android build on an emulator (capture, review, back button, save, sign-off, frozen PDFs, system share sheet, restart, reinstall with data kept, draft kept after the process is killed), a run of the native iOS build in the iOS 27 simulator (capture, review, save, sign-off), and an independent read-only review of the code, store texts and privacy statements by external AI reviewers in seven rounds, with every finding fixed or documented.
+[Vor dem Absenden prüfen und Zahlen eintragen: Einreichungs-Build, Zahl der Tests, Ergebnis des Gerätetests samt Kauf.]
+Not with external testers. Internal TestFlight testing started on 1 December 2026 (builds 2 to 5) on an iPhone 13 Pro Max; each build fixed what the previous test found (for example header overlapping content, dictation with pauses, too many sample jobs). Build 5 (14 December 2026) added the one-time purchase and the company logo. Automated tests at that point: 135 (speech parsing in German and English, report and checklist logic, purchase and free-job rules, translation completeness). We state only what we tested: [Gerätetest Kauf/Wiederherstellen: Ergebnis eintragen].
 
 **5. Is the app a standalone product?**
-Yes. It has its own concept, code base, design and copy. Our account also publishes other unrelated utilities (for example a working-time record and a deposit-return assistant for tenants); none of them creates service reports.
+Yes. It has its own concept, code base, design and copy. It is free to download with three jobs of your own free; further jobs need a one-time in-app purchase ("Full version"), no subscription. Our account also publishes other unrelated utilities (for example a working-time record and a deposit-return assistant for tenants); none of them creates service reports.
 
 **6. Does it add functionality to another app of ours?**
 No.
 
 **7. Does it share code with any of our other apps?**
-No. It was written from scratch as a web code base (vanilla JavaScript) wrapped with Capacitor; our other apps are built with Expo/React Native and share no source files with it.
+No. It was written from scratch as a web code base (vanilla JavaScript) wrapped with Capacitor; it shares no source files with our other apps.
 
 **8. Does it use any third-party code base, template or generator?**
 No template, generator or white-label kit. Open-source libraries only: Capacitor 9 (with its App, Filesystem and Share plugins), the Capgo speech-recognition plugin for Apple's and Android's speech APIs, and jsPDF for creating PDFs. Speech parsing, checklists, reports, UI and all texts are our own.
