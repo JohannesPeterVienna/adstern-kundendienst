@@ -1,6 +1,6 @@
 # Store-Texte – Servicebericht für SHK / Flowret
 
-Stand 30.11.2026, App-Version 1.0.0. Jedes Feld unten ist kopierfertig (Inhalt im Codeblock, ohne Anmerkungen).
+Stand 14.12.2026 (Kauf der Vollversion ergänzt), App-Version 1.0.0. Jedes Feld unten ist kopierfertig (Inhalt im Codeblock, ohne Anmerkungen).
 Regel: nur Funktionen, die der Build wirklich hat. Grenzen laut Apple und Google. Bei Apple zählt jedes Wort
 über Name, Untertitel und Keywords nur einmal; Google durchsucht auch die lange Beschreibung.
 
@@ -10,7 +10,8 @@ Gemeinsam für alle Sprachen:
 |---|---|
 | Kennung | `at.adstern.servicebericht` |
 | Kategorie | Apple: Business (zweite: Productivity) · Google Play: Business |
-| Preis | kostenlos, keine In-App-Käufe, keine Werbung |
+| Preis | Download kostenlos; drei eigene Einsätze frei; danach In-App-Kauf „Vollversion“ (einmalig, nicht verbrauchbar, 29,99 € AT/DE – Entscheidung 14.12.2026, Lauf 7a); keine Werbung, kein Abo |
+| Kaufprodukt (Apple) | Kennung `at.adstern.servicebericht.vollversion` · Anzeigename DE „Vollversion“ / EN „Full version“ · Beschreibung DE „Unbegrenzt eigene Einsätze anlegen.“ / EN „Create unlimited jobs of your own.“ |
 | Altersfreigabe | Apple 4+ · IARC: alle Fragen „nein“ (keine Gewalt, kein Glücksspiel, kein Austausch zwischen Nutzern) |
 | Datenschutz-URL DE | https://johannespetervienna.github.io/adstern-kundendienst/rechtliches/datenschutz.html |
 | Datenschutz-URL EN | https://johannespetervienna.github.io/adstern-kundendienst/rechtliches/privacy.html |
@@ -54,6 +55,8 @@ Kurzbeschreibung (≤80; kein „gratis“, keine Emojis)
 Regiebericht für Installateure: Foto und Sprache statt Tippen, mit Unterschrift.
 ```
 
+**Apple (Richtlinie 2.3.10, keine Nennung anderer Plattformen):** in der Apple-Fassung der Beschreibung DE „(Apple bzw. Google)“ durch „(Apple)“ ersetzen, EN „(Apple or Google)“ durch „(Apple)“. Für Google Play gilt der Preis-Absatz erst, wenn der Kauf dort eingebaut ist.
+
 ### Beschreibung (beide Stores)
 ```
 Servicebericht für SHK: Foto machen, sagen was du gemacht hast, Kunde unterschreibt, der Bericht geht als PDF ans Büro. Für Installateure, Heizungsbauer, Anlagenmechaniker und Kundendienst-Monteure in Heizung, Sanitär und Klima.
@@ -66,6 +69,7 @@ Was die App kann:
 • Fotodokumentation: Typenschild, Schaden, fertige Arbeit, mit Kreis und Pfeil markiert
 • Fotos, Checklisten, Unterschrift und PDF funktionieren ohne Netz, auch im Heizraum und im Keller
 • Große Tasten, Hell-, Keller- und Sonnen-Modus
+• Dein Firmenlogo, Anschrift und UID im Kopf des Berichts
 • Sicherung als Datei und Materialliste als CSV
 
 Welche Berichte:
@@ -79,6 +83,8 @@ Für welche Anlagen:
 Gastherme, Gaskessel, Wärmepumpe, Boiler, Heizkörper, Fußbodenheizung, Split-Klimagerät, WC-Spülkasten, Armatur, Abfluss, Wasser- und Gasleitung.
 
 Kein Konto und kein Server von uns: Einsätze, Fotos und Berichte bleiben auf deinem Handy, bis du sie teilst. Zum Diktieren nutzt die App die Spracherkennung deines Handys (Apple bzw. Google).
+
+Preis: Drei eigene Einsätze sind kostenlos – mit Messwerten, Material, Fotos, Unterschrift und PDF. Für weitere Einsätze kaufst du einmalig die Vollversion in der App (kein Abo). Begonnene Einsätze kannst du immer fertigstellen, bisherige Berichte bleiben zugänglich und teilbar.
 ```
 
 ### Screenshot-Texte (DE)
@@ -146,6 +152,7 @@ What it does:
 • Photo records: data plate, fault, finished work, marked up with circles and arrows
 • Photos, checklists, signature and PDF work with no signal, in the plant room and the basement
 • Big buttons. Light, dark and high-contrast sun mode
+• Your company logo, address and VAT number in the report header
 • Backup file and parts list as CSV
 
 Which reports:
@@ -159,6 +166,8 @@ For which equipment:
 Gas boilers, heat pumps, hot water cylinders, radiators, underfloor heating, split air conditioning, cisterns, taps, drains, water and gas pipework.
 
 No account and no server of ours: jobs, photos and job sheets stay on your phone until you share them. For dictation the app uses your phone's speech recognition (Apple or Google).
+
+Price: three jobs of your own are free – with readings, parts, photos, signature and PDF. For further jobs you buy the full version once in the app (no subscription). Jobs you have started can always be finished, and existing job sheets stay accessible and shareable.
 ```
 
 ### Screenshot texts (EN)
