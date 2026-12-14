@@ -196,7 +196,7 @@ test("8d/8e – ausdrücklich gemessen: der Wert am Artikelwort bleibt lesbar, a
 
 test("8e – ein gemessener Anlagenwert im selben Satz wird statt der Zahl am Artikelwort gewählt, aber bei zwei Zahlen nur zur Prüfung; abweichende Größe lässt das Material offen", () => {
   const a = lesen("de", "Sicherheitsventil 3 bar eingebaut, Anlagendruck 1,4 bar gemessen.");
-  assert.deepEqual([a.material, a.unklar, a.felder], [["sv"], false, ["druck=1,4?"]]);
+  assert.deepEqual([a.material, a.unklar, a.felder], [["sv"], false, ["druck=1,4"]]);
   const b = lesen("en", "Fitted a 6 bar pressure relief valve and measured system pressure at 1.4 bar.");
   assert.deepEqual([b.material, b.unklar, b.felder], [[], true, ["druck=1.4?"]]);
 });
@@ -324,4 +324,25 @@ test("9a – Datenschutzerklärung beschreibt die Abfrage bei Apple beim Start",
   assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/datenschutz.html"), "utf8"), /fragt beim Start[^.]*bei Apple ab/);
   assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/privacy.html"), "utf8"), /At start-up[^.]*asks Apple/);
   for (const f of ["datenschutz.html", "privacy.html"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../docs/rechtliches", f), "utf8"), /laden sie nichts aus dem Internet|nothing is loaded from the internet/);
+});
+
+test("9b – ein eigens benannter anderer Messwert im Satz entkräftet den passenden Artikel nicht (Rückschritt gegenüber Build 5)", () => {
+  const r = lesen("de", "Sicherheitsventil 3 bar eingebaut, Vordruck 0,8 bar gemessen");
+  assert.deepEqual([r.material, r.unklar, r.felder], [["sv"], false, ["vordruck=0,8"]]);
+});
+
+test("9b – Wortteil ist keine Feldbezeichnung; Kürzel mit Punkt oder mehr Stellen; Verneinung nach dem Ort; „statt“ vor dem Bauteil", () => {
+  const r = lesen("de", "Sicherheitsventil mit Maximalanlagendruck 6 bar eingebaut");
+  assert.deepEqual([r.material, r.unklar, r.felder], [[], true, ["druck=6?"]]);
+  assert.deepEqual(lesen("de", "Störcode F.28 durch A9 ersetzt").felder, ["code=F28?"]);
+  assert.deepEqual(lesen("de", "Störcode A1234 statt F28").felder, ["code=F28?"]);
+  assert.equal(roh("de", "Keller wurde nicht betreten").place.sure, false);
+  assert.equal(roh("de", "Statt Gastherme Wärmepumpe repariert").component.sure, false);
+  assert.deepEqual(lesen("de", "Therme zeigt F28. Anlagendruck 1,4 bar. Vorlauf 55 Grad.").felder.sort(), ["code=F28", "druck=1,4", "vorlauf=55"]);
+});
+
+test("9b – bei zwei unbenannten Werten gilt der erste im Text, zur Prüfung; Kurzfassung der Datenschutzerklärung nennt die Abfrage bei Apple", () => {
+  assert.deepEqual(lesen("de", "Am Sicherheitsventil 1,4 bar gemessen. Sollwert 2 bar.").felder, ["druck=1,4?"]);
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/datenschutz.html"), "utf8"), /class="kurz"[^]*?fragt außerdem bei Apple ab/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/privacy.html"), "utf8"), /class="kurz"[^]*?also asks Apple/);
 });

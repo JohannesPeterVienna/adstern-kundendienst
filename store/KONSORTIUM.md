@@ -903,3 +903,25 @@ Codex: **„FREIGABE für Build 6 (TestFlight): nein“** (140/140; 15 Zusatzpr�
 
 158/158 Tests (Node 24). Die Änderungen verlangen **Build 7**. **Entscheidung Claude (im Auftrag Johannes, 15.12.):** Mit den Grundregeln („bei Mehrdeutigkeit nie sicher“) ist die Klasse der Sprachbefunde geschlossen, nicht nur der Einzelfall; weitere Formulierungen können noch offen bleiben oder gelb erscheinen, aber nicht mehr falsch als sicher gelten, soweit die Regeln greifen. Eine weitere Prüfrunde läuft am Stand von Build 7 als Bestätigung.
 
+### Bestätigungslauf 9b – Stand von Build 7, e6a8959 (15.12.2026)
+**Codex „nein“, DeepSeek „nein“, Gemini 3.5 Flash (EU) „ja“.** Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf9b/`. Codex: 158/158; zwölf neue Gegenbeispiele – **Build 7 elf rot, Build 5 zehn rot**. Bestätigt: Archiv = 28 Produktionsdateien, 0 verbotene Treffer; 9a.6 im Quellcode widerlegt; 9a.7 (lokale Daten sind keine „erfassten“ Daten) trägt; Risiko 4.2/4.3/5.6 ohne konkreten Hinweis.
+
+| Nr. | Befund (Codex) | Erledigung |
+|---|---|---|
+| 9b.1 | BLOCKER 5.1.1: Kurzfassung der Datenschutzerklärung DE/EN sagte weiter, Daten verließen das Gerät *nur* beim Teilen, Sichern, Route, Diktieren | berichtigt (Abfrage von Kaufstatus und Preis bei Apple genannt); Datenflusstabelle in `KONSOLEN-ANGABEN.md` nachgezogen. Test |
+| 9b.2 | SOLLTE, **Rückschritt gegenüber Build 5:** „Sicherheitsventil 3 bar eingebaut, Vordruck 0,8 bar gemessen“ verlor den Materialposten | behoben: eine Zahl, die ein Messfeld mit eigenem Stichwort liest, ist keine Artikelgröße; ein Messwort, das zu einem anderen benannten Wert gehört, sagt nichts über die Zahl am Artikel. Test |
+| 9b.3 | BLOCKER (schon in Build 5): „Maximalanlagendruck 6 bar“ (Wortteil als Bezeichnung); „F.28 durch A9 ersetzt“, „A1234 statt F28“; „Keller wurde nicht betreten“; „Statt Gastherme Wärmepumpe“ | behoben (Wortgrenze; Kürzel bis sechs Stellen, Punkt im Code; Verneinung auch nach dem Ort; „statt“ als Berichtigungswort). Test |
+| 9b.4 | SOLLTE: bei zwei unsicheren Werten soll der erste im Text gelten | umgesetzt. Test |
+| 9b.5 | BLOCKER (schon in Build 5, **nicht behoben, bekannte Grenze**): Druckprüfprotokoll „zunächst kein Druckabfall, am Ende Druckabfall 0,5 bar“ → Druckabfall 0 und Prüfdruck 0,5 sicher; „Sollwert 1 bar, gemessener Prüfdruck 1 mbar“ → 1 bar sicher; „Vorlauf sollte minus 5 Grad sein, gemessen 5 Grad“ → −5 sicher; „Vordruck 0,8 bar, stattdessen Vordruck 1,2 bar“ → zusätzlich Anlagendruck 1,2 | in die Liste der bekannten Grenzen der Spracherkennung übernommen; für 1.0.1 vorgemerkt (Null-Aussage plus Zahl, Einheit und Vorzeichen beim Vergleich, zweiter Treffer desselben Felds) |
+| 9b.6 | BLOCKER 2.1/3.1.1/2.3: Gerätekauf unbelegt; Screenshots, Prüfbild, App-Datenschutz, Build-Auswahl, Kaufprodukt an der Version | offen – Voraussetzungen der Einreichung |
+
+161/161 Tests. Die Änderungen sind **nicht in Build 7**; sie kommen in den Einreichungs-Build (Build 8).
+
+**Entscheidung Claude zur Linie (15.12.2026, im Auftrag Johannes „entscheide das alles du“), ungeschönt:**
+Seit Lauf 8b hat Codex in jeder Runde neue Sätze gefunden; zuletzt scheitert der von Johannes am Gerät für gut befundene Build 5 an zehn von zwölf, der aktuelle Stand an weniger. Ein Regelwerk für freie Sprache wird gegen einen Prüfer, der gezielt Gegenbeispiele sucht, nie auf null kommen. Für die Einreichung gilt deshalb dieser Maßstab, nicht „Codex findet nichts mehr“:
+1. kein Rückschritt gegenüber Build 5 bei der Spracherkennung (jeder gemeldete ist behoben und durch Tests gesichert);
+2. die Grundregeln „bei Mehrdeutigkeit nur Vorschlag“ gelten (mehrere Zahlen, weiteres Kürzel, Verneinung/Berichtigung im Satz, Größe am Artikel);
+3. jeder Eintrag geht vor dem Speichern durch die Prüfansicht; die Store-Beschreibung verspricht genau das („Du prüfst jedes Feld, bevor etwas rausgeht“) und keine fehlerfreie Erkennung;
+4. alles, was Apple prüft (Kauf, Angaben, Prüfnotiz, Datenschutz, Bündel), muss belegt stimmen.
+Die verbleibenden Sprachfälle sind Qualitätsthemen für 1.0.1, kein Ablehnungsgrund nach Apples Richtlinien. Codex' Einschätzung „nein“ wird hier bewusst und begründet nicht übernommen, soweit sie sich auf weitere Sprach-Gegenbeispiele stützt; soweit sie sich auf Kauf, Bilder und Datenschutz stützt, wird sie geteilt.
+
