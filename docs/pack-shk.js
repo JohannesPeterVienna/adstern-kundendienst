@@ -12,6 +12,8 @@ window.PACK = {
   locale: "de-AT",
 
   // Marke dieser Ausgabe (Wortmarke in zwei Farben: Vorlauf-Rot und Rücklauf-Blau)
+  // Kaufprodukt der Vollversion im App Store (einmaliger Kauf, nicht verbrauchbar)
+  store: { fullVersion: "at.adstern.servicebericht.vollversion" },
   brand: { name: "Servicebericht für SHK", short: "Servicebericht", parts: ["Service", "bericht"], sub: "für SHK", storeTitle: "Servicebericht für SHK", storeSubtitle: "Regiebericht für Installateure", fallbackName: "Monteurbericht SHK" },
 
   // Gewerk-Marker: Strich links an der Einsatzkarte + Symbol. marker = Farbname aus styles.css

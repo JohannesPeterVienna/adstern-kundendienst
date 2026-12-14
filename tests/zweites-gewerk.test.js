@@ -16,7 +16,8 @@ const ids = (list) => list.map((x) => x.id);
 
 test("Fensterbau-Pack hat dasselbe Format wie das SHK-Pack", () => {
   assert.notEqual(F, SHK);
-  assert.deepEqual(Object.keys(SHK).filter((k) => !(k in F)), []);
+  // „store“ (Kaufprodukt der Vollversion) hat nur ein Pack, das im Store verkauft wird; ohne Kennung gibt es keine Schranke
+  assert.deepEqual(Object.keys(SHK).filter((k) => !(k in F) && k !== "store"), []);
   F.entryTypes.forEach((t) => ["id", "label", "icon", "route", "example"].forEach((k) => assert.ok(k in t, t.id + " ohne " + k)));
   F.quickTypes.forEach((id) => assert.ok(F.entryTypes.some((t) => t.id === id), "Schnellkachel ohne Eintragsart: " + id));
 });

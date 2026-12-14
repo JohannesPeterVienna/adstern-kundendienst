@@ -163,7 +163,7 @@
       if (S.listen) { stopListening(); return; }
       if (S.sheet) { A.closesheet(null); return; }
       if (S.markup || S.viewer) { S.markup = null; S.viewer = null; render(); return; }
-      const parent = { job: "today", capture: "job", review: "capture", checklist: "job", finish: "job", outbox: "today", settings: "today", newjob: "today" }[S.view];
+      const parent = { job: "today", capture: "job", review: "capture", checklist: "job", finish: "job", outbox: "today", settings: "today", newjob: "today", upgrade: "today" }[S.view];
       if (!parent) { AppP.minimizeApp(); return; }
       if (S.view === "capture" && S.draft && (S.draft.text.trim() || S.draft.photos.length || (S.draft.audio || []).length) && Date.now() - backArmed > 2500) {
         backArmed = Date.now(); toast(T("Eintrag noch nicht gespeichert. Nochmal Zurück verwirft ihn.")); return;
@@ -196,6 +196,59 @@
   }
   const isNative = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
   function go(view, extra) { Object.assign(S, { view, sheet: null, markup: null, viewer: null }, extra || {}); stopListening(); render(); window.scrollTo(0, 0); }
+
+  /* ---------- Vollversion: drei eigene Einsätze frei, danach einmaliger Kauf (Regeln: Core.License) ---------- */
+  // Kennung des Kaufprodukts steht im Pack (store.fullVersion), der Kern kennt keine Marke
+  const fullId = () => (P.store && P.store.fullVersion) || "";
+  const Lic = {
+    s: { active: false, full: false, used: 0, price: "", busy: "", note: "" },
+    // das Kaufmodul gibt es nur in der iPhone-App; ohne Kaufmöglichkeit gibt es auch keine Schranke
+    plug() { const C = window.Capacitor; return (fullId() && isNative() && C.getPlatform && C.getPlatform() === "ios" && C.Plugins && C.Plugins.Vollversion) || null; },
+    may() { return Core.License.mayCreate(this.s); },
+    left() { return Core.License.left(this.s.used); },
+    async keep() { const ok = await Store.set("lizenz", { used: this.s.used, full: this.s.full }); const p = this.plug(); if (p) { try { await p.setUsed({ used: this.s.used }); } catch (e) { /* Schlüsselbund nicht erreichbar: der Gerätespeicher gilt */ } } return ok; },
+    async load() {
+      const st = (await Store.get("lizenz", null)) || {};
+      this.s.used = Core.License.used(st.used); this.s.full = st.full === true;
+      const p = this.plug(); if (!p) return;
+      this.s.active = true;
+      await this.ask();
+    },
+    // Stand vom Store holen: Preis, Besitz, Zähler im Schlüsselbund. Schlägt die Abfrage fehl, bleibt der zuletzt bekannte Besitz gültig
+    async ask() {
+      const p = this.plug(); if (!p) return;
+      try {
+        const r = await p.status({ product: fullId() });
+        const before = JSON.stringify([this.s.used, this.s.full]);
+        this.s.used = Core.License.used(this.s.used, r.used);
+        if (r.checked === true) this.s.full = r.owned === true;
+        this.s.price = typeof r.price === "string" ? r.price : "";
+        if (before !== JSON.stringify([this.s.used, this.s.full]) || r.used !== this.s.used) await this.keep();
+      } catch (e) { this.s.price = ""; }
+    },
+    async count(n) { this.s.used = Core.License.used(this.s.used) + (n || 1); await this.keep(); },
+    async buy() {
+      const p = this.plug(); if (!p || this.s.busy) return;
+      this.s.busy = "buy"; this.s.note = ""; render();
+      try {
+        const r = await p.buy({ product: fullId() });
+        if (r.owned === true) { this.s.full = true; await this.keep(); this.s.note = T("Vollversion freigeschaltet. Danke!"); }
+        else if (r.pending === true) this.s.note = T("Der Kauf wartet noch auf eine Freigabe. Sobald er bestätigt ist, wird die Vollversion von selbst freigeschaltet.");
+        else if (r.cancelled !== true) this.s.note = T("Der Kauf wurde nicht abgeschlossen. Es wurde nichts berechnet.");
+      } catch (e) { this.s.note = T("Der Kauf ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); }
+      this.s.busy = ""; render();
+    },
+    async restore() {
+      const p = this.plug(); if (!p || this.s.busy) return;
+      this.s.busy = "restore"; this.s.note = ""; render();
+      try {
+        const r = await p.restore({ product: fullId() });
+        if (r.owned === true) { this.s.full = true; await this.keep(); this.s.note = T("Vollversion wiederhergestellt."); }
+        else this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+      } catch (e) { this.s.note = T("Wiederherstellen ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); }
+      this.s.busy = ""; render();
+    },
+  };
 
   let toastTimer = null;
   function toast(text, undo) {
@@ -399,7 +452,8 @@
           (!all.length ? '<button class="btn block primary" data-a="newjob">' + ic("plus") + esc(T("Ersten {job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + '</button><button class="btn block ghost" data-a="demosload">' + esc(T("Erst ausprobieren: 3 Beispiel-Einsätze laden")) + "</button>" : "")) +
         more(T("Noch offen von früher"), earlier, true) + more(T("Später geplant"), later, false) + more(T("Frühere Berichte"), archive, false) +
         openList() +
-        (all.length ? '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>" : ""),
+        (all.length ? '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>" : "") +
+        licLine(),
       // ein Tipp startet gleich, was gewählt ist: Sprechen oder Foto (Johannes 01.12.)
       dock: next ? '<button class="btn primary xl" data-a="capture" data-start="talk" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Sprechen")) + " · " + esc(next.customer.name) + (next.demo ? " (" + esc(T("Beispiel")) + ")" : "") + "</button>" +
         '<button class="btn water xl sq" data-a="capture" data-start="photo" data-id="' + esc(next.id) + '" aria-label="' + esc(T("Foto aufnehmen") + " · " + next.customer.name) + '">' + ic("camera") + "</button>" : "",
@@ -432,6 +486,7 @@
     const dropWork = !!(S.workRef && ids.has(S.workRef.jobId)); // gesicherter Entwurf eines gelöschten Beispiels: in derselben Transaktion weg
     if (!(await save(false, dropWork ? { work: null } : null))) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
     if (dropWork) S.workRef = null;
+    if (kept.length) await Lic.count(kept.length); // behaltene Beispiele sind ab jetzt eigene Einsätze
     if (S.draft && ids.has(S.draft.jobId || S.jobId)) S.draft = null;
     if (ids.has(S.jobId)) S.jobId = null;
     go("today"); toast(kept.length ? T("Beispiele gelöscht, {n} bearbeitete als eigene Einsätze behalten.", { n: kept.length }) : T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
@@ -1075,7 +1130,7 @@
         '<p class="small muted" style="margin:0">' + esc(T("Keller schont in dunklen Räumen Augen und Akku. Sonne ist für draußen, mit schwarzen Rahmen und kräftiger Schrift.")) + "</p></section>" +
         '<section class="card"><h3>' + esc(T("Ihr Betrieb")) + "</h3>" + inp("company", "Name (steht auf dem Bericht)") + inp("tech", leadRole(), "text", "Vor- und Nachname") +
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
-        extCard() +
+        licCard() + extCard() +
         (isNative() ? "" : fieldTestCard()) +
         '<section class="card"><h3>' + esc(T("Gerät")) + "</h3><dl class=\"kv\"><dt>" + esc(T("Speicher")) + "</dt><dd>" + esc({ idb: T("IndexedDB (groß, dauerhaft)"), ls: T("Browser-Speicher (klein)"), ram: T("Nur im Arbeitsspeicher") }[Store.kind] || Store.kind) + "</dd><dt>" + esc(T("Spracherkennung")) + "</dt><dd>" +
         esc({ dictation: T("claude.ai-Diktat"), native: T("Spracherkennung des Handys"), webspeech: T("Spracherkennung des Browsers"), none: T("Mikrofon der Tastatur") }[Speech.kind]) +
@@ -1099,6 +1154,40 @@
   }
 
   // Hilfe und Rechtliches: eigene Seiten in rechtliches/, in der App mit „Zurück zur App“ (?app)
+  // Vollversion: Zeile auf Heute, Karte unter Mehr, eigene Ansicht mit Kauf und Wiederherstellen
+  function licLine() {
+    const l = Lic.s; if (!l.active || l.full) return "";
+    return '<p class="small muted licline">' + esc(Lic.left() ? T("Noch {n} von {m} eigenen Einsätzen frei.", { n: Lic.left(), m: Core.License.FREE }) : T("Die drei freien Einsätze sind verbraucht.")) +
+      ' <button class="linkbtn" data-a="upgrade">' + esc(T("Vollversion")) + "</button></p>";
+  }
+  function licCard() {
+    const l = Lic.s; if (!l.active) return "";
+    return '<section class="card"><h3>' + esc(T("Vollversion")) + "</h3><p style=\"margin:0\">" +
+      esc(l.full ? T("Die Vollversion ist freigeschaltet: unbegrenzt eigene Einsätze.") : Lic.left() ? T("Noch {n} von {m} eigenen Einsätzen frei.", { n: Lic.left(), m: Core.License.FREE }) : T("Die drei freien Einsätze sind verbraucht.")) + "</p>" +
+      '<button class="btn' + (l.full ? " ghost" : "") + '" data-a="upgrade">' + esc(l.full ? T("Kauf ansehen") : T("Vollversion ansehen")) + "</button></section>";
+  }
+  function vUpgrade() {
+    const l = Lic.s, en = P.lang === "en";
+    const link = (file, label) => '<a class="btn ghost" href="rechtliches/' + file + '.html?app">' + esc(label) + "</a>";
+    const state = l.full ? T("Die Vollversion ist freigeschaltet: unbegrenzt eigene Einsätze.")
+      : Lic.left() ? T("Noch {n} von {m} eigenen Einsätzen frei.", { n: Lic.left(), m: Core.License.FREE }) : T("Die drei freien Einsätze sind verbraucht.");
+    return {
+      top: '<button class="iconbtn" data-a="home" aria-label="' + esc(T("Zurück")) + '">' + ic("back") + '</button><div class="title"><h1>' + esc(T("Vollversion")) + "</h1></div>",
+      main: '<section class="card"><h3>' + esc(state) + "</h3>" +
+        (l.full ? "" : "<p>" + esc(T("Mit der Vollversion legen Sie unbegrenzt weitere eigene Einsätze an. Einmaliger Kauf, kein Abo.")) + "</p>") +
+        "<p>" + esc(T("Begonnene Einsätze lassen sich immer fertigstellen. Alle bisherigen Berichte bleiben lesbar, teilbar und sicherbar, auch ohne Vollversion.")) + "</p>" +
+        (l.full ? "" : (l.price
+          ? '<button class="btn block primary" data-a="licbuy"' + (l.busy ? " disabled" : "") + ">" + esc(l.busy === "buy" ? T("Kauf läuft …") : T("Vollversion kaufen · einmalig {p}", { p: l.price })) + "</button>"
+          : '<p class="small muted">' + esc(T("Der Preis lässt sich gerade nicht laden. Bitte die Internetverbindung prüfen.")) + '</p><button class="btn block" data-a="upgrade">' + esc(T("Noch einmal versuchen")) + "</button>")) +
+        '<button class="btn block ghost" data-a="licrestore"' + (l.busy ? " disabled" : "") + ">" + esc(l.busy === "restore" ? T("Wird geprüft …") : T("Käufe wiederherstellen")) + "</button>" +
+        (l.note ? '<p role="status"><b>' + esc(l.note) + "</b></p>" : "") +
+        '<p class="small muted">' + esc(T("Der Kauf gilt für Ihre Apple-ID und lässt sich auf Ihren Geräten wiederherstellen. Die Einsätze selbst liegen nur auf diesem Gerät; für ein neues Gerät unter Mehr eine Sicherung speichern.")) + "</p></section>" +
+        '<section class="card"><div class="row wrap">' + link(en ? "terms" : "nutzungsbedingungen", T("Nutzungsbedingungen")) + link(en ? "privacy" : "datenschutz", T("Datenschutz")) + "</div></section>" +
+        '<button class="btn block ghost" data-a="home">' + esc(T("Zurück zu den Einsätzen")) + "</button>",
+      dock: "",
+      tabs: "",
+    };
+  }
   function legalCard() {
     const en = P.lang === "en";
     const l = (file, label) => '<a class="btn ghost" href="rechtliches/' + file + '.html?app">' + esc(label) + "</a>";
@@ -1169,7 +1258,7 @@
   }
 
   /* ---------- Rendern ---------- */
-  const views = { today: vToday, job: vJob, capture: vCapture, review: vReview, checklist: vChecklist, finish: vFinish, outbox: vOutbox, settings: vSettings, newjob: vNewJob };
+  const views = { today: vToday, job: vJob, capture: vCapture, review: vReview, checklist: vChecklist, finish: vFinish, outbox: vOutbox, settings: vSettings, newjob: vNewJob, upgrade: vUpgrade };
   function render() {
     const v = (views[S.view] || vToday)();
     $app.className = (v.dock ? "has-dock" : "") + (v.tabs ? " has-tabs" : "");
@@ -1582,6 +1671,7 @@
         // Kopfleiste in den zwei Markenfarben
         doc.setFillColor(brandA); doc.rect(0, 0, W * 0.62, 4, "F"); doc.setFillColor(brandB); doc.rect(W * 0.62, 0, W * 0.38, 4, "F");
         y = 12; txt(S.settings.company || P.labels.company, 10, true, MUTED);
+        if (j.demo) txt(T("BEISPIEL – kein echter Einsatz"), 10, true);
         txt(title, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · " + leadRole() + ": " + S.settings.tech : ""), 10, false, MUTED); rule();
         kv([[P.labels.customer, j.customer.name], [T("Adresse"), j.customer.address], [T("Telefon"), j.customer.phone || "–"], [P.labels.asset, assetLine(j.asset)]]
           .concat(assetExtras(j.asset).map((f) => [f.label, f.value + (f.unit ? " " + f.unit : "")])).concat([[T("Anliegen"), j.issue || "–"]]));
@@ -2109,7 +2199,12 @@
       const filesOk = await clearFiles(true);
       go("today"); toast(filesOk ? T("Alles gelöscht. Jetzt den ersten eigenen Einsatz anlegen.") : T("Daten gelöscht. Einige Dateien zum Teilen ließen sich nicht entfernen; die App versucht es beim nächsten Start wieder."));
     },
+    upgrade: () => { Lic.s.note = ""; go("upgrade"); if (Lic.s.active && !Lic.s.price) Lic.ask().then(() => { if (S.view === "upgrade") render(); }); },
+    licbuy: () => { Lic.buy(); },
+    licrestore: () => { Lic.restore(); },
     newjob: () => {
+      // drei eigene Einsätze sind frei; vor dem vierten steht die Vollversion – noch bevor etwas eingegeben ist
+      if (!Lic.may()) { A.upgrade(); return; }
       const tr = (P.trades || [])[0] || null;
       const c = P.components.find((x) => !tr || x.trade === tr.id) || P.components[0];
       go("newjob", { newJob: { kind: P.jobKinds[0].id, trade: tr ? tr.id : null, name: "", address: "", phone: "", email: "", component: c.id, maker: "", issue: "" } });
@@ -2125,6 +2220,8 @@
     njcomp: (el) => { S.newJob.component = el.dataset.v; render(); },
     njsave: () => {
       const n = S.newJob; if (!n.name.trim()) { toast(T("Bitte den Namen des Kunden eintragen.")); return; }
+      // ein wiederhergestellter Entwurf kann hierher führen, obwohl kein freier Einsatz mehr da ist: die Eingaben bleiben stehen
+      if (!Lic.may()) { toast(T("Die drei freien Einsätze sind verbraucht. Zum Anlegen weiterer Einsätze braucht es die Vollversion (unter Mehr).")); return; }
       // Anliegen wird noch diktiert: erst den Schlusstext abwarten, dann speichern
       if (S.listen && S.listen.target === "issue") { S.afterStop = () => { if (S.newJob === n) A.njsave(); }; stopListening(); return; }
       const c = comp(n.component);
@@ -2134,6 +2231,7 @@
       save(false, dropWork ? { work: null } : null).then((ok) => {
         if (ok && dropWork) S.workRef = null;
         if (!ok) { S.jobs.splice(S.jobs.indexOf(j), 1); render(); toast(T("Nicht gespeichert. Ist der Speicher des Handys voll? Die Eingaben bleiben stehen.")); return; }
+        Lic.count(1);
         go("job", { jobId: j.id, newJob: null });
       });
     },
@@ -2334,6 +2432,7 @@
     S.outbox = await Store.get("outbox", []);
     S.learned = await Store.get("learned", {});
     S.usage = await Store.get("usage", {});
+    await Lic.load();
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
     S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, await Store.get("ext", {}));
     S.workRef = await Store.get("work", null); // einmal lesen: für den Startfilter und die Wiederherstellung

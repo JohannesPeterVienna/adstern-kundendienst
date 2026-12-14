@@ -762,5 +762,18 @@
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  window.Core = { Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum, setLang, langs: Object.keys(LANG) };
+  /* ---------- Vollversion: drei eigene Einsätze sind frei, danach einmaliger Kauf (Johannes 14.12.2026, Konsortium Lauf 7a) ----------
+     Gezählt wird jeder eigene Einsatz beim Anlegen und jedes Beispiel, das als eigener Einsatz behalten wird. Der Zähler geht nie
+     zurück – auch nicht durch „Alles löschen“, eine eingespielte Sicherung oder eine Neuinstallation (Schlüsselbund). Die Schranke
+     gilt nur, wo der Kauf möglich ist (iPhone-App mit Kaufmodul); begonnene Einsätze und alle Berichte bleiben immer frei. */
+  const License = {
+    FREE: 3,
+    // größter bekannter Stand aus Gerätespeicher und Schlüsselbund; kaputte Werte zählen als 0
+    used(...values) { return Math.max(0, ...values.map((v) => (Number.isInteger(v) && v > 0 ? v : 0))); },
+    left(used) { return Math.max(0, this.FREE - this.used(used)); },
+    // darf ein weiterer eigener Einsatz angelegt werden?
+    mayCreate(state) { return !state.active || state.full === true || this.used(state.used) < this.FREE; },
+  };
+
+  window.Core = { License, Store, extract, normalize, readPlate, Checklists, Speech, Recorder, compressImage, uid, Times, Reports, FIELD_DEFS, fmtNum, toNum, setLang, langs: Object.keys(LANG) };
 })();

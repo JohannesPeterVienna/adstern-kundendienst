@@ -11,6 +11,8 @@
   locale: "en-GB",
 
   // Marke: Platzhalter, bis der Name entschieden ist (die einzige Stelle für den englischen Namen)
+  // Kaufprodukt der Vollversion im App Store (einmaliger Kauf, nicht verbrauchbar)
+  store: { fullVersion: "at.adstern.servicebericht.vollversion" },
   brand: { name: "Flowret", short: "Flowret", parts: ["Flow", "ret"], sub: "Plumber Job Sheets", storeTitle: "Flowret: Plumber Job Sheets", storeTitleUS: "Flowret: HVAC Service Tickets", storeSubtitle: "Service reports for HVAC techs" },
 
   trades: [
