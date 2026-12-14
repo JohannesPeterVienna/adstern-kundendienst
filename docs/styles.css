@@ -514,3 +514,7 @@ details.more .day .h { font-size: .78rem; }
 :lang(en) .chip.unsure .lab::after { content: " · please check"; }
 :lang(en) .chip.empty .lab::after { content: " · missing"; }
 :lang(en) .chip.empty.opt .lab::after { content: " · optional"; }
+
+/* Firmenlogo in den Einstellungen; Zeile zur Vollversion auf Heute */
+.logoprev { display: block; max-width: 220px; max-height: 90px; background: #fff; border: 1px solid var(--line, #d5dae2); border-radius: 8px; padding: 6px; margin: 4px 0 8px; }
+.licline { margin: 6px 0 0; text-align: center; }

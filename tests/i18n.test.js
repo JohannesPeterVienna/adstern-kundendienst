@@ -29,7 +29,7 @@ test("Platzhalter: Englisch nutzt dieselben (oder die kleingeschriebene Variante
 test("keine verwaisten englischen Einträge", () => {
   // T(l.s), T(label) usw. holen Texte über Variablen; die stehen hier ausdrücklich
   const indirekt = new Set(["offen", "erledigt", "Normal", "Handschuhe", "Keller", "Sonne", "Einkreisen", "Pfeil", "Name (steht auf dem Bericht)", "Vor- und Nachname",
-    "E-Mail Büro", "E-Mail Lager / Einkauf", "buero@…", "lager@…", "fehlt", "passt", "bitte prüfen"]);
+    "E-Mail Büro", "E-Mail Lager / Einkauf", "buero@…", "lager@…", "Anschrift (steht auf dem Bericht)", "Telefon (steht auf dem Bericht)", "UID-Nummer / Steuernummer", "Straße Nr, PLZ Ort", "fehlt", "passt", "bitte prüfen"]);
   const unused = Object.keys(EN).filter((k) => !used.includes(k) && !indirekt.has(k));
   assert.deepEqual(unused, []);
 });

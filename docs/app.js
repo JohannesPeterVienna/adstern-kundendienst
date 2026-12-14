@@ -110,7 +110,7 @@
     jobs: [], outbox: [], learned: {}, usage: {},
     // Erweiterung des Betriebs: eigene Artikel und Räume, Favoriten. Ergänzt das Pack, ohne es zu ändern
     ext: { articles: [], places: [], fav: { article: [], place: [] } }, extNew: { article: "", articleUnit: "", place: "" }, plate: null,
-    settings: { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: "auto", testCond: "normal" },
+    settings: { company: P.labels.company, companyAddress: "", companyPhone: "", companyUid: "", logo: null, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: "auto", testCond: "normal" },
     view: "today", jobId: null, draft: null, sheet: null, toast: null, entryFilter: "all", entryGroup: "time",
     listen: null, partial: "", online: navigator.onLine, confirmReset: false, newJob: null, markup: null, importData: null,
   };
@@ -1130,7 +1130,12 @@
       top: '<div class="title"><h1>' + esc(T("Mehr")) + '</h1><div class="sub">' + esc(T("Einstellungen, Sicherung, Anzeige")) + "</div></div>",
       main: langCard() + '<section class="card"><h3>' + esc(T("Anzeige")) + '</h3><div class="seg">' + themes.map(([id, l]) => '<button class="toggle" data-a="theme" data-t="' + id + '" aria-pressed="' + ((s.theme || "auto") === id) + '">' + esc(l) + "</button>").join("") + "</div>" +
         '<p class="small muted" style="margin:0">' + esc(T("Keller schont in dunklen Räumen Augen und Akku. Sonne ist für draußen, mit schwarzen Rahmen und kräftiger Schrift.")) + "</p></section>" +
-        '<section class="card"><h3>' + esc(T("Ihr Betrieb")) + "</h3>" + inp("company", "Name (steht auf dem Bericht)") + inp("tech", leadRole(), "text", "Vor- und Nachname") +
+        '<section class="card"><h3>' + esc(T("Ihr Betrieb")) + "</h3>" + inp("company", "Name (steht auf dem Bericht)") + inp("companyAddress", "Anschrift (steht auf dem Bericht)", "text", "Straße Nr, PLZ Ort") +
+        inp("companyPhone", "Telefon (steht auf dem Bericht)", "tel", "") + inp("companyUid", "UID-Nummer / Steuernummer", "text", "") +
+        '<div class="section"><span class="lbl">' + esc(T("Logo (steht oben rechts auf dem Bericht)")) + "</span>" +
+        (s.logo && s.logo.data ? '<img class="logoprev" src="' + esc(s.logo.data) + '" alt="' + esc(T("Ihr Logo")) + '"><div class="row"><button class="btn" data-a="logopick">' + esc(T("Anderes Logo wählen")) + '</button><button class="btn ghost" data-a="logodel">' + ic("trash") + esc(T("Logo entfernen")) + "</button></div>"
+          : '<button class="btn" data-a="logopick">' + ic("plus") + esc(T("Logo wählen")) + "</button>") + "</div>" +
+        inp("tech", leadRole(), "text", "Vor- und Nachname") +
         inp("officeEmail", "E-Mail Büro", "email", "buero@…") + inp("stockEmail", "E-Mail Lager / Einkauf", "email", "lager@…") + "</section>" +
         licCard() + extCard() +
         (isNative() ? "" : fieldTestCard()) +
@@ -1418,6 +1423,25 @@
     render();
   };
   fileInput.addEventListener("change", () => onPhotos(fileInput));
+  // Firmenlogo für den Berichtskopf: auf weißem Grund (PDF ohne Transparenz), höchstens 600 px
+  const logoInput = document.createElement("input");
+  logoInput.type = "file"; logoInput.accept = "image/*"; logoInput.hidden = true; logoInput.id = "file-logo";
+  document.body.appendChild(logoInput);
+  logoInput.addEventListener("change", () => {
+    const f = (logoInput.files || [])[0]; logoInput.value = ""; if (!f) return;
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      const before = S.settings.logo;
+      S.settings.logo = { data: c.toDataURL("image/jpeg", 0.9), w, h };
+      save().then((ok) => { if (!ok) { S.settings.logo = before; toast(T("Logo nicht gespeichert. Ist der Speicher des Handys voll?")); } render(); });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast(T("Foto konnte nicht gelesen werden.")); };
+    img.src = url;
+  });
   galleryInput.addEventListener("change", () => onPhotos(galleryInput));
   // Kommt nach dem Öffnen der Kamera nichts zurück (Kamera verweigert, abgebrochen), einen Hinweis zeigen statt still nichts zu tun
   window.addEventListener("focus", () => { if (photoWait && Date.now() - photoWait > 600) setTimeout(() => { if (photoWait) { photoWait = 0; toast(T("Kein Foto übernommen. Falls die Kamera nicht aufgeht: Kamera-Zugriff in den Einstellungen des Handys erlauben oder „Aus der Galerie“ wählen.")); } }, 1200); });
@@ -1474,7 +1498,8 @@
     if (d.usage != null && !Object.values(d.usage).every(obj)) return false;
     if (d.outbox != null && new Set(d.outbox.map((m) => m && m.id)).size !== d.outbox.length) return false;
     const st = d.settings || {};
-    if (!["company", "tech", "officeEmail", "stockEmail", "lang", "testCond"].every((k) => str(st[k])) || !(st.theme == null || ["auto", "light", "dark", "sun"].includes(st.theme)) || !(st.recordAudio == null || typeof st.recordAudio === "boolean")) return false;
+    if (!(st.logo == null || (obj(st.logo) && typeof st.logo.data === "string" && /^data:image\/jpeg;base64,/.test(st.logo.data) && st.logo.w > 0 && st.logo.h > 0))) return false;
+    if (!["company", "companyAddress", "companyPhone", "companyUid", "tech", "officeEmail", "stockEmail", "lang", "testCond"].every((k) => str(st[k])) || !(st.theme == null || ["auto", "light", "dark", "sun"].includes(st.theme)) || !(st.recordAudio == null || typeof st.recordAudio === "boolean")) return false;
     return d.outbox == null || d.outbox.every((m) => obj(m) && typeof m.id === "string" && str(m.subject) && str(m.body) && str(m.to) && str(m.attach) && (m.docs == null || Array.isArray(m.docs)));
   }
   // Liste eines anderen Handys dazunehmen: Neues anhängen (gleiche Bezeichnung = gleicher Eintrag), Favoriten vereinen
@@ -1672,7 +1697,17 @@
       head() {
         // Kopfleiste in den zwei Markenfarben
         doc.setFillColor(brandA); doc.rect(0, 0, W * 0.62, 4, "F"); doc.setFillColor(brandB); doc.rect(W * 0.62, 0, W * 0.38, 4, "F");
-        y = 12; txt(S.settings.company || P.labels.company, 10, true, MUTED);
+        y = 12;
+        // Firmenlogo oben rechts (höchstens 44 × 18 mm), daneben Name und Angaben des Betriebs
+        const lg = S.settings.logo; let logoH = 0;
+        if (lg && lg.data && lg.w > 0 && lg.h > 0) {
+          const k = Math.min(44 / lg.w, 18 / lg.h), lw = lg.w * k, lh = lg.h * k;
+          try { doc.addImage(lg.data, "JPEG", W - M - lw, 8, lw, lh); logoH = lh; } catch (e) { /* Logo nicht lesbar: Bericht ohne Logo */ }
+        }
+        txt(S.settings.company || P.labels.company, 10, true, MUTED);
+        const firm = [S.settings.companyAddress, S.settings.companyPhone, S.settings.companyUid].map((v) => (v || "").trim()).filter(Boolean).join(" · ");
+        if (firm) txt(firm, 8.5, false, MUTED);
+        if (logoH && y < 8 + logoH + 2) y = 8 + logoH + 2;
         if (j.demo) txt(T("BEISPIEL – kein echter Einsatz"), 10, true);
         txt(title, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · " + leadRole() + ": " + S.settings.tech : ""), 10, false, MUTED); rule();
         kv([[P.labels.customer, j.customer.name], [T("Adresse"), j.customer.address], [T("Telefon"), j.customer.phone || "–"], [P.labels.asset, assetLine(j.asset)]]
@@ -2041,6 +2076,8 @@
     },
     viewOrig: () => { S.viewer.showOrig = !S.viewer.showOrig; render(); },
     viewClose: () => { S.viewer = null; render(); },
+    logopick: () => { logoInput.click(); },
+    logodel: () => { S.settings.logo = null; save(); render(); },
     togglerec: () => { S.settings.recordAudio = S.settings.recordAudio !== true; save(); render(); },
     exportjson: async () => {
       const data = JSON.stringify({ app: "feldapp", pack: P.id, packVersion: P.version, at: new Date().toISOString(), jobs: S.jobs, outbox: S.outbox, learned: S.learned, usage: S.usage, settings: S.settings, ext: S.ext });
@@ -2194,7 +2231,7 @@
       S.jobs = []; S.outbox = []; S.learned = {}; S.usage = {};
       S.ext = { articles: [], places: [], fav: { article: [], place: [] } }; applyExt();
       // nur Sprache und Anzeige bleiben
-      S.settings = { company: P.labels.company, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: old.settings.theme || "auto", testCond: "normal", lang: old.settings.lang, demosOff: true };
+      S.settings = { company: P.labels.company, companyAddress: "", companyPhone: "", companyUid: "", logo: null, tech: "", officeEmail: "", stockEmail: "", recordAudio: false, theme: old.settings.theme || "auto", testCond: "normal", lang: old.settings.lang, demosOff: true };
       if (!(await save(false, { work: null }))) { Object.assign(S, old); applyExt(); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
       Object.assign(S, { draft: null, newJob: null, plate: null, importData: null, jobId: null, extNew: { article: "", articleUnit: "", place: "" } });
       S.workRef = null;
