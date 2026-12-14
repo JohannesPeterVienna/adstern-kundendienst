@@ -101,7 +101,7 @@
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
-      neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
+      measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -109,7 +109,7 @@
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
-      neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
+      measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -145,19 +145,20 @@
         const l = learned[heard];
         if (l.kind === kind && l.id === item.id) syns.push(heard);
       });
-      syns.forEach((s) => cands.push({ item, s, ownName: kind === "article" && !!item.own && s === item.label.toLowerCase() }));
+      // lrn: vom Nutzer für genau dieses Wort gewählte Zuordnung – sie geht einem gleich langen Katalogwort vor (Codex, Lauf 8d)
+      syns.forEach((s) => cands.push({ item, s, ownName: kind === "article" && !!item.own && s === item.label.toLowerCase(), lrn: !!(learned && learned[s] && learned[s].kind === kind && learned[s].id === item.id) }));
     });
-    cands.sort((a, b) => b.s.length - a.s.length || Number(b.ownName) - Number(a.ownName));
+    cands.sort((a, b) => b.s.length - a.s.length || Number(b.lrn) - Number(a.lrn) || Number(b.ownName) - Number(a.ownName));
     const taken = [];
     const hits = [];
-    cands.forEach(({ item, s }) => {
+    cands.forEach(({ item, s, lrn }) => {
       const re = new RegExp("(^|[^a-zäöüß])(" + escRe(s) + ")(?:n|en|e|es|s)?(?=[^a-zäöüß]|$)", "g");
       let m;
       while ((m = re.exec(t))) {
         const start = m.index + m[1].length, end = start + m[2].length;
         if (taken.some(([a, b]) => start < b && end > a)) continue;
         taken.push([start, end]);
-        const isLearned = !(item.syn || []).includes(s) && s !== item.label.toLowerCase();
+        const isLearned = lrn || (!(item.syn || []).includes(s) && s !== item.label.toLowerCase());
         hits.push({ item, start, end, raw: s, learned: isLearned });
       }
     });
@@ -264,8 +265,9 @@
     const places = findTerms(t, pack.places || [], learned, "place");
     // Verneint ist ein Ort nur, wenn das Verneinungswort direkt an ihm hängt („nicht im …“).
     // Steht es weiter vorn im Satz, verneint es etwas anderes, nicht den Ort (Codex, Lauf 8b)
-    // dazwischen dürfen nur Verhältnis- und Geschlechtswörter stehen; „nicht mehr im …“ verneint den Ort nicht (Codex, Lauf 8c)
-    const negRx = new RegExp("(?:^|[^\\p{L}])(?:(?:" + Lg(pack).neg + ")\\s+(?:(?:" + Lg(pack).negAt + ")\\s+){0,2}|(?:" + Lg(pack).negDirect + ")\\s+)$", "u");
+    // dazwischen dürfen nur Verhältnis- und Geschlechtswörter und danach höchstens ein Beiwort stehen; „nicht mehr im …“ verneint den Ort nicht (Codex, Läufe 8c und 8d)
+    const L0 = Lg(pack), one = "(?:\\p{L}+\\s+)?";
+    const negRx = new RegExp("(?:^|[^\\p{L}])(?:(?:" + L0.neg + ")\\s+(?:(?:(?:" + L0.negAt + ")\\s+){1,2}" + one + ")?|(?:" + L0.negDirect + ")\\s+" + one + ")$", "u");
     const affirmed = places.filter((h) => !negRx.test(t.slice(0, h.start)));
     const place = affirmed[0];
     if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned, raw: place.raw };
@@ -280,31 +282,40 @@
 
     // Störcode
     let work = t;
+    const blank = (w, a, b) => w.slice(0, a) + " ".repeat(b - a) + w.slice(b);
+    // mehrere verschiedene Codes im selben Satz: alle bleiben stehen, das Feld gilt nicht als sicher (Codex, Lauf 8d)
+    const codes = [];
     for (const p of (pack.code && pack.code.patterns) || []) {
-      const m = new RegExp(p, "i").exec(work);
-      if (m) {
+      const re = new RegExp(p, "gi");
+      let m;
+      while ((m = re.exec(work))) {
         const code = m.length > 2 && m[2] ? (m[1] + m[2]).toUpperCase() : m[1].toUpperCase();
-        fields.push({ key: "code", label: pack.code.label, value: code, unit: "", sure: true, raw: m[0].trim() });
-        work = work.replace(m[0], " ".repeat(m[0].length));
-        break;
+        if (!codes.some((c) => c.code === code)) codes.push({ code, raw: m[0].trim() });
+        work = blank(work, m.index, m.index + m[0].length);
       }
     }
+    if (codes.length) fields.push({ key: "code", label: pack.code.label, value: codes.map((c) => c.code).join(" / "), unit: "", sure: codes.length === 1, raw: codes.map((c) => c.raw).join(" ") });
 
-    // Typangabe am Ende eines Katalogartikels (Zahl mit Einheit): eine direkt danach gesagte Größe mit derselben Einheit gehört zum Artikel.
-    // Sie wird nie als Messwert gelesen; weicht sie ab, bleibt das Material offen (Codex, Läufe 5w und 8b)
-    const specs = {}, doubt = [];
+    // Typangabe am Ende eines Katalogartikels (Zahl mit Einheit). Eine Größe mit derselben Einheit direkt vor oder nach dem Artikelwort:
+    // – gleich der Typangabe: gehört zum Artikel, kein Messwert
+    // – abweichend: das Material bleibt offen; als Messwert zählt sie nur, wenn kein anderer Wert gesagt wurde, und dann nicht als sicher
+    // – im selben Satzteil steht ein Wort für „gemessen“: es ist ein Messwert, die Regel greift nicht (Codex, Läufe 5w, 8b, 8c, 8d)
+    const specs = {}, doubtAt = [];
+    const measuredRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).measured + ")(?![\\p{L}])", "u");
     findTerms(t, pack.articles || [], learned, "article").forEach((h) => {
       const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
       if (!spec) return;
       // der volle Artikelname wurde gesagt: seine Typangabe ist ebenfalls kein Messwert
-      if (h.raw === h.item.label.toLowerCase()) { const n = spec[0].trimStart().length; work = work.slice(0, h.end - n) + " ".repeat(n) + work.slice(h.end); return; }
-      const said = t.slice(h.end).match(/^(\p{L}{0,2})[\s-]+(\d+(?:,\d+)?)[\s-]*([\p{L}%°]+)/u);
-      if (!said || said[3] !== spec[2]) return;
-      specs[h.start] = toNum(said[2]) === toNum(spec[1]);
-      // abweichende Größe: sie kann auch ein Messwert sein („am … 2,5 … gemessen“). Der Wert bleibt lesbar, gilt aber nicht als sicher (Codex, Lauf 8c)
-      if (!specs[h.start]) { doubt.push({ v: toNum(said[2]), unit: said[3] }); return; }
-      const from = h.end + said[1].length, to = h.end + said[0].length;
-      work = work.slice(0, from) + " ".repeat(to - from) + work.slice(to);
+      const clause = (to) => { const a = Math.max(t.lastIndexOf(".", h.start), t.lastIndexOf(";", h.start)) + 1, rest = t.slice(to).search(/[.;]/); return t.slice(a, rest < 0 ? t.length : to + rest); };
+      if (h.raw === h.item.label.toLowerCase()) { if (!measuredRx.test(clause(h.end))) work = blank(work, h.end - spec[0].trimStart().length, h.end); return; }
+      const unit = escRe(spec[2]);
+      const after = t.slice(h.end).match(new RegExp("^(\\p{L}{0,2})[\\s,-]+(\\d+(?:,\\d+)?)[\\s-]*" + unit + "(?![\\p{L}])", "u"));
+      const before = after ? null : t.slice(0, h.start).match(new RegExp("(\\d+(?:,\\d+)?)[\\s-]*" + unit + "[\\s,-]+$", "u"));
+      if (!after && !before) return;
+      const from = after ? h.end + after[1].length : before.index, to = after ? h.end + after[0].length : h.start;
+      if (measuredRx.test(clause(to))) return;
+      specs[h.start] = toNum(after ? after[2] : before[1]) === toNum(spec[1]);
+      if (specs[h.start]) work = blank(work, from, to); else doubtAt.push([from, to]);
     });
 
     // Messwerte (spezifische zuerst, verbrauchter Text wird entfernt).
@@ -331,7 +342,9 @@
       // Null-Worte zuerst, sonst läse das Muster die nächste Zahl im Satz
       const z = (ms.zero || []).find((w) => work.includes(w));
       if (z) { push("0", ms.unit, z); work = work.replace(z, " ".repeat(z.length)); return; }
-      const m = new RegExp(ms.pattern, "i").exec(work);
+      // eine fragliche Artikelgröße zählt nur, wenn sonst kein Wert für dieses Feld gesagt wurde
+      let m = new RegExp(ms.pattern, "i").exec(doubtAt.reduce((w, r) => blank(w, r[0], r[1]), work)), unsure = false;
+      if (!m) { m = new RegExp(ms.pattern, "i").exec(work); unsure = !!m; }
       if (m) {
         const g = m.slice(1).find((x) => x != null);
         let v = toNum(g);
@@ -341,12 +354,11 @@
         if (!isNaN(v)) {
           const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
           push(fmtNum(v, pack.lang), alt ? alt.unit : ms.unit, m[0]);
-          work = work.replace(m[0], " ".repeat(m[0].length));
+          if (unsure) fields[fields.length - 1].sure = false;
+          work = blank(work, m.index, m.index + m[0].length);
         }
       }
     });
-
-    doubt.forEach((d) => fields.forEach((f) => { if (toNum(f.value) === d.v && String(f.unit || "").toLowerCase() === d.unit) f.sure = false; }));
 
     // Material – nur wenn Kontext nach Material klingt oder Typ = Material
     const materialContext = opts.materialMode || hasAny(t, pack.materialTriggers || []);
@@ -613,11 +625,13 @@
     _finish(cut) {
       clearTimeout(this._stopT); this._noteModern(); if (!this._active) return;
       this._active = false; const h = this._handlers, t = this._last; this._last = "";
+      // _cutStop: der Stopp kam vom System (App im Hintergrund), nicht vom Nutzer – auch das ist ein Abbruch (Codex, Lauf 8d)
+      cut = cut || this._cutStop; this._cutStop = false;
       if (h) { h.partial(""); if (t) h.final(" " + t, !!cut); h.state("idle", "stopped"); }
     },
     // muss synchron aus einem Tipp heraus aufgerufen werden
     start(handlers, lang, hints) {
-      this._userStop = false;
+      this._userStop = false; this._cutStop = false;
       this._handlers = handlers;
 /*WEB-ANFANG*/
       if (this.kind === "dictation") {
@@ -697,7 +711,8 @@
       }
 /*WEB-ENDE*/
     },
-    stop() {
+    stop(cut) {
+      this._cutStop = !!cut;
 /*WEB-ANFANG*/
       if (this.kind === "dictation" && this._dict) return this._dict.stop().catch(() => {});
 /*WEB-ENDE*/

@@ -46,38 +46,37 @@ kein Standort, keine Kontakte.
 
 **Prüfnotiz (Notes, Englisch)**
 ```
-No login. All code and assets are bundled; nothing is downloaded or switched on remotely.
+No login. All app code and assets are bundled; nothing is switched on remotely. iOS may download an Apple speech model for the language.
 
-START
-On a fresh install "Today" is empty. Tap "Try it first: load 3 example jobs" (if jobs exist: "More" > "Data" > "Load example jobs"). Example PDFs carry "SAMPLE – not a real job"; remove them with "Delete examples" on "Today".
+On a fresh install "Today" is empty. Tap "Try it first: load 3 example jobs" (if jobs exist but no examples: "More" > "Data" > "Load example jobs"). Example PDFs carry "SAMPLE – not a real job"; remove them with "Delete examples" on "Today".
 
 REVIEW PATH
 1. On "Today", open the first example job "Mr & Mrs Hughes" and tap "Arrived".
 2. Tap "Speak" (recording starts at once) and say: "Boiler showing F28, ignition electrode worn, fitted a new one, system pressure 1.4 bar". Tap "Done". Without a microphone: tap the tile "Diagnosis", type the sentence, tap "Next".
-3. The app shows what it picked out (fault code F28, system pressure 1.4 bar, part "Ignition electrode") for checking. Tap "OK".
-4. Optional: "Photo" / "From gallery" adds a photo; tap it to mark it up.
-5. Tap "Sign-off". Sign with a finger, or tap "Customer not present" and give a reason. Tap "Send report". The PDF waits in "Outbox"; "Share / email" opens the share sheet.
+3. The app shows what it picked out (F28, 1.4 bar, "Ignition electrode") for checking. Tap "OK".
+4. Optional, in a further entry: "Photo" / "From gallery" adds a photo; tap it to mark it up.
+5. Tap "Sign-off". Sign, or tap "Customer not present" and give a reason. Tap "Send report". The PDF waits in "Outbox"; "Share / email" opens the share sheet.
 6. "More": "Your business" (company details, "Choose logo"), display modes, "Save backup", "Restore backup", "Parts list (CSV)", "Language · Sprache", "Help and legal".
 
 IN-APP PURCHASE (one non-consumable product "Full version", ID at.adstern.servicebericht.vollversion)
-- To see it immediately: "More" > card "Full version" > "View full version". The purchase button reads "Buy full version · [localized price] once". After the purchase the screen shows "Full version unlocked. Thank you!" and the entry under "More" reads "View purchase". Without a connection the screen shows "Try again" instead.
-- Three jobs of your own are free in total, with all functions ("Create your first job" / "New job"). Example jobs do not count; edited examples kept as own jobs ("Keep edited ones") do. Creating a fourth job opens the same purchase screen before anything is entered.
-- Started jobs can always be completed; all reports stay readable, shareable and can be backed up without the purchase.
+- To see it immediately: "More" > card "Full version" > "View full version". The purchase button reads "Buy full version · [localized price] once". After the purchase the screen shows "Full version unlocked. Thank you!" and the entry under "More" reads "View purchase". Before purchase and without a connection it shows "Try again" instead.
+- Three own jobs are free in total, with all functions ("Create your first job" / "New job"). Example jobs do not count; edited examples kept as own jobs ("Keep edited ones") do. Creating a fourth job opens the same purchase screen before anything is entered.
+- Started jobs can always be completed; reports stay readable, shareable and can be backed up without it.
 - "Restore purchases" is on the same screen.
-- The number of jobs created is stored on the device (app storage and keychain) so that deleting jobs, "Delete everything" or reinstalling does not reset it. It is not sent anywhere.
-- With Ask to Buy the app says the purchase is pending and unlocks by itself once Apple confirms it.
+- The number of jobs created is stored on the device (app storage and keychain) so that deleting jobs, "Delete everything" or reinstalling does not reset it. It is sent nowhere.
+- With Ask to Buy the app shows the purchase as pending and unlocks once Apple confirms it.
 - No subscription, no other purchases, Family Sharing off.
 
 BEHAVIOUR THAT DEPENDS ON TIME, COUNT OR STATE
 - Free jobs: the count of three above. No trial period; nothing unlocks by date.
-- Example jobs not yet started are moved to today's date at launch.
+- Example jobs not yet started are moved to today at launch.
 - An unsaved entry is restored at the next launch for up to three days ("Your unfinished entry is back.").
-- Speech: a short tap on the microphone starts and a second tap stops dictation; holding it records until release. If Apple's newer on-device recognition returns no words twice in a row, the app uses Apple's standard speech recognition instead on this device from then on (local reliability fallback, stored on the device).
+- Speech: tap the microphone to start and again to stop; holding it records until release. If Apple's newer on-device recognition returns no words in two dictations longer than 4 s, the app uses Apple's standard speech recognition instead from then on (local reliability fallback).
 - If dictation is interrupted (call, app in background), recognized values are marked for checking.
 
 TECHNOLOGY AND DATA
-Native iOS app built with Capacitor around our own bundled web code. Native: Apple speech recognition, camera and photo picker, StoreKit 2, keychain, file system, share sheet. Jobs, checklists, photos, signature and PDF work offline; dictation depends on speech recognition for the language; purchase and restore need a connection to Apple.
-No account, no server of ours. Data stays on the device unless the user acts: sharing a report or backup, "Directions" (opens the address in the maps app/browser), tapping a phone number, buying/restoring through Apple. Audio is captured only while dictation is active and processed by Apple's speech recognition (on device when available for the language, otherwise Apple's servers). The app stores no audio.
+Native iOS app (Capacitor) around our own bundled web code. Native: Apple speech recognition, camera, photo picker, StoreKit 2, keychain, file system, share sheet. Jobs, checklists, photos, signature and PDF work offline; dictation depends on speech recognition for the language; purchase and restore need Apple.
+No account, no server of ours. Ownership and price are requested from Apple at launch. Otherwise data stays on the device unless the user acts: sharing a report, message, parts list or backup, "Directions" (opens the address in the maps app/browser), tapping a phone number, buying/restoring through Apple. Audio is captured only during dictation and processed by Apple's speech recognition (on device when available, otherwise Apple's servers). The app stores no audio.
 Languages: German, English. Help pages opened in the app carry "?app" only to show a back link.
 ```
 

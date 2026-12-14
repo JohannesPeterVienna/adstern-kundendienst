@@ -155,7 +155,7 @@
       const inp = document.getElementById("fv"), sf = S.sheet && S.sheet.kind === "field" && S.draft && S.draft.rev && S.draft.rev.fields[S.sheet.i];
       if (inp && sf && sf.value !== inp.value.trim()) { sf.value = inp.value.trim(); sf.sure = false; }
       const heard = S.listen && S.listen.target === "draft" ? S.partial : "", before = S.draft ? S.draft.text : null;
-      stopListening();
+      stopListening(true);
       save(); saveWork(heard && S.draft && S.draft.text === before ? heard : "");
     });
     AppP.addListener("backButton", () => {
@@ -375,7 +375,8 @@
     ((S.ext && S.ext.articles) || []).forEach((a) => add(a.label || a.name));
     return out.slice(0, 100);
   }
-  function stopListening() { if (S.listen) { Speech.stop(); } }
+  // cut: das System unterbricht (App geht in den Hintergrund) – das Erkannte ist dann nur ein Zwischenstand
+  function stopListening(cut) { if (S.listen) { Speech.stop(cut); } }
 /*WEB-ANFANG*/
   async function finishRecording() {
     const clip = await Recorder.stop();

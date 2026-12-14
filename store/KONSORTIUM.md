@@ -817,3 +817,24 @@ Codex in eigener Kopie; Claude hat Bericht und Diff gelesen und übernommen. Roh
 
 140/140 Tests (Node 24; der Bündel-Test braucht Node 24 wie Capacitor 9). Xcode-Projekt steht noch auf Buildnummer 5. Offen: Gegenprüfung dieser Korrekturen durch alle drei Prüfer am Stand für Build 6; 8b.11 (Barrierefreiheit), 8b.12.
 
+### Lauf 8d – Gegenprüfung aller Änderungen seit Build 5, Stand 7bdae32 (14.12.2026)
+Codex: **„FREIGABE für Build 6 (TestFlight): nein“** (140/140; 15 Zusatzprüfungen am bereinigten Bündel, 12 rot). **DeepSeek und Gemini 3.5 Flash (EU): kein Urteil** – beide Antworten brachen an der Längengrenze ab (Gemini nach 633 Zeichen-Token, „MAX_TOKENS“); das zählt nicht als Zustimmung. Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf8d/`. Bestätigt von Codex: bereinigtes Bündel syntaktisch in Ordnung, kein Aufruf entfernter Funktionen, Kaufmodul textgleich mit Build 5, Swift ohne Diff.
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 8d.1 | BLOCKER (Codex): „Am Sicherheitsventil 3 bar gemessen“ verlor den Messwert (Rückschritt gegenüber Build 5) | Regel neu gefasst: steht im Satzteil ein Wort für „gemessen“, ist die Zahl ein Messwert. Test „8d – ausdrücklich gemessen“ |
+| 8d.2 | BLOCKER: „Zwei Sicherheitsventile, 6 bar, eingebaut“, „Fitted a 6 bar pressure relief valve“ → 3-bar-Artikel und Druck 6 als sicher | Größe direkt vor oder nach dem Artikelwort, auch mit Komma: abweichend → Material offen, Zahl höchstens unsicherer Messwert. Test |
+| 8d.3 | BLOCKER: „Sicherheitsventil 6 bar eingebaut, Anlagendruck 1,4 bar“ verlor die 1,4 bar | ein eigens genannter Wert geht der fraglichen Artikelgröße vor. Test |
+| 8d.4 | SOLLTE: „Störcode F28 und F29“ → nur F28, als sicher | alle Codes bleiben stehen („F28 / F29“), Feld nicht sicher. Test |
+| 8d.5 | SOLLTE: „Nicht im alten Keller“ → Keller sicher | ein Beiwort nach dem Verhältniswort ist erlaubt. Test |
+| 8d.6 | SOLLTE: App geht während des Diktats in den Hintergrund, Entwurf läuft weiter → Angaben galten als sicher | der Stopp durch das System gilt als Abbruch (`Speech.stop(cut)`), nicht am Gerät geprüft |
+| 8d.7 | SOLLTE: gelernte Zuordnung verlor gegen gleich langes Katalogwort (Werbeaussage „merkt sich das Wort“) | gelernte Zuordnung geht vor und wird als Vorschlag zur Prüfung gezeigt. Test |
+| 8d.8 | SOLLTE: Prüfnotiz – „nothing is downloaded“ zu weit (Apple-Sprachmodell), Bedingungen bei Beispielen, Foto-Schritt, „Try again“, Rückfall der Spracherkennung, Datenwege | Prüfnotiz präzisiert (3986 Zeichen) |
+| 8d.9 | KANN/SOLLTE: Store-Text „Karten-App oder Browser“, Arbeitszeit nur bei Regiearbeit; Hilfe: Sprache und Anzeige bleiben beim Löschen | berichtigt |
+| 8d.10 | KANN: Einzeldatei `dist/kundendienst.html` veraltet; Buildnummer 5 | neu erzeugt; Buildnummer 6 gesetzt (iOS und Android) |
+| 8d.11 | SOLLTE (schon in Build 5): Sicherung aus der Web-Fassung mit Tonaufnahmen verliert beim Einspielen am iPhone den Ton ohne Hinweis; ältere lokale Clips sind am iPhone nicht abspielbar | **zurückgestellt, begründet:** betrifft nur Bestände aus der Web-Fassung mit Originalton; am iPhone entstehen keine Tonaufnahmen. Für 1.0.1: Hinweis mit Anzahl vor dem Einspielen |
+| 8d.12 | Gemini (abgebrochen): Kachel „Diagnosis“ gebe es nicht | **widerlegt:** `docs/pack-shk.en.js:51`; Codex hat den Pfad mit dieser Kachel im bereinigten Bündel ausgeführt |
+| 8d.13 | DeepSeek (abgebrochen): der Bündel-Test führe die bereinigte App nicht aus | teilweise widerlegt: der Test lädt `core.js` aus dem Bündel und prüft die Syntax aller Skripte; Codex hat die App-Funktionen aus dem Bündel ausgeführt |
+
+144/144 Tests (Node 24). Gegenprüfung: Lauf 8e (mit höherer Längengrenze für DeepSeek und Gemini).
+

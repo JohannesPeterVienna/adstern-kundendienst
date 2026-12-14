@@ -119,12 +119,11 @@ function lesen(lang, text) {
 }
 
 test("8b/8c – abweichende Artikelgröße: kein Artikel; die Zahl gilt höchstens als unsicherer Messwert (DE und EN, mit und ohne Bindestrich)", () => {
-  for (const [lang, text] of [["en", "fitted a pressure relief valve 6-bar"], ["en", "fitted a pressure relief valve 6 bar"], ["en", "fitted a prv 6 bar"], ["de", "Sicherheitsventil sechs bar"], ["de", "Sicherheitsventil 6-bar eingebaut"], ["de", "am Sicherheitsventil 2,5 bar gemessen"]]) {
+  for (const [lang, text] of [["en", "fitted a pressure relief valve 6-bar"], ["en", "fitted a pressure relief valve 6 bar"], ["en", "fitted a prv 6 bar"], ["de", "Sicherheitsventil sechs bar"], ["de", "Sicherheitsventil 6-bar eingebaut"], ["de", "Zwei Sicherheitsventile, 6 bar, eingebaut."], ["en", "Fitted a 6 bar pressure relief valve."]]) {
     const r = lesen(lang, text);
     assert.deepEqual([r.material, r.unklar], [[], true], text);
     assert.ok(r.felder.every(f => f.endsWith("?")), text + " → " + r.felder);
   }
-  assert.deepEqual(lesen("de", "am Sicherheitsventil 2,5 bar gemessen").felder, ["druck=2,5?"]);
 });
 
 test("8b – passende Artikelgröße wählt den Artikel und erzeugt keinen Messwert; ein eigens genannter Messwert bleibt", () => {
@@ -186,4 +185,34 @@ test("8c – ein Entwurf aus einer früheren Fassung behält den Vermerk zum abg
   S.draft.text = "Im Keller zwei Eckventile verbaut"; S.draft.speechCut = true;
   A.review();
   assert.equal(S.draft.rev.place.sure, false);
+});
+
+test("8d – ausdrücklich gemessen: der Wert am Artikelwort ist ein Messwert, auch wenn er der Typangabe gleicht", () => {
+  assert.deepEqual(lesen("de", "Am Sicherheitsventil 3 bar gemessen.").felder, ["druck=3"]);
+  assert.deepEqual(lesen("en", "Measured at the pressure relief valve 3 bar.").felder, ["druck=3"]);
+  assert.deepEqual(lesen("de", "am Sicherheitsventil 2,5 bar gemessen").felder, ["druck=2,5"]);
+  assert.deepEqual(lesen("de", "Sicherheitsventil 3 bar eingebaut").felder, []);
+});
+
+test("8d – ein eigens genannter Messwert geht der fraglichen Artikelgröße vor", () => {
+  for (const [lang, text, feld] of [["de", "Sicherheitsventil 6 bar eingebaut, Anlagendruck 1,4 bar.", "druck=1,4"], ["en", "Fitted a pressure relief valve 6 bar, system pressure 1.4 bar.", "druck=1.4"]]) {
+    const r = lesen(lang, text);
+    assert.deepEqual([r.material, r.unklar, r.felder], [[], true, [feld]], text);
+  }
+});
+
+test("8d – zwei Störcodes im ersten Diktat bleiben beide stehen und gelten nicht als sicher", () => {
+  assert.deepEqual(lesen("de", "Störcode F28 und F29.").felder, ["code=F28 / F29?"]);
+  assert.deepEqual(lesen("en", "Fault codes F28 and F29.").felder, ["code=F28 / F29?"]);
+  assert.deepEqual(lesen("de", "Therme zeigt F28, Anlagendruck 1,4 bar").felder, ["code=F28", "druck=1,4"]);
+});
+
+test("8d – Verneinung mit Beiwort; eine gelernte Zuordnung geht dem Katalogwort vor", () => {
+  assert.equal(lesen("de", "Nicht im alten Keller.").ort, null);
+  assert.equal(lesen("en", "Not in the old basement.").ort, null);
+  assert.equal(lesen("de", "Kein Druck im Keller").ort, "keller");
+  const ctx = vm.createContext({ navigator: { language: "de" } }); ctx.window = ctx;
+  for (const file of ["i18n.js", "pack-shk.js", "core.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs", file), "utf8"), ctx, { filename: file });
+  const e = ctx.Core.extract("Im Heizraum", ctx.PACKS.de, { learned: { heizraum: { kind: "place", id: "keller" } }, extraFields: [] });
+  assert.deepEqual([e.place.id, e.place.sure], ["keller", false]);
 });
