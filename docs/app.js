@@ -206,34 +206,44 @@
     plug() { const C = window.Capacitor; return (fullId() && isNative() && C.getPlatform && C.getPlatform() === "ios" && C.Plugins && C.Plugins.Vollversion) || null; },
     may() { return Core.License.mayCreate(this.s); },
     left() { return Core.License.left(this.s.used); },
-    async keep() { const ok = await Store.set("lizenz", { used: this.s.used, full: this.s.full }); const p = this.plug(); if (p) { try { await p.setUsed({ used: this.s.used }); } catch (e) { /* Schlüsselbund nicht erreichbar: der Gerätespeicher gilt */ } } return ok; },
+    gen: 0, // jede Abfrage und jeder Kauf zählt hoch: eine ältere, verspätete Antwort ändert nichts mehr (Codex, Lauf 7b)
+    rec() { return { used: this.s.used, full: this.s.full }; },
+    // Schlüsselbund mit dem gespeicherten Stand abgleichen; schlägt das fehl, gilt der Gerätespeicher und es wird beim nächsten Start nachgeholt
+    async sync() { const p = this.plug(); if (p) { try { await p.setUsed({ used: this.s.used }); } catch (e) { /* */ } } },
+    async keep() { const ok = await Store.set("lizenz", this.rec()); await this.sync(); return ok; },
+    // nur der Gerätespeicher: schnell und ohne Netz. Der Store wird danach gefragt, die Bedienung wartet nicht darauf
     async load() {
       const st = (await Store.get("lizenz", null)) || {};
       this.s.used = Core.License.used(st.used); this.s.full = st.full === true;
       const p = this.plug(); if (!p) return;
       this.s.active = true;
       // bestätigt Apple einen Kauf später (z. B. eine Kaufanfrage in der Familie), meldet das Kaufmodul „changed“
-      try { p.addListener("changed", () => { this.ask().then(render); }); } catch (e) { /* ohne Meldung: der Stand wird beim nächsten Start gelesen */ }
-      await this.ask();
+      try { p.addListener("changed", () => { this.ask().then(() => { if (this.s.full) this.s.note = ""; render(); }); }); } catch (e) { /* ohne Meldung: der Stand wird beim nächsten Start gelesen */ }
     },
-    // Stand vom Store holen: Preis, Besitz, Zähler im Schlüsselbund. Schlägt die Abfrage fehl, bleibt der zuletzt bekannte Besitz gültig
+    // Stand vom Store holen: Besitz und Zähler im Schlüsselbund, getrennt davon der Preis. Schlägt die Abfrage fehl, bleibt der zuletzt bekannte Besitz gültig
     async ask() {
       const p = this.plug(); if (!p) return;
+      const g = ++this.gen;
       try {
         const r = await p.status({ product: fullId() });
-        const before = JSON.stringify([this.s.used, this.s.full]);
-        this.s.used = Core.License.used(this.s.used, r.used);
-        if (r.checked === true) this.s.full = r.owned === true;
-        this.s.price = typeof r.price === "string" ? r.price : "";
-        if (before !== JSON.stringify([this.s.used, this.s.full]) || r.used !== this.s.used) await this.keep();
-      } catch (e) { this.s.price = ""; }
+        if (g === this.gen) {
+          const before = JSON.stringify(this.rec());
+          this.s.used = Core.License.used(this.s.used, r.used);
+          if (r.checked === true) this.s.full = r.owned === true;
+          if (before !== JSON.stringify(this.rec())) await Store.set("lizenz", this.rec());
+          if (r.used !== this.s.used) await this.sync();
+        }
+      } catch (e) { /* Besitz ungeklärt: der gespeicherte Stand bleibt */ }
+      try { const r = await p.price({ product: fullId() }); this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { this.s.price = ""; }
     },
-    async count(n) { this.s.used = Core.License.used(this.s.used) + (n || 1); await this.keep(); },
+    // neuer Zählerstand für eine Speicherung, die Einsatz und Zähler gemeinsam sichert
+    next(n) { return { used: Core.License.used(this.s.used) + (n || 1), full: this.s.full }; },
     async buy() {
       const p = this.plug(); if (!p || this.s.busy) return;
       this.s.busy = "buy"; this.s.note = ""; render();
       try {
         const r = await p.buy({ product: fullId() });
+        this.gen++;
         if (r.owned === true) { this.s.full = true; await this.keep(); this.s.note = T("Vollversion freigeschaltet. Danke!"); }
         else if (r.pending === true) this.s.note = T("Der Kauf wartet noch auf eine Freigabe. Sobald er bestätigt ist, wird die Vollversion von selbst freigeschaltet.");
         else if (r.cancelled !== true) this.s.note = T("Der Kauf wurde nicht abgeschlossen. Es wurde nichts berechnet.");
@@ -244,9 +254,13 @@
       const p = this.plug(); if (!p || this.s.busy) return;
       this.s.busy = "restore"; this.s.note = ""; render();
       try {
-        const r = await p.restore({ product: fullId() });
-        if (r.owned === true) { this.s.full = true; await this.keep(); this.s.note = T("Vollversion wiederhergestellt."); }
-        else this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+        // ohne Netz kann der Abgleich hängen: nach 45 s gilt er als nicht möglich, die Tasten werden wieder frei (DeepSeek, Lauf 7b)
+        const r = await Promise.race([p.restore({ product: fullId() }), new Promise((ok, no) => window.setTimeout(() => no(new Error("Zeit")), 45000))]);
+        this.gen++;
+        // der Abgleich mit dem App Store ist gelungen: was er meldet, gilt in beide Richtungen
+        const was = this.s.full; this.s.full = r.owned === true;
+        if (was !== this.s.full) await this.keep();
+        this.s.note = this.s.full ? T("Vollversion wiederhergestellt.") : T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
       } catch (e) { this.s.note = T("Wiederherstellen ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); }
       this.s.busy = ""; render();
     },
@@ -383,8 +397,12 @@
   // Fingerabdruck dessen, was die Unterschrift bestätigt: ändert sich danach etwas, muss neu unterschrieben werden
   function contentKey(j) {
     // alles, was im PDF steht: Inhalt, Zeiten, Namen, Betrieb, Sprache
+    // Kopf des Berichts: Anschrift, Telefon, UID, Logo, Beispiel-Kennzeichen. Nur angehängt, wenn etwas davon gesetzt ist – so bleibt der
+    // Fingerabdruck bereits unterschriebener Berichte aus älteren Fassungen gleich (Codex, Lauf 7b)
+    const st = S.settings, head = [st.companyAddress || "", st.companyPhone || "", st.companyUid || "", (st.logo && st.logo.data) || "", j.demo ? 1 : 0];
     const s = JSON.stringify([j.customer, j.asset, j.issue, j.kind, j.crew, j.checklist, j.signer, j.arrivedAt, j.departedAt, j.leftAt, S.settings.company, S.settings.tech, P.lang,
-      j.entries.map((e) => [e.id, e.type, e.text, e.component, e.place, e.fields, e.materials, e.status, (e.photos || []).map((p) => [p.data, p.marked]), (e.audio || []).length])]);
+      j.entries.map((e) => [e.id, e.type, e.text, e.component, e.place, e.fields, e.materials, e.status, (e.photos || []).map((p) => [p.data, p.marked]), (e.audio || []).length])]
+      .concat(head.some(Boolean) ? [head] : []));
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
     return s.length + ":" + h.toString(36);
   }
@@ -480,15 +498,20 @@
   async function delDemos(keep) {
     const old = { jobs: S.jobs, outbox: S.outbox, settings: S.settings };
     const demos = S.jobs.filter((j) => j.demo), kept = keep ? demos.filter(demoUsed) : [];
+    // behaltene Beispiele werden eigene Einsätze und zählen: reichen die freien Einsätze nicht, bleibt alles, wie es ist
+    if (kept.length && Lic.s.active && !Lic.s.full && kept.length > Lic.left()) {
+      toast(T("{n} bearbeitete Beispiele zu behalten braucht {n} freie Einsätze, frei sind noch {m}. Mit der Vollversion (unter Mehr) geht es; sonst „Alle löschen“.", { n: kept.length, m: Lic.left() })); return;
+    }
+    const lic = kept.length ? Lic.next(kept.length) : null;
     const ids = new Set(demos.filter((j) => !kept.includes(j)).map((j) => j.id));
     S.confirmDemos = false;
     S.jobs = S.jobs.filter((j) => !ids.has(j.id)).map((j) => kept.includes(j) ? Object.assign({}, j, { demo: false }) : j);
     S.outbox = S.outbox.filter((m) => !ids.has(m.jobId));
     S.settings = Object.assign({}, S.settings, { demosOff: true });
     const dropWork = !!(S.workRef && ids.has(S.workRef.jobId)); // gesicherter Entwurf eines gelöschten Beispiels: in derselben Transaktion weg
-    if (!(await save(false, dropWork ? { work: null } : null))) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
+    if (!(await save(false, Object.assign({}, lic ? { lizenz: lic } : null, dropWork ? { work: null } : null)))) { Object.assign(S, old); render(); toast(T("Löschen hat nicht geklappt, es ist noch alles da. Ist der Speicher des Handys voll?")); return; }
     if (dropWork) S.workRef = null;
-    if (kept.length) await Lic.count(kept.length); // behaltene Beispiele sind ab jetzt eigene Einsätze
+    if (lic) { Lic.s.used = lic.used; Lic.sync(); } // behaltene Beispiele sind ab jetzt eigene Einsätze
     if (S.draft && ids.has(S.draft.jobId || S.jobId)) S.draft = null;
     if (ids.has(S.jobId)) S.jobId = null;
     go("today"); toast(kept.length ? T("Beispiele gelöscht, {n} bearbeitete als eigene Einsätze behalten.", { n: kept.length }) : T("Beispiele gelöscht. Jetzt den ersten eigenen Einsatz anlegen."));
@@ -1498,7 +1521,7 @@
     if (d.usage != null && !Object.values(d.usage).every(obj)) return false;
     if (d.outbox != null && new Set(d.outbox.map((m) => m && m.id)).size !== d.outbox.length) return false;
     const st = d.settings || {};
-    if (!(st.logo == null || (obj(st.logo) && typeof st.logo.data === "string" && /^data:image\/jpeg;base64,/.test(st.logo.data) && st.logo.w > 0 && st.logo.h > 0))) return false;
+    if (!(st.logo == null || (obj(st.logo) && typeof st.logo.data === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]{100,}={0,2}$/.test(st.logo.data) && st.logo.data.length < 1500000 && Number.isInteger(st.logo.w) && Number.isInteger(st.logo.h) && st.logo.w > 0 && st.logo.h > 0 && st.logo.w <= 600 && st.logo.h <= 600))) return false;
     if (!["company", "companyAddress", "companyPhone", "companyUid", "tech", "officeEmail", "stockEmail", "lang", "testCond"].every((k) => str(st[k])) || !(st.theme == null || ["auto", "light", "dark", "sun"].includes(st.theme)) || !(st.recordAudio == null || typeof st.recordAudio === "boolean")) return false;
     return d.outbox == null || d.outbox.every((m) => obj(m) && typeof m.id === "string" && str(m.subject) && str(m.body) && str(m.to) && str(m.attach) && (m.docs == null || Array.isArray(m.docs)));
   }
@@ -1643,10 +1666,10 @@
     const INK = "#14181f", MUTED = "#535b68";
     const css = getComputedStyle(document.documentElement);
     const brandA = css.getPropertyValue("--brand-a").trim() || INK, brandB = css.getPropertyValue("--brand-b").trim() || MUTED;
-    const txt = (s, size, bold, color) => {
+    const txt = (s, size, bold, color, width) => {
       doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size || 10); doc.setTextColor(color || INK);
       // zeilenweise, damit auch ein sehr langer Absatz auf der nächsten Seite weitergeht statt unten abgeschnitten zu werden
-      const lines = doc.splitTextToSize(String(s), CW), lh = (size || 10) * 0.42;
+      const lines = doc.splitTextToSize(String(s), width || CW), lh = (size || 10) * 0.42;
       lines.forEach((l) => { need(lh + 1); doc.text(l, M, y + (size || 10) * 0.35); y += lh; }); y += 1.5;
     };
     const rule = () => { need(4); doc.setDrawColor("#d5dae2"); doc.line(M, y, W - M, y); y += 4; };
@@ -1699,14 +1722,16 @@
         doc.setFillColor(brandA); doc.rect(0, 0, W * 0.62, 4, "F"); doc.setFillColor(brandB); doc.rect(W * 0.62, 0, W * 0.38, 4, "F");
         y = 12;
         // Firmenlogo oben rechts (höchstens 44 × 18 mm), daneben Name und Angaben des Betriebs
-        const lg = S.settings.logo; let logoH = 0;
+        const lg = S.settings.logo; let logoH = 0, logoW = 0;
         if (lg && lg.data && lg.w > 0 && lg.h > 0) {
           const k = Math.min(44 / lg.w, 18 / lg.h), lw = lg.w * k, lh = lg.h * k;
-          try { doc.addImage(lg.data, "JPEG", W - M - lw, 8, lw, lh); logoH = lh; } catch (e) { /* Logo nicht lesbar: Bericht ohne Logo */ }
+          try { doc.addImage(lg.data, "JPEG", W - M - lw, 8, lw, lh); logoH = lh; logoW = lw; } catch (e) { /* Logo nicht lesbar: Bericht ohne Logo */ }
         }
-        txt(S.settings.company || P.labels.company, 10, true, MUTED);
+        // neben dem Logo ist die Textspalte schmaler: ein langer Firmenname bricht um, statt über das Logo zu laufen (Codex, Lauf 7b)
+        const headW = logoW ? CW - logoW - 6 : CW;
+        txt(S.settings.company || P.labels.company, 10, true, MUTED, headW);
         const firm = [S.settings.companyAddress, S.settings.companyPhone, S.settings.companyUid].map((v) => (v || "").trim()).filter(Boolean).join(" · ");
-        if (firm) txt(firm, 8.5, false, MUTED);
+        if (firm) txt(firm, 8.5, false, MUTED, headW);
         if (logoH && y < 8 + logoH + 2) y = 8 + logoH + 2;
         if (j.demo) txt(T("BEISPIEL – kein echter Einsatz"), 10, true);
         txt(title, 20, true); txt(dShort(j.arrivedAt || j.scheduled) + (S.settings.tech ? " · " + leadRole() + ": " + S.settings.tech : ""), 10, false, MUTED); rule();
@@ -2265,12 +2290,16 @@
       if (S.listen && S.listen.target === "issue") { S.afterStop = () => { if (S.newJob === n) A.njsave(); }; stopListening(); return; }
       const c = comp(n.component);
       const j = { id: uid(), kind: n.kind, trade: n.trade || c.trade || null, scheduled: new Date().toISOString(), customer: { name: n.name.trim(), address: n.address.trim(), phone: n.phone.trim(), email: (n.email || "").trim() }, asset: { component: c.id, label: c.label, maker: n.maker.trim(), year: "" }, issue: n.issue.trim(), entries: [] };
+      if (S.njSaving) return; // zweiter Tipp, während der erste noch speichert: derselbe Entwurf wird nur einmal angelegt (Codex, Lauf 7b)
+      S.njSaving = true;
       S.jobs.push(j);
       const dropWork = !!S.workRef; // gesicherter Entwurf des neuen Einsatzes: mit dem Einsatz löschen
-      save(false, dropWork ? { work: null } : null).then((ok) => {
+      const lic = Lic.next(1); // Einsatz und Zähler gehen in derselben Speicherung auf das Gerät
+      save(false, Object.assign({ lizenz: lic }, dropWork ? { work: null } : null)).then((ok) => {
+        S.njSaving = false;
         if (ok && dropWork) S.workRef = null;
         if (!ok) { S.jobs.splice(S.jobs.indexOf(j), 1); render(); toast(T("Nicht gespeichert. Ist der Speicher des Handys voll? Die Eingaben bleiben stehen.")); return; }
-        Lic.count(1);
+        Lic.s.used = lic.used; Lic.sync();
         go("job", { jobId: j.id, newJob: null });
       });
     },
@@ -2471,10 +2500,12 @@
     S.outbox = await Store.get("outbox", []);
     S.learned = await Store.get("learned", {});
     S.usage = await Store.get("usage", {});
-    await Lic.load();
     S.settings = Object.assign(S.settings, await Store.get("settings", {}));
     S.ext = Object.assign({ articles: [], places: [], fav: { article: [], place: [] } }, await Store.get("ext", {}));
     S.workRef = await Store.get("work", null); // einmal lesen: für den Startfilter und die Wiederherstellung
+    // Vollversion: erst der Stand vom Gerät, dann – ohne die Bedienung aufzuhalten – Besitz und Preis vom Store
+    await Lic.load();
+    Lic.ask().then(() => { if (S.view === "today" || S.view === "settings" || S.view === "upgrade") render(); });
     if (Store.readFail) toast(T("Die gespeicherten Einsätze ließen sich nicht lesen. Bitte die App neu starten. Bis dahin wird nichts überschrieben."));
     // Einsätze und Nachrichten, die bei einem früheren Speicherproblem nur im Browser-Speicher landeten, übernehmen
     if (Store.lsLeft && !Store.readFail) {

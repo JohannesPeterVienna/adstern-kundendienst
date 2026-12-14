@@ -1,0 +1,138 @@
+// Vollversion in der App selbst (echte Aktionen aus app.js, ohne Browser). Aus der Gegenprüfung von Codex, Lauf 7b (14.12.2026), übernommen.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const docs = path.resolve(__dirname, '../docs');
+function fixture(plugin = {}) {
+  const noop = () => {};
+  const root = { addEventListener: noop, setAttribute: noop, appendChild: noop, querySelector: () => null };
+  const ctx = vm.createContext({
+    document: { ...root, body: root, documentElement: root, createElement: () => ({ ...root }),
+      getElementById: id => id === 'app' ? root : null, querySelectorAll: () => [] },
+    navigator: { language: 'de', onLine: true }, setTimeout: noop, clearTimeout: noop,
+    addEventListener: noop, scrollTo: noop, getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    Capacitor: { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Vollversion: plugin } }
+  });
+  ctx.window = ctx;
+  for (const file of ['i18n.js', 'pack-shk.js', 'demo.js', 'core.js', 'app.js']) {
+    let source = fs.readFileSync(path.join(docs, file), 'utf8');
+    // die echten Aktionen und die echte Darstellung bleiben; nur der automatische Start wird durch einen Testzugang ersetzt
+    if (file === 'app.js') source = source.slice(0, source.indexOf('  (async function boot()')) +
+      'window.testApp = { A, S, Lic, seed, contentKey, validBackup, makePdf, delDemos }; })();';
+    vm.runInContext(source, ctx, { filename: file });
+  }
+  ctx.Core.Store.set = async () => true;
+  ctx.Core.Store.setMany = async () => true;
+  ctx.testApp.Lic.s.active = true;
+  return { ...ctx.testApp, store: ctx.Core.Store, ctx };
+}
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('ein fehlgeschlagenes Speichern verbraucht keinen freien Einsatz', async () => {
+  const { A, S, Lic, store } = fixture();
+  store.setMany = async () => false;
+  A.newjob(); S.newJob.name = 'Prüfbetrieb'; A.njsave();
+  await settle();
+  assert.equal(S.jobs.length, 0);
+  assert.equal(Lic.s.used, 0);
+  assert.equal(S.newJob.name, 'Prüfbetrieb');
+});
+
+test('zwei Bestätigungen desselben Entwurfs erzeugen genau einen Einsatz', async () => {
+  const { A, S, Lic } = fixture();
+  Lic.s.used = 2;
+  A.newjob(); S.newJob.name = 'Prüfbetrieb';
+  A.njsave(); A.njsave();
+  await settle();
+  assert.deepEqual([S.jobs.length, Lic.s.used], [1, 3]);
+});
+
+test('Einsatz und Zähler gehen in derselben Speicherung auf das Gerät', async () => {
+  const { A, S, Lic, store } = fixture();
+  const calls = [];
+  store.setMany = async (o) => { calls.push(o); return true; };
+  Lic.s.used = 1;
+  A.newjob(); S.newJob.name = 'Prüfbetrieb'; A.njsave();
+  await settle();
+  const c = calls.find((o) => o.lizenz);
+  assert.ok(c && Array.isArray(c.jobs) && c.jobs.length === 1, 'Einsatz und Zähler im selben Aufruf');
+  assert.equal(c.lizenz.used, 2);
+});
+
+test('der vierte Einsatz führt zur Ansicht Vollversion, ohne dass etwas angelegt wird', async () => {
+  const { A, S, Lic } = fixture();
+  Lic.s.used = 3;
+  A.newjob();
+  assert.equal(S.view, 'upgrade');
+  assert.equal(S.jobs.length, 0);
+});
+
+test('eine veraltete Statusantwort bewahrt einen inzwischen bestätigten Kauf', async () => {
+  const pending = Promise.withResolvers();
+  const { Lic } = fixture({ status: () => pending.promise, buy: async () => ({ owned: true }) });
+  const first = Lic.ask();
+  await Lic.buy();
+  pending.resolve({ checked: true, owned: false, used: 3 });
+  await first;
+  assert.equal(Lic.s.full, true);
+});
+
+test('Wiederherstellen ohne Anspruch nimmt eine nur lokal vermerkte Vollversion zurück', async () => {
+  const { Lic } = fixture({ restore: async () => ({ owned: false }) });
+  Lic.s.full = true;
+  await Lic.restore();
+  assert.equal(Lic.s.full, false);
+});
+
+test('ein Fehler der Statusabfrage sperrt eine gekaufte Vollversion nicht', async () => {
+  const { Lic } = fixture({ status: async () => { throw new Error('kein Netz'); } });
+  Lic.s.full = true; Lic.s.used = 9;
+  await Lic.ask();
+  assert.equal(Lic.s.full, true);
+  assert.equal(Lic.may(), true);
+});
+
+test('bearbeitete Beispiele behalten: nur, wenn die freien Einsätze reichen', async () => {
+  const { S, Lic, seed, delDemos } = fixture();
+  S.jobs = seed().map((j) => Object.assign({ entries: [] }, j, { arrivedAt: new Date().toISOString() })); // alle drei bearbeitet
+  const n = S.jobs.length;
+  Lic.s.used = 3 - (n - 1); // ein Platz zu wenig
+  await delDemos(true);
+  assert.equal(S.jobs.filter((j) => j.demo).length, n, 'nichts umgewandelt, nichts gelöscht');
+  Lic.s.used = 3 - n;
+  await delDemos(true);
+  assert.equal(S.jobs.filter((j) => j.demo).length, 0);
+  assert.equal(S.jobs.length, n);
+  assert.equal(Lic.s.used, 3);
+});
+
+test('eine geänderte UID verlangt eine neue Unterschrift; ohne neue Angaben bleibt der Fingerabdruck wie bisher', () => {
+  const { S, seed, contentKey } = fixture();
+  const job = seed()[0];
+  const before = contentKey(Object.assign({}, job, { demo: false }));
+  S.settings.companyUid = 'ATU12345678';
+  assert.notEqual(contentKey(Object.assign({}, job, { demo: false })), before);
+});
+
+test('eine Sicherung mit leerem oder falsch bemaßtem Logo wird abgewiesen, eine alte ohne Logo bleibt lesbar', () => {
+  const { validBackup } = fixture();
+  assert.equal(validBackup({ jobs: [], settings: { logo: { data: 'data:image/jpeg;base64,', w: '8', h: 8 } } }), false);
+  assert.equal(validBackup({ jobs: [], settings: { logo: { data: 'data:image/jpeg;base64,' + 'A'.repeat(200), w: '8', h: 8 } } }), false);
+  assert.equal(validBackup({ jobs: [], settings: { company: 'Altbestand' } }), true);
+});
+
+test('„Alles löschen“ fasst den Zähler nicht an', async () => {
+  const { A, S, Lic, store } = fixture();
+  const calls = [];
+  store.setMany = async (o) => { calls.push(o); return true; };
+  Lic.s.used = 3;
+  S.confirmReset = true;
+  await A.reset2();
+  await settle();
+  assert.equal(Lic.s.used, 3);
+  assert.equal(Lic.left(), 0);
+  assert.ok(calls.every((o) => !('lizenz' in o)), 'der Zähler wird beim Löschen nicht überschrieben');
+});

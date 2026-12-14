@@ -12,6 +12,7 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Vollversion"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "price", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "buy", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setUsed", returnType: CAPPluginReturnPromise)
@@ -23,10 +24,11 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
         // Käufe, die außerhalb der Kaufansicht bestätigt werden (z. B. „Kaufanfrage“ in der Familie): abschließen und der Oberfläche melden
         updates = Task.detached { [weak self] in
             for await result in Transaction.updates {
-                if case .verified(let transaction) = result {
-                    await transaction.finish()
-                    self?.notifyListeners("changed", data: ["product": transaction.productID])
-                }
+                // nur geprüfte Vorgänge; erst der Oberfläche melden (sie liest den Besitz neu), dann abschließen
+                guard case .verified(let transaction) = result else { continue }
+                let product = transaction.productID
+                await MainActor.run { self?.notifyListeners("changed", data: ["product": product]) }
+                await transaction.finish()
             }
         }
     }
@@ -48,10 +50,24 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func status(_ call: CAPPluginCall) {
         guard let id = call.getString("product"), !id.isEmpty else { call.reject("product fehlt"); return }
         Task {
+            // Besitz aus den geprüften Berechtigungen (auch ohne Netz); der Preis wird getrennt geladen (price)
             let owned = await self.owns(id)
-            var price = ""
-            if let product = try? await Product.products(for: [id]).first { price = product.displayPrice }
-            call.resolve(["checked": true, "owned": owned, "price": price, "used": Self.readUsed()])
+            var out: [String: Any] = ["checked": true, "owned": owned]
+            // Zähler nur melden, wenn der Schlüsselbund lesbar war; sonst gilt der Stand im Gerätespeicher
+            if let used = Self.readUsed() { out["used"] = used }
+            call.resolve(out)
+        }
+    }
+
+    @objc func price(_ call: CAPPluginCall) {
+        guard let id = call.getString("product"), !id.isEmpty else { call.reject("product fehlt"); return }
+        Task {
+            do {
+                guard let product = try await Product.products(for: [id]).first else { call.reject("Produkt nicht gefunden"); return }
+                call.resolve(["price": product.displayPrice])
+            } catch {
+                call.reject(error.localizedDescription)
+            }
         }
     }
 
@@ -103,28 +119,30 @@ public class VollversionPlugin: CAPPlugin, CAPBridgedPlugin {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
     }
 
-    private static func readUsed() -> Int {
+    /// Liest den Zähler: 0, wenn es noch keinen Eintrag gibt; nil, wenn der Schlüsselbund nicht lesbar war (z. B. Gerät noch nie entsperrt).
+    private static func readUsed() -> Int? {
         var q = query()
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data,
-              let text = String(data: data, encoding: .utf8), let n = Int(text), n > 0 else { return 0 }
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        if status == errSecItemNotFound { return 0 }
+        guard status == errSecSuccess, let data = out as? Data, let text = String(data: data, encoding: .utf8), let n = Int(text), n >= 0 else { return nil }
         return n
     }
 
-    /// Schreibt den Zähler; er geht nie zurück.
+    /// Schreibt den Zähler; er geht nie zurück. Meldet einen Fehler, wenn der Schlüsselbund nicht erreichbar war (die App holt es dann nach).
     @objc func setUsed(_ call: CAPPluginCall) {
-        let wanted = call.getInt("used") ?? 0
-        let n = max(wanted, Self.readUsed())
+        guard let current = Self.readUsed() else { call.reject("Schlüsselbund nicht lesbar"); return }
+        let n = max(call.getInt("used") ?? 0, current)
         let data = Data(String(n).utf8)
-        let status = SecItemUpdate(Self.query() as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        var status = SecItemUpdate(Self.query() as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if status == errSecItemNotFound {
             var add = Self.query()
             add[kSecValueData as String] = data
             add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            SecItemAdd(add as CFDictionary, nil)
+            status = SecItemAdd(add as CFDictionary, nil)
         }
-        call.resolve(["used": n])
+        if status == errSecSuccess { call.resolve(["used": n]) } else { call.reject("Schlüsselbund nicht schreibbar (\(status))") }
     }
 }

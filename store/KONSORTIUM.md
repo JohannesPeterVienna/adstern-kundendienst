@@ -705,3 +705,29 @@ Codex: 98/98 Tests, 6n.1 und 6n.2 bestätigt behoben, 128 Messfeld- und 30 Check
 | Android | `_builds/servicebericht/servicebericht-1.0.0-4.aab` (2 501 729 Bytes, 02.12.2026 01:51), versionCode 4 |
 | iOS | CFBundleVersion 4, Version 1.0.0 |
 | Plugin | Capgo Speech 8.6.0 mit Patch-Markierungen (Test „installierte iOS-Plugin-Patches“ in Lauf 6o bestanden) |
+
+### Lauf 7a – Erlösmodell und Bezahlschranke (14.12.2026, Auftrag Johannes)
+Codex, DeepSeek, Gemini 3.5 Flash (EU) – alle drei geantwortet; Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf7a/`. Einstimmig: Einmalkauf „Vollversion“ (nicht verbrauchbar) statt Abo, Kauf schon in 1.0, Gratis-Kontingent insgesamt statt pro Monat. Preis 29,99 € (Codex) / 34,99 € (DeepSeek) / 39,99 € (Gemini); Kontingent 3 / 4 / 5. Entscheidung (Claude im Auftrag Johannes): 29,99 €, 3 eigene Einsätze, Schranke beim Anlegen des vierten; dazu Firmenlogo und Firmendaten im PDF.
+
+### Lauf 7b – Umsetzung Build 5 (Vollversion, Kaufmodul, Firmenlogo), Stand aec6a2a (14.12.2026)
+Codex (eigene Kopie mit Testrecht: 103/103, sechs Zusatztests, davon vier rot), DeepSeek, Gemini 3.5 Flash (EU): alle „FREIGABE: nein“. Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261214-lauf7b/` (Codex: `repo/PRUEFBERICHT-7b.md`, `repo/tests/codex-7b/`).
+
+| Nr. | Von | Befund | Erledigung |
+|---|---|---|---|
+| 7b.1 | Codex (BLOCKER) | Zwei Bestätigungen desselben Entwurfs → zwei Einsätze, Zähler 4; Zähler getrennt vom Einsatz gespeichert | Sperre gegen den zweiten Aufruf (`S.njSaving`); Einsatz, Entwurfsbereinigung und Zähler in einer Speicherung (`save(…, { lizenz })`), Schlüsselbund danach abgeglichen. Tests in `tests/vollversion-app.test.js` |
+| 7b.2 | Codex (BLOCKER) | „Bearbeitete behalten“ überschreitet das Kontingent | vorher geprüft: reichen die freien Einsätze nicht, bleibt alles unverändert, Hinweis auf Vollversion bzw. „Alle löschen“; Zählung in derselben Speicherung. Test |
+| 7b.3 | Codex (BLOCKER) | verspätete Statusantwort sperrt bestätigten Kauf; Wiederherstellen ohne Anspruch lässt `full` stehen | Zähler der Abfragen (`Lic.gen`), ältere Antworten werden verworfen; Preis getrennt vom Besitz (`price`); Wiederherstellen gilt in beide Richtungen; Fehler der Abfrage ändert den Besitz nicht. Tests |
+| 7b.4 | Codex (BLOCKER) | Start: Einstellungen/Entwurf wurden erst nach der Preisabfrage gelesen | erst alle lokalen Daten, dann Stand der Vollversion vom Gerät; die Store-Abfrage läuft danach, ohne die Bedienung aufzuhalten |
+| 7b.5 | Codex (BLOCKER) | Unterschrift deckt den neuen Berichtskopf nicht | `contentKey` enthält Anschrift, Telefon, UID, Logo, Beispiel-Kennzeichen (nur wenn gesetzt, damit ältere Unterschriften gültig bleiben). Test |
+| 7b.6 | Codex (BLOCKER) | Buildnummer 4 | iOS `CURRENT_PROJECT_VERSION = 5`, Android `versionCode 5` |
+| 7b.7 | alle drei (BLOCKER) | Store- und Rechtstexte verneinen Käufe | in cc1dbb0 umgestellt (nach dem geprüften Stand): Nutzungsbedingungen, Datenschutz, Hilfe DE/EN, Store-Texte mit Preis-Absatz; Apple-Fassung ohne „Google“ (2.3.10). Prüfnotiz/`KONSOLEN-ANGABEN.md` folgt vor der Einreichung |
+| 7b.8 | Codex, DeepSeek (SOLLTE) | Schlüsselbund: Lesefehler wie 0, Schreibfehler als Erfolg | `readUsed` liefert bei Fehler nichts (Gerätespeicher gilt), `setUsed` meldet Fehler; die App gleicht beim nächsten Start ab |
+| 7b.9 | Codex, DeepSeek, Gemini (SOLLTE) | Transaction.updates: jede Transaktion vor der Meldung beendet, nicht am Haupt-Thread | erst melden (MainActor), dann abschließen; die Oberfläche löscht dabei den Hinweis „wartet auf Freigabe“ |
+| 7b.10 | alle drei (SOLLTE) | langer Firmenname läuft über das Logo | Textspalte neben dem Logo schmaler (`headW`), Umbruch |
+| 7b.11 | Codex (SOLLTE) | leeres JPEG / Breite als Text in einer Sicherung angenommen | Logo-Prüfung strenger (Base64 ≥ 100 Zeichen, ganzzahlige Maße ≤ 600). Test |
+| 7b.12 | DeepSeek (SOLLTE) | `super.capacitorDidLoad()` fehlt; „Wiederherstellen“ ohne Netz kann hängen; Test zu „Alles löschen“ fehlt | alle drei ergänzt |
+| 7b.13 | Gemini (BLOCKER) | alte Sicherungen würden wegen der neuen Felder abgewiesen | **widerlegt:** `str(undefined)` ist wahr (`v == null || …`); Codex' Test „alter Sicherungsstand ohne Logo bleibt lesbar“ besteht |
+| 7b.14 | Codex (SOLLTE) | importierte Einsätze aus Web/Android belasten das Kontingent nicht; alte Sicherung ohne Firmenfelder übernimmt die Angaben des Geräts | **Produktentscheidung:** gezählt wird beim Anlegen auf diesem Gerät; eingespielte Daten bleiben frei zugänglich (Apple 5.1.1: Daten sind nie Pfand). Firmenangaben gehören zum Gerät wie Name und E-Mail bisher |
+| 7b.15 | DeepSeek (SOLLTE) | Familienfreigabe | **Entscheidung:** für das Kaufprodukt aus (nicht umkehrbar, wenn an); die App spricht nur von „Ihrer Apple-ID“ |
+
+114/114 Tests, Browser-Ablauf mit nachgebildetem Kaufmodul erneut bestanden. Nachprüfung: Lauf 7c.

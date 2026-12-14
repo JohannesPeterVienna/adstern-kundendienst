@@ -4,6 +4,7 @@ import Capacitor
 /// Brücke mit dem eigenen Kaufmodul der App (Vollversion).
 final class AppBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        super.capacitorDidLoad()
         bridge?.registerPluginInstance(VollversionPlugin())
     }
 }

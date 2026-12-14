@@ -344,6 +344,7 @@
       "Zeichen Text": "Text characters",
       "Zur Checkliste": "Go to checklist",
       "Zurück": "Back",
+      "{n} bearbeitete Beispiele zu behalten braucht {n} freie Einsätze, frei sind noch {m}. Mit der Vollversion (unter Mehr) geht es; sonst „Alle löschen“.": "Keeping {n} edited examples needs {n} free jobs; {m} are left. It works with the full version (under More); otherwise choose “Delete all”.",
       "Logo (steht oben rechts auf dem Bericht)": "Logo (shown top right on the report)",
       "Ihr Logo": "Your logo",
       "Anderes Logo wählen": "Choose another logo",
