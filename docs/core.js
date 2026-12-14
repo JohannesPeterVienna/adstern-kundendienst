@@ -143,9 +143,9 @@
         const l = learned[heard];
         if (l.kind === kind && l.id === item.id) syns.push(heard);
       });
-      syns.forEach((s) => cands.push({ item, s }));
+      syns.forEach((s) => cands.push({ item, s, ownName: kind === "article" && !!item.own && s === item.label.toLowerCase() }));
     });
-    cands.sort((a, b) => b.s.length - a.s.length);
+    cands.sort((a, b) => b.s.length - a.s.length || Number(b.ownName) - Number(a.ownName));
     const taken = [];
     const hits = [];
     cands.forEach(({ item, s }) => {
@@ -260,7 +260,12 @@
 
     // Raum / Ort (Liste kommt aus dem Pack)
     const places = findTerms(t, pack.places || [], learned, "place");
-    if (places.length) out.place = { id: places[0].item.id, label: places[0].item.label, sure: !places[0].learned, raw: places[0].raw };
+    const affirmed = places.filter((h) => {
+      const clause = t.slice(0, h.start).split(/[,;.!?]|\b(?:sondern|aber|but)\b/).pop();
+      return !/\b(?:nicht|kein(?:e[nmrs]?)?|not|no)\b/.test(clause);
+    });
+    const place = affirmed[0];
+    if (place && affirmed.every((h) => h.item.id === place.item.id)) out.place = { id: place.item.id, label: place.item.label, sure: !place.learned, raw: place.raw };
 
     // Bauteil. Nichts gesagt: das Gerät des Einsatzes als Vorschlag (gelb), außer es wurde ein anderer Raum genannt
     const comps = findTerms(t, pack.components || [], learned, "component");
@@ -277,7 +282,7 @@
       if (m) {
         const code = m.length > 2 && m[2] ? (m[1] + m[2]).toUpperCase() : m[1].toUpperCase();
         fields.push({ key: "code", label: pack.code.label, value: code, unit: "", sure: true, raw: m[0].trim() });
-        work = work.replace(m[0], " ");
+        work = work.replace(m[0], " ".repeat(m[0].length));
         break;
       }
     }
@@ -300,12 +305,12 @@
       }
       if (ms.kind === "duration") {
         const tm = extractTime(work, pack);
-        if (tm) { push(fmtNum(Math.round(tm.h * 60), pack.lang), ms.unit || "min", tm.raw); work = work.replace(tm.raw, " "); }
+        if (tm) { push(fmtNum(Math.round(tm.h * 60), pack.lang), ms.unit || "min", tm.raw); work = work.replace(tm.raw, " ".repeat(tm.raw.length)); }
         return;
       }
       // Null-Worte zuerst, sonst läse das Muster die nächste Zahl im Satz
       const z = (ms.zero || []).find((w) => work.includes(w));
-      if (z) { push("0", ms.unit, z); work = work.replace(z, " "); return; }
+      if (z) { push("0", ms.unit, z); work = work.replace(z, " ".repeat(z.length)); return; }
       const m = new RegExp(ms.pattern, "i").exec(work);
       if (m) {
         const g = m.slice(1).find((x) => x != null);
@@ -316,7 +321,7 @@
         if (!isNaN(v)) {
           const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
           push(fmtNum(v, pack.lang), alt ? alt.unit : ms.unit, m[0]);
-          work = work.replace(m[0], " ");
+          work = work.replace(m[0], " ".repeat(m[0].length));
         }
       }
     });
@@ -329,6 +334,15 @@
       findTerms(work, pack.articles || [], learned, "article").forEach((h) => {
         const before = work.slice(Math.max(0, h.start - 32), h.start);
         const after = work.slice(h.end, h.end + 40);
+        // Typangabe im Artikelnamen: die gesagte Größe am Original prüfen, auch wenn sie schon als Messwert gelesen wurde.
+        const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
+        if (spec && h.raw !== h.item.label.toLowerCase()) {
+          const said = t.slice(h.end).match(/^(?:en|es|n|e|s)?\s+(\d+(?:,\d+)?)\s*([\p{L}%°]+)/u);
+          if (said && (toNum(said[1]) !== toNum(spec[1]) || said[2] !== spec[2])) {
+            out.materialUnclear = true;
+            return;
+          }
+        }
         let qty = null, unit = h.item.unit, sure = !h.learned;
         let m = new RegExp("(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")?\\s*(?:x\\s*)?(?:" + Lg(pack).fillers + ")?\\s*$").exec(before);
         if (!m) m = new RegExp("^[^\\d]{0,22}?(\\d+(?:,\\d+)?)\\s*(" + unitAlt + ")(?=[^a-zäöüß]|$)").exec(after);

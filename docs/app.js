@@ -179,8 +179,11 @@
   // Angefangene Eingabe (Eintrag oder neuer Einsatz) beim Wechsel in den Hintergrund sichern: beendet das System die App, kommt sie beim nächsten Start wieder
   // heard: bis eben gesprochener Text, der wegen des Wechsels noch nicht im Entwurf steht (sein Endergebnis kommt evtl. nicht mehr an)
   function saveWork(heard) {
-    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.draft.jobId || S.jobId, draft: Object.assign({}, S.draft, heard ? { text: (S.draft.text.trim() + " " + heard).trim() } : {}) }
+    const w = S.draft && S.jobId && (S.view === "capture" || S.view === "review") ? { at: Date.now(), jobId: S.draft.jobId || S.jobId, draft: Object.assign({}, S.draft, heard ? { text: (S.draft.text.trim() + " " + heard).trim(), speechCut: true } : {}) }
       : S.newJob && S.view === "newjob" ? { at: Date.now(), newJob: S.newJob } : null;
+    if (w && w.draft && S.view === "review" && S.sheet && S.sheet.kind === "addmaterial") {
+      w.pendingMaterial = { tmp: Object.assign({}, S.sheet.tmp), name: S.extNew.article };
+    }
     if (Store.readFail) return Promise.resolve(false); // unlesbarer Bestand: auch den Entwurf nicht überschreiben
     if (!w && S.workOrphan) return Promise.resolve(true); // beim Start nicht zuzuordnender Entwurf bleibt, bis er verfällt
     S.workOrphan = false;
@@ -189,7 +192,15 @@
   async function restoreWork() {
     const w = S.workRef;
     if (!w || Store.readFail || Date.now() - w.at > 3 * 864e5) return;
-    if (w.draft && S.jobs.some((j) => j.id === w.jobId && !j.closedAt)) { go("capture", { jobId: w.jobId, draft: Object.assign({}, w.draft, { jobId: w.jobId }) }); toast(T("Der angefangene Eintrag ist wieder da.")); }
+    if (w.draft && S.jobs.some((j) => j.id === w.jobId && !j.closedAt)) {
+      const data = { jobId: w.jobId, draft: Object.assign({}, w.draft, { jobId: w.jobId }) };
+      if (w.pendingMaterial && w.pendingMaterial.tmp && w.draft.rev) {
+        data.sheet = { kind: "addmaterial", tmp: Object.assign({}, w.pendingMaterial.tmp) };
+        S.extNew.article = w.pendingMaterial.name || "";
+      }
+      go(data.sheet ? "review" : "capture", data);
+      toast(T("Der angefangene Eintrag ist wieder da."));
+    }
     else if (w.newJob) { go("newjob", { newJob: w.newJob }); toast(T("Der angefangene Einsatz ist wieder da.")); }
     else { S.workOrphan = true; return; } // nicht zuzuordnen: liegen lassen (verfällt nach 3 Tagen)
     // die gesicherte Kopie bleibt, bis der Eintrag gespeichert ist oder die nächste Pause den neuen Stand sichert
@@ -390,6 +401,7 @@
     if (target === "draft" && (ref || S.draft)) {
       // in den Entwurf schreiben, für den das Diktat gestartet wurde – auch wenn inzwischen ein anderer offen ist
       const d = ref || S.draft;
+      if (cut && text.trim()) d.speechCut = true;
       d.text = (d.text ? d.text : "") + (d.text ? text : text.replace(/^\s+/, ""));
       if (d === S.draft) { const ta = document.getElementById("say"); if (ta) ta.value = d.text; updateDock(); }
     } else if (target === "field" && S.draft && S.sheet && S.sheet === ref) {
@@ -737,6 +749,10 @@
   function readDraft(d) {
     const j = job(), t = typeOf(d.type);
     const ex = extract(d.text, P, { learned: S.learned, defaultComponent: j.asset.component, materialMode: !!t.materialMode, defaultRoute: t.route, defaultStatus: t.defaultStatus || "erledigt", extraFields: t.fields || [], type: d.type });
+    if (d.speechCut) {
+      for (const item of [ex.component, ex.place, ...ex.fields, ...ex.materials]) if (item) item.sure = false;
+      toast(T("Diktat unterbrochen. Bitte alle Angaben prüfen."));
+    } else if (ex.materialUnclear) toast(T("Artikelgröße unklar. Bitte Material prüfen."));
     // Personen nicht gesagt: so viele, wie beim Einsatz eingetragen sind
     if ((t.fields || []).includes("personen") && !ex.fields.some((f) => f.key === "personen")) ex.fields.push(Object.assign({}, FIELD_DEFS.personen, { value: String(Times.crew(j, P.crewRoles).length), sure: true, raw: "" }));
     return ex;
@@ -898,6 +914,7 @@
       if (opt) return { value: opt.value, unit: null, sure: true, option: opt };
       // Teiltreffer (z. B. zwei Codes): ganzer Text bleibt sichtbar, Feld offen
       if (same && !(md && md.options)) return String(same.raw || "").toLowerCase().trim() === t ? { value: same.value, unit: null, sure: true } : { value: said || String(text).trim(), unit: null, sure: false };
+      if (f.key === "code") return { value: said || String(text).trim(), unit: null, sure: false };
       const otherField = (P.measures || []).concat(Object.values(FIELD_DEFS)).some((x) => x.key !== f.key && x.label && labelAt(said.toLowerCase(), x.label.toLowerCase()) >= 0);
       return { value: said || String(text).trim(), unit: null, sure: !otherField };
     }
@@ -956,7 +973,10 @@
     }
     const ex = extract(text, P, { learned: S.learned, materialMode: true, defaultComponent: null, extraFields: Object.keys(FIELD_DEFS), type: S.draft.type });
     if (sh.kind === "component" && ex.component) { r.component = Object.assign({}, ex.component, { sure: true }); S.sheet = null; }
-    else if (sh.kind === "place" && ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
+    else if (sh.kind === "place") {
+      if (ex.place) { r.place = Object.assign({}, ex.place, { sure: true }); S.sheet = null; }
+      else toast(T("Wert nicht eindeutig. Bitte prüfen."));
+    }
     else if (sh.kind === "field") {
       const f = r.fields[sh.i];
       sh.heard = true; const nv = fieldFromSpeech(f, text, ex);
@@ -971,6 +991,7 @@
     } else if (sh.kind === "material" || sh.kind === "addmaterial") {
       const m = sh.kind === "material" ? r.materials[sh.i] : sh.tmp;
       // Name der eigenen Position geht vor einem gleichlautenden Katalogwort (eigener Artikel mit demselben Namen wie ein Synonym)
+      if (ex.materialUnclear) { m.sure = false; toast(T("Artikelgröße unklar. Bitte Material prüfen.")); render(); return; }
       const ownRx = m.id && m.label ? new RegExp("(^|[^\\p{L}])" + String(m.label).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u") : null;
       let hit = ex.materials[0];
       if (ownRx && ownRx.test(normalize(text, P).toLowerCase()) && (!hit || hit.id !== m.id)) hit = { id: m.id, label: m.label, unit: m.unit, raw: String(m.label).toLowerCase() };
@@ -1132,10 +1153,18 @@
     const map = {};
     entries.forEach((e) => e.materials.forEach((m) => {
       const key = m.id + "|" + m.unit;
-      map[key] = map[key] || { label: m.label, unit: m.unit, qty: 0, open: false };
-      map[key].qty += Number(m.qty) || 0; if (e.status === "offen") map[key].open = true;
+      const total = map[key] || (map[key] = { label: m.label, unit: m.unit, qty: 0, open: false, decimals: 0 });
+      const qty = Number(m.qty) || 0;
+      const [mantissa, exponent = 0] = String(qty).split("e");
+      const fraction = mantissa.split(".")[1] || "";
+      total.decimals = Math.max(total.decimals, fraction.length - Number(exponent));
+      total.qty += qty;
+      if (e.status === "offen") total.open = true;
     }));
-    return Object.values(map);
+    return Object.values(map).map(({ decimals, ...total }) => {
+      if (decimals <= 100) total.qty = Number(total.qty.toFixed(decimals));
+      return total;
+    });
   }
 
   /* ---------- Bildschirm: Postausgang ---------- */

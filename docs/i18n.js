@@ -337,6 +337,8 @@
       "Weiterleiten an": "Pass on to",
       "Wert": "Value",
       "Wert eingetragen, aber noch nicht bewertet:": "Reading entered but not yet rated:",
+      "Diktat unterbrochen. Bitte alle Angaben prüfen.": "Dictation interrupted. Please check all details.",
+      "Artikelgröße unklar. Bitte Material prüfen.": "Item specification unclear. Please check the material.",
       "Wert nicht eindeutig. Bitte prüfen.": "Value unclear. Please check.",
       "Wie am Handy": "Like the phone",
       "Wieder offen": "Reopened",
