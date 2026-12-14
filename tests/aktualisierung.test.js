@@ -6,7 +6,7 @@ const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
 
 test("Ursprung der App ist fest: gleiche Daten nach jedem Update", () => {
-  const c = JSON.parse(fs.readFileSync(path.join(root, "capacitor.config.json"), "utf8"));
+  const c = require(path.join(root, "capacitor.config.js"));
   assert.deepEqual(c.server, { androidScheme: "https", iosScheme: "capacitor", hostname: "localhost" });
   assert.equal(c.appId, "at.adstern.servicebericht");
 });

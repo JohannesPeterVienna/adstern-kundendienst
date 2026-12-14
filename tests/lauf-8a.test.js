@@ -153,3 +153,17 @@ test("8b – wird nach einem abgebrochenen Diktat weiter diktiert oder getippt, 
   S.draft.rev = null; A.review();
   assert.equal(S.draft.rev.place.sure, true);
 });
+
+test("8c – getippter Ersatztext nach Diktatabbruch wird neu und ohne alten Hinweis geprüft", () => {
+  const { S, A, onSpoken } = start();
+  S.draft.text = "";
+  onSpoken("draft", "Im Heizraum", S.draft, true);
+  A.review();
+  assert.equal(S.draft.rev.place.sure, false);
+  S.toast = null;
+  S.draft.text = "Zwei Eckventile im Keller eingebaut";
+  A.review();
+  assert.equal(S.draft.rev.place.id, "keller");
+  assert.equal(S.draft.rev.place.sure, true);
+  assert.equal(S.toast, null);
+});
