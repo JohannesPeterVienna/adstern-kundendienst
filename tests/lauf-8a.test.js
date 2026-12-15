@@ -366,10 +366,9 @@ function felder(lang, text, type) {
   return Array.from(ctx.Core.extract(text, ctx.PACKS[lang], { learned: {}, materialMode: true, extraFields: [], type }).fields, f => f.key + "=" + f.value + (f.unit ? " " + f.unit : "") + (f.sure ? "" : "?"));
 }
 
-test("9b.5 – Null-Aussage und Zahl für dasselbe Feld: die Zahl gilt, zur Prüfung; der Wert wandert nicht in ein anderes Feld", () => {
+test("9b.5 – Null-Aussage und eigene Zahl für dasselbe Feld: Wert und Zuordnung wie Build 11, aber nur zur Prüfung (Linie nach Lauf 10c)", () => {
   const f = felder("de", "Druckprobe mit Wasser, 6 bar, 2 Stunden, zunächst kein Druckabfall, am Ende Druckabfall 0,5 bar", "druckprobe");
-  assert.ok(f.includes("druckabfall=0,5 bar?"), String(f));
-  assert.ok(f.includes("pruefdruck=6 bar"), String(f));
+  assert.ok(f.includes("druckabfall=0 bar?"), String(f));
   assert.deepEqual(felder("de", "Druckprobe 6 bar, 2 Stunden, kein Druckabfall, dicht", "druckprobe").filter(x => /druckabfall|pruefdruck/.test(x)), ["druckabfall=0 bar", "pruefdruck=6 bar"]);
 });
 
@@ -379,8 +378,8 @@ test("9b.5 – gleiche Zahl mit anderer Einheit oder anderem Vorzeichen ist ein 
   assert.deepEqual(felder("de", "Vorlauf 55 Grad, Rücklauf 45 Grad"), ["vorlauf=55 °C", "ruecklauf=45 °C"]);
 });
 
-test("9b.5 – zweite Nennung desselben Felds wird nicht als anderes Feld gelesen", () => {
-  assert.deepEqual(felder("de", "Vordruck 0,8 bar, stattdessen Vordruck 1,2 bar"), ["vordruck=0,8 bar?"]);
+test("9b.5 – zweite Nennung desselben Felds: bleibt bekannte Grenze (wie Build 11), der erste Wert steht zur Prüfung", () => {
+  assert.deepEqual(felder("de", "Vordruck 0,8 bar, stattdessen Vordruck 1,2 bar"), ["vordruck=0,8 bar?", "druck=1,2 bar"]);
   assert.deepEqual(felder("de", "Vordruck 0,8 bar, Anlagendruck 1,5 bar"), ["vordruck=0,8 bar", "druck=1,5 bar"]);
 });
 
@@ -405,7 +404,7 @@ test("10a – mehrere Null-Aussagen: der Wert bleibt 0, die Zahl danach gehört 
   for (const [lang, text, d, p] of [["de", "Kein Druckabfall. Ohne Druckabfall bei 6 bar.", "druckabfall=0 bar", "pruefdruck=6 bar"], ["en", "No pressure drop initially. No drop at 6 bar.", "druckabfall=0 bar", "pruefdruck=6 bar"]]) {
     const f = felder(lang, text, "druckprobe"); assert.ok(f.includes(d) && f.includes(p), text + " → " + f);
   }
-  assert.ok(felder("en", "No pressure drop initially, then pressure drop 0.5 bar.", "druckprobe").includes("druckabfall=0.5 bar?"));
+  assert.ok(felder("en", "No pressure drop initially, then pressure drop 0.5 bar.", "druckprobe").includes("druckabfall=0 bar?"));
 });
 
 test("10a – Minus-Wort vor einer Zahl ohne Feldnamen zählt als Vorzeichen; ein Strich dort ist ein Bereich", () => {
@@ -423,7 +422,6 @@ test("10b – eine verneinte weitere Nennung bleibt eine Null-Aussage; die Zahl 
 test("10b – beansprucht ein anderes Feld die Zahl mit seinem eigenen Namen, bleibt sie dort (DE und EN)", () => {
   assert.ok(felder("de", "Vordruck 1 bar. Nach Kontrolle des Vordrucks Wasserdruck 1,5 bar.").includes("druck=1,5 bar"));
   assert.ok(felder("en", "Pre-charge 1 bar. Pre-charge stable and flue loss 5 percent.").some(x => /=5 %$/.test(x)), String(felder("en", "Pre-charge 1 bar. Pre-charge stable and flue loss 5 percent.")));
-  assert.deepEqual(felder("de", "Vordruck 0,8 bar, stattdessen Vordruck 1,2 bar"), ["vordruck=0,8 bar?"]);
 });
 
 test("10b – „im Soll“ / „on target“ beschreiben einen erreichten Zustand: der Messwert bleibt sicher", () => {

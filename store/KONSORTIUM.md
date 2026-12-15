@@ -1018,3 +1018,20 @@ Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (fe
 | 10b.6 | alle: Version/Buildnummer, „Neuigkeiten“; DeepSeek und Gemini: Prüfnotiz um die Änderungen ergänzen (Codex: Notiz bleibt richtig) | vor dem Build 1.0.1 |
 
 186/186 Tests. Vergleich mit Build 11 an 28 Sätzen: 19 gleich, 9 verschieden – alle neun gewollt (Null-Aussage plus eigene Zahl, zweite Nennung desselben Felds, Vorgabe am Wert, Minus-Wort). **Ehrlich:** Zweimal hintereinander haben meine neuen Regeln Sätze verschlechtert, die Build 11 konnte; die Gegenläufe waren nötig. Vor einem Build 1.0.1 ist ein weiterer Lauf am genauen Stand Pflicht.
+
+### Gegenlauf 10c – Zweig `v1.0.1`, Stand 6004a18 (15.12.2026) – und Wechsel der Linie
+**Codex „nein“, DeepSeek „nein“, Gemini 3.5 Flash (EU) „ja“.** Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf10c/`. Codex: sechs weitere Sätze (je drei DE/EN), die Build 11 richtig liest und der Zweig verschlechterte („Druckverlust bei 6 bar ausgeschlossen“, „… des Vordrucks Anlagendruck 1 bar“, „Sollwert erreicht bei Vorlauf 55 Grad“). DeepSeek: „Kunde sollte informiert werden“ im selben Satzteil.
+
+**Lehre (Claude, ungeschönt):** Drei Läufe hintereinander fanden neue Rückschritte derselben Art. Der Fehler lag im Ansatz: Die Regeln (a) „Null-Aussage plus Zahl“ und (d) „zweite Nennung“ haben Werte umgehängt und Felder ausgeblendet; jede solche Regel hat offene Ränder. **Neue Linie für 1.0.1:** Gegenüber Build 11 wird nie ein Feld entfernt, hinzugefügt oder ein Wert einem anderen Feld zugeordnet. In erkannten Zweifelsfällen sinkt nur die Sicherheit („zur Prüfung“). Einzige Wertänderung: ein Minus-Wort direkt vor einer Zahl ohne Feldnamen kehrt das Vorzeichen um – dann immer zur Prüfung.
+
+| Punkt | Stand nach dem Umbau |
+|---|---|
+| 9b.5 (a) Null-Aussage und eigene, nicht verneinte Zahl für dasselbe Feld | Wert und Zuordnung wie Build 11 (0; die Zahl bleibt, wo Build 11 sie hinlegt), aber **zur Prüfung** statt sicher. Der Fehler selbst (0 statt 0,5) ist damit **nicht behoben, nur sichtbar gemacht** |
+| 9b.5 (b) gleiche Zahl, anderes Vorzeichen oder andere Einheit | zur Prüfung (unverändert seit 10a) |
+| 9b.5 (c) Vorgabe am Wert | zur Prüfung; nicht bei „gemessen“ und nicht bei „erreicht/eingehalten/reached/met …“ im Satzteil |
+| 9b.5 (d) zweite Nennung desselben Felds | **zurückgenommen** – bleibt bekannte Grenze wie in Build 11 („Vordruck 0,8 bar, stattdessen Vordruck 1,2 bar“ → Vordruck 0,8 zur Prüfung, zusätzlich Anlagendruck 1,2) |
+| Minus-Wort vor der Zahl | Vorzeichen wird gelesen, immer zur Prüfung |
+
+**Absicherung statt Einzelfunde:** neuer Test `tests/vergleich-build11.test.js` vergleicht den Zweig mit einer eingefrorenen Kopie des eingereichten Stands (`tests/fixtures/build11/`, aus 8c891a8) an 12 000 erzeugten Sätzen (DE und EN, fester Zufallsgenerator) und an allen 24 Sätzen aus den Läufen 10a–10c: gleiche Felder, gleiche Werte, gleiche Einheiten, gleiches Material, gleicher Ort, gleiches Bauteil; erlaubt ist nur „sicher → zur Prüfung“ und das Minus-Wort. Der Test hat beim ersten Lauf selbst eine Lücke gefunden (Minus-Wort ohne Prüfmarke) – behoben. Zusätzlich einmalig 80 000 Sätze mit anderen Zufallswerten: Ergebnis siehe Commit-Nachricht.
+
+Verbleibendes Restrisiko: Herabstufungen auf „zur Prüfung“ in Sätzen, in denen ein Vorgabewort zufällig im selben Satzteil steht („Kunde sollte informiert werden Vorlauf 55 Grad“ ohne Satzzeichen). Das kostet einen Tipp zur Bestätigung, verliert aber nichts. **Kein weiterer Lauf jetzt; der nächste Konsortiumslauf gehört vor den Build 1.0.1.**
