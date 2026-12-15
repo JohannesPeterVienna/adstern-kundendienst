@@ -293,3 +293,41 @@ test('Wiederherstellen: eine späte, veraltete Antwort „gekauft“ schaltet ni
   for (let i = 0; i < 6; i++) await settle();
   assert.equal(Lic.s.full, false);
 });
+
+// Lauf 9d (Codex): Meldungen nach einer späten Antwort
+function spaet(plugin) {
+  const late = Promise.withResolvers(); const apple = { owned: false, checked: true };
+  const f = fixture(Object.assign({ restore: () => late.promise, status: async () => ({ checked: apple.checked, owned: apple.owned, used: 0 }), price: async () => ({ price: '29,99 €' }), setUsed: async () => ({}) }, plugin(apple)));
+  let fire; f.ctx.setTimeout = (fn) => { fire = fn; }; f.ctx.window.setTimeout = f.ctx.setTimeout;
+  return { ...f, late, apple, ablauf: async () => { const run = f.Lic.restore(); await settle(); fire(); await run; }, warten: async () => { for (let i = 0; i < 8; i++) await settle(); } };
+}
+
+test('Wiederherstellen: scheitert der Abgleich erst nach der Wartefrist, steht nicht weiter „läuft noch“ da', async () => {
+  const t = spaet(() => ({})); await t.ablauf();
+  assert.match(t.Lic.s.note, /läuft noch/);
+  t.late.reject(new Error('kein Netz')); await t.warten();
+  assert.match(t.Lic.s.note, /gerade nicht möglich/);
+});
+
+test('Wiederherstellen: nach spätem Abgleich und ungeklärtem Besitz heißt es nicht „kein Kauf gefunden“', async () => {
+  const t = spaet(() => ({})); await t.ablauf();
+  t.apple.checked = false; t.late.resolve({ owned: false }); await t.warten();
+  assert.doesNotMatch(t.Lic.s.note, /kein Kauf/);
+  assert.match(t.Lic.s.note, /gerade nicht möglich/);
+});
+
+test('Wiederherstellen: nach spätem Abgleich und eindeutig verneintem Besitz heißt es „kein Kauf gefunden“', async () => {
+  const t = spaet(() => ({})); await t.ablauf();
+  t.late.resolve({ owned: false }); await t.warten();
+  assert.match(t.Lic.s.note, /kein Kauf/);
+  assert.equal(t.Lic.s.full, false);
+});
+
+test('Wiederherstellen: eine späte Antwort ersetzt die Meldung eines inzwischen gelungenen Kaufs nicht', async () => {
+  const t = spaet((apple) => ({ buy: async () => { apple.owned = true; return { owned: true }; } })); await t.ablauf();
+  await t.Lic.buy();
+  assert.match(t.Lic.s.note, /Danke/);
+  t.late.resolve({ owned: true }); await t.warten();
+  assert.match(t.Lic.s.note, /Danke/);
+  assert.equal(t.Lic.s.full, true);
+});

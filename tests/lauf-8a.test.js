@@ -352,3 +352,9 @@ test("9c – „gemessen“ gilt für die Zahl am Artikel, wenn es im selben Sat
   const r = lesen("de", "Sicherheitsventil 3 bar eingebaut, Vordruck 0,8 bar gemessen");
   assert.deepEqual([r.material, r.felder], [["sv"], ["vordruck=0,8"]]);
 });
+
+test("9d – „Am …, 3 … gemessen“ mit Beistrich: der Wert bleibt als Vorschlag erhalten (Rückschritt gegenüber Build 5)", () => {
+  assert.deepEqual(lesen("de", "Am Sicherheitsventil, 3 bar gemessen.").felder, ["druck=3?"]);
+  assert.deepEqual(lesen("de", "Zwei Sicherheitsventile, 6 bar, eingebaut.").felder, ["druck=6?"]);
+  assert.deepEqual(lesen("de", "Sicherheitsventil 3 bar eingebaut").felder, []);
+});

@@ -2140,7 +2140,10 @@ window.DEMO_JOBS = function () {
         if (!near && (named(from, labels, Math.max(a, from >= h.end ? h.end : 0)) || claimed(from, to, spec[2]))) continue;
         const same = toNum(m[1]) === toNum(spec[1]);
         if (!same) specs[h.start] = false;
-        if (same && near && !measured) work = blank(work, from, to); else (near ? doubtNear : doubtFar).push([from, to]);
+        // „gemessen“ zählt auch, wenn es im Satzteil der Zahl selbst steht („am …, 3 … gemessen“; Codex, Lauf 9d)
+        const na = Math.max(a, t.slice(0, from).search(/,(?!\d)[^,]*$/) + 1), nr = t.slice(to).search(/,(?!\d)|[.;]/), nb = nr < 0 ? t.length : to + nr;
+        const meas = measured || measuredRx.test(t.slice(na, Math.max(nb, na)));
+        if (same && near && !meas) work = blank(work, from, to); else (near ? doubtNear : doubtFar).push([from, to]);
       }
     });
 
@@ -2922,10 +2925,10 @@ window.DEMO_JOBS = function () {
       const p = this.plug(); if (!p) return;
       const g = ++this.gen, pg = ++this.pgen; // Reihenfolge für Besitz und Preis steht beim Eintritt fest
       this.asked = g;
-      let read = false;
+      let read = false, checked = false; // checked: der Store hat den Besitz in dieser (jüngsten) Abfrage eindeutig bestätigt oder verneint
       try {
         const r = await p.status({ product: fullId() });
-        read = true;
+        read = true; checked = g === this.gen && r.checked === true;
         const before = JSON.stringify(this.rec());
         // der Zähler steigt nur: er gilt auch aus einer älteren Antwort. Der Besitz gilt nur aus der jüngsten (Codex, Lauf 7e)
         this.s.used = Core.License.used(this.s.used, r.used);
@@ -2936,6 +2939,7 @@ window.DEMO_JOBS = function () {
       // Anlegen freigeben: mit einem gelesenen Zähler sofort; ohne Antwort erst, wenn auch die jüngste Abfrage gescheitert ist
       if (read || g === this.asked) this.ready = true;
       try { const r = await p.price({ product: fullId() }); if (pg === this.pgen) this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { if (pg === this.pgen) this.s.price = ""; }
+      return checked;
     },
     // nach einer Speicherung, die den Zähler mitgesichert hat: ein inzwischen höherer Stand bleibt erhalten
     took(lic, n) { const now = Core.License.used(this.s.used); this.s.used = Math.max(lic.used, now); if (this.s.used !== lic.used) Store.set("lizenz", this.rec()); this.sync(); },
@@ -2943,8 +2947,10 @@ window.DEMO_JOBS = function () {
     wait() { if (this.ready) return false; toast(T("Einen Moment, die App liest noch den Stand auf diesem Gerät.")); return true; },
     // neuer Zählerstand für eine Speicherung, die Einsatz und Zähler gemeinsam sichert
     next(n) { return { used: Core.License.used(this.s.used) + (n || 1), full: this.s.full }; },
+    op: 0, // jeder Kauf und jedes Wiederherstellen zählt hoch: eine Meldung gehört immer zum jüngsten Vorgang (Codex, Lauf 9d)
     async buy() {
       const p = this.plug(); if (!p || this.s.busy) return;
+      this.op++;
       this.s.busy = "buy"; this.s.note = ""; render();
       try {
         const r = await p.buy({ product: fullId() });
@@ -2957,6 +2963,7 @@ window.DEMO_JOBS = function () {
     },
     async restore() {
       const p = this.plug(); if (!p || this.s.busy) return;
+      const myOp = ++this.op;
       this.s.busy = "restore"; this.s.note = ""; render();
       // der Abgleich mit dem App Store ist gelungen: was er meldet, gilt in beide Richtungen
       const apply = async (r) => {
@@ -2975,12 +2982,14 @@ window.DEMO_JOBS = function () {
         if (e && e.message === "Zeit") {
           this.s.note = T("Der Abgleich mit dem App Store läuft noch (zum Beispiel die Anmeldung bei Apple). Die Antwort erscheint hier, sobald sie da ist.");
           // die späte Antwort selbst wird nicht übernommen (inzwischen kann gekauft oder neu abgeglichen worden sein):
-          // sie ist nur der Anlass, den aktuellen Stand frisch vom Store zu lesen (Codex, Lauf 9c)
-          const g0 = this.gen;
-          call.then(() => this.ask(), () => null).then(() => {
-            if (this.s.busy) return; // ein neuer Kauf oder Abgleich läuft: dessen Meldung gilt
-            if (this.s.full) this.s.note = T("Vollversion wiederhergestellt.");
-            else if (this.gen === g0 + 1) this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+          // sie ist nur der Anlass, den aktuellen Stand frisch vom Store zu lesen (Codex, Lauf 9c).
+          // Gemeldet wird nur, wenn kein neuerer Kauf oder Abgleich begonnen hat, und „kein Kauf“ nur nach einer eindeutigen Antwort des Stores (Lauf 9d)
+          call.then(() => true, () => false).then(async (ok) => {
+            const sure = ok ? await this.ask() : false;
+            if (myOp !== this.op || this.s.busy) return;
+            if (ok && this.s.full) this.s.note = T("Vollversion wiederhergestellt.");
+            else if (ok && sure) this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+            else notDone();
             render();
           });
         } else notDone();

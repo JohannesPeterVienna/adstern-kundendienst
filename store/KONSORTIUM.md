@@ -955,3 +955,14 @@ Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (fe
 
 165/165 Tests. Die Änderungen verlangen **Build 10**. Vor der Einreichung: kurzer Gegenlauf nur zu 9c.1 und 9c.2 am Stand von Build 10.
 
+### Gegenlauf 9d – Stand von Build 10, 61ddbf3 (15.12.2026)
+**DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“, Codex „nein“** (165/165; acht Zusatzprüfungen, fünf rot). Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf9d/`. Codex bestätigt: 9c.1 (Besitzfehler) und die beiden Sprachfälle aus 9c.2 sind behoben.
+
+| Nr. | Befund (Codex) | Erledigung |
+|---|---|---|
+| 9d.1 | BLOCKER (neuer Code): nach der Wartefrist blieb bei gescheitertem Abgleich „läuft noch“ stehen; bei gelungenem Abgleich, aber ungeklärtem Besitz erschien „kein Kauf gefunden“ | behoben: scheitert der späte Abgleich oder bleibt der Besitz ungeklärt → „Wiederherstellen ist gerade nicht möglich …“; „kein Kauf gefunden“ nur nach eindeutiger Antwort des Stores (`ask()` meldet das zurück). Tests |
+| 9d.2 | SOLLTE: eine ältere Wiederherstellung konnte die „Danke!“-Meldung eines späteren Kaufs ersetzen; `gen`-Vergleich ungenau | behoben: jeder Kauf und jedes Wiederherstellen hat eine eigene Vorgangsnummer (`Lic.op`); gemeldet wird nur für den jüngsten Vorgang. Test |
+| 9d.3 | BLOCKER (Rückschritt gegenüber Build 5): „Am Sicherheitsventil, 3 bar gemessen.“ (mit Beistrich) verlor den Druck | behoben: „gemessen“ zählt auch im Satzteil der Zahl selbst. Test „9d – …“ |
+
+170/170 Tests. **Build 11.** Codex' Befunde betrafen in 9c und 9d jeweils Code, den Claude in derselben Nacht geschrieben hatte – die Gegenläufe waren also nötig und berechtigt. Gegenlauf 9e nur zu diesen Punkten.
+

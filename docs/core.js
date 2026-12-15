@@ -350,7 +350,10 @@
         if (!near && (named(from, labels, Math.max(a, from >= h.end ? h.end : 0)) || claimed(from, to, spec[2]))) continue;
         const same = toNum(m[1]) === toNum(spec[1]);
         if (!same) specs[h.start] = false;
-        if (same && near && !measured) work = blank(work, from, to); else (near ? doubtNear : doubtFar).push([from, to]);
+        // „gemessen“ zählt auch, wenn es im Satzteil der Zahl selbst steht („am …, 3 … gemessen“; Codex, Lauf 9d)
+        const na = Math.max(a, t.slice(0, from).search(/,(?!\d)[^,]*$/) + 1), nr = t.slice(to).search(/,(?!\d)|[.;]/), nb = nr < 0 ? t.length : to + nr;
+        const meas = measured || measuredRx.test(t.slice(na, Math.max(nb, na)));
+        if (same && near && !meas) work = blank(work, from, to); else (near ? doubtNear : doubtFar).push([from, to]);
       }
     });
 
