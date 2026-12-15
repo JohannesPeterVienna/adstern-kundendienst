@@ -1,6 +1,6 @@
 # Antworten auf Apples 9 Fragen (Guideline 4.3 / 4.2.6) – Servicebericht für SHK / Flowret
 
-Stand 14.12.2026, Version 1.0.0 (nach Build 5; Kauf der Vollversion und Firmenlogo ergänzt). **Vor dem Absenden die Nummer des Einreichungs-Builds und die Zahl der Tests am Einreichungsstand eintragen.** Entwurf für die Prüfnotiz bzw. die Antwort, falls Apple den Fragenkatalog schickt.
+Stand 15.12.2026, Version 1.0.0, **Einreichungs-Build 11 (8c891a8), 170 Tests** – eingereicht 15.12.2026 08:59. Keine Platzhalter mehr. **Nicht unaufgefordert senden; eine Antwort an Apple geht nur mit Johannes hinaus.** Entwurf für die Prüfnotiz bzw. die Antwort, falls Apple den Fragenkatalog schickt.
 Regeln: nur belegbare Aussagen, „we have not found“ statt „no other app“, Betatest ehrlich. Vor dem Absenden Build-Nummer
 und gegebenenfalls TestFlight-Angaben ergänzen.
 
@@ -18,11 +18,10 @@ Self-employed installers and engineers and the field staff of small heating, plu
 We compared the apps a heating or plumbing engineer finds for "Servicebericht" or "job sheet" (iReport Business, Service Report (Tagelohn), L-mobile Service, Gas Engineer Software, ServiceM8; listings read on 30 November 2026). Their listings describe form or certificate tools filled in by typing, or job-management systems that work with an account, subscription or back-office system. In those listings we did not find the combination this app offers: a spoken note turned into checked heating and plumbing fields (readings with units, parts with quantities, fault codes, labour time), a signed PDF fixed at sign-off, and no account or server.
 
 **4. Was the app beta tested?**
-[Vor dem Absenden prüfen und Zahlen eintragen: Einreichungs-Build, Zahl der Tests, Ergebnis des Gerätetests samt Kauf.]
-Not with external testers. Internal TestFlight testing started on 1 December 2026 (builds 2 to 5) on an iPhone 13 Pro Max; each build fixed what the previous test found (for example header overlapping content, dictation with pauses, too many sample jobs). Build 5 (14 December 2026) added the one-time purchase and the company logo. Automated tests at that point: 135 (speech parsing in German and English, report and checklist logic, purchase and free-job rules, translation completeness). We state only what we tested: [Gerätetest Kauf/Wiederherstellen: Ergebnis eintragen].
+Not with external testers. Internal TestFlight testing ran from 1 to 15 December 2026 (builds 2 to 11) on an iPhone 13 Pro Max; each build fixed what the previous test found (for example header overlapping content, dictation with pauses, too many sample jobs, a restore that gave up while the Apple ID sign-in was still open). The submitted build is build 11. On the device we confirmed: dictation (build 5), the purchase of the full version through Apple's test environment (build 7), and that the purchase is recognised after deleting and reinstalling the app (build 8). The purchase code (StoreKit 2) has not changed since; builds 9 to 11 changed only the status messages shown during "Restore purchases" and were not re-tested on the device. In the iOS Simulator with a local StoreKit configuration we tested purchase, cancel, restart, restore and Ask to Buy. Automated tests at the submitted state: 170 (speech parsing in German and English, report and checklist logic, purchase and free-job rules, translation completeness).
 
 **5. Is the app a standalone product?**
-Yes. It has its own concept, code base, design and copy. It is free to download with three jobs of your own free; further jobs need a one-time in-app purchase ("Full version"), no subscription. Our account also publishes other unrelated utilities (for example a working-time record and a deposit-return assistant for tenants); none of them creates service reports.
+Yes. It has its own concept, code base, design and copy. It is free to download with three jobs of your own free; further jobs need a one-time in-app purchase ("Full version"), no subscription. Our account also publishes other, unrelated apps (a mileage logbook, a car-detailing inspection app, a symptom diary and a collaborative art project); none of them creates service reports.
 
 **6. Does it add functionality to another app of ours?**
 No.
@@ -40,5 +39,5 @@ No. Concept, content, design and brand are our own (AdStern, Vienna, Austria), p
 1. Was: Halten-und-Sprechen → erkannte SHK-Felder mit Prüfschritt, Fotos mit Markierung, Checklisten mit Bewertung durch die Fachkraft, Unterschrift (oder Grund), eingefrorene PDFs, Teilen, Lagerbestellung, CSV, Sicherung; alles am Gerät.
 2. Wer: Installateure, Heizungsbauer, Klimatechniker und kleine SHK-Betriebe in AT/DE/CH und UK/IE.
 3. Lücke: Vergleich mit 5 Apps (`FUNKTIONSVERGLEICH.md`): keine Spracherkennung zu geprüften Fachfeldern, kein fixiertes unterschriebenes PDF, ohne Konto/Server.
-4. Betatest: ehrlich „noch nicht extern“; intern TestFlight + Play-interner Test ab Build 2 (01.12.), Build 3 mit den Korrekturen aus dem ersten iPhone-Test; 74 Tests, Klick-Tests, Android-Emulator, iOS-Simulator, Konsortium in sieben Läufen (1–3, 4, 4b, 4c, 4d). **Empfehlung:** kurze TestFlight-Gruppe mit 3–5 Installateuren vor der Store-Einreichung (kostet Zeit, kein Geld).
+4. Betatest: ehrlich „nicht extern“; intern TestFlight Build 2–11 (01.–15.12.) am iPhone 13 Pro Max; am Gerät bestätigt: Diktat (Build 5), Kauf (Build 7), Erkennung nach Neuinstallation (Build 8); Builds 9–11 (nur Meldungen beim Wiederherstellen) am Gerät ungeprüft; Simulator-Kauftests durch Codex; 170 Tests.
 5.–9. Eigenständig, kein geteilter Code (andere Apps sind Expo/React Native), nur Open Source, kein Kundenauftrag.
