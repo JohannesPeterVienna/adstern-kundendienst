@@ -988,3 +988,19 @@ Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (fe
 | 8b.11 (Teil) | zwei Knöpfe hießen für VoiceOver beide „PDF“ | behoben: Beschriftung mit dem Berichtsnamen bzw. „Bericht als PDF“. Test. Offen bleibt der Rest von 8b.11 (Systemschriftgröße, Unterschrift) – nur am Gerät prüfbar |
 
 178/178 Tests (neue Datei `tests/v101.test.js`); die neuen Tests scheitern ohne die Korrekturen. **Ungeprüft:** kein Gegenlauf der drei Prüfer, nicht am Gerät. Vor einem Build 1.0.1: Konsortium am genauen Stand. Offen für 1.0.1: Rest von 8b.11 (Systemschriftgröße, Unterschrift), 9e.3, Kaufschranke für Android vor einer Play-Veröffentlichung.
+
+### Lauf 10a – Zweig `v1.0.1`, Stand 162878a (15.12.2026)
+**Codex „nein“, DeepSeek „nein“, Gemini 3.5 Flash (EU) „nein“** – zu Recht. Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf10a/`; Codex' Vergleichstest gegen Build 11: `repo/tests/codex-9e/vergleich.test.js` (9 von 10 rot). 9e.1, 8d.11 und die PDF-Beschriftungen wurden von allen bestätigt.
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 10a.1 | Codex, BLOCKER (Rückschritt): „Kein Druckabfall. Ohne Druckabfall bei 6 bar.“ / „No pressure drop initially. No drop at 6 bar.“ → statt 0 und Prüfdruck 6 nur „Druckabfall 6?“ | behoben: alle Null-Aussagen des Felds werden ausgeblendet; die Zahl gilt nur, wenn danach noch eine eigene benannte Nennung mit Zahl übrig ist. Test |
+| 10a.2 | Codex, BLOCKER (Rückschritt): „Vordruck 1 bar. Vordruck stabil. Vorlauf 55 Grad.“ verlor den Vorlauf; DeepSeek/Gemini: Ausblenden zu grob | behoben: eine weitere Nennung wird nur ausgeblendet, wenn zwischen Name und Zahl kein Satzzeichen und kein anderer Feldname steht. Test |
+| 10a.3 | Codex, SOLLTE (Rückschritt): Vorgabewort in einem anderen Satz/Satzteil machte eindeutige Messungen zum Vorschlag; Gemini: 14-Zeichen-Fenster übersieht „Sollwert für den Druck beträgt 1,5 bar“ | behoben: das Vorgabewort zählt im Treffer selbst oder im selben Satzteil (bis 40 Zeichen) davor, nicht über ein Satzzeichen hinweg und nicht, wenn im Satzteil „gemessen“ steht. Tests in beide Richtungen |
+| 10a.4 | DeepSeek, BLOCKER/SOLLTE: „Vorlauf sollte 55 Grad sein“, „CO should be 20 ppm“ sind jetzt nur Vorschlag | **bewusst so, begründet:** eine Vorgabe ist keine Messung; nach der Linie „bei Mehrdeutigkeit nur Vorschlag“ zeigt die App den Wert zur Prüfung, übernimmt ihn aber weiter. Als gewollte Änderung gegenüber Build 11 festgehalten (Test) |
+| 10a.5 | Codex, SOLLTE (schon in Build 11): „Prüfdruck minus 1 bar, danach 1 bar“ → +1 sicher | behoben: ein Minus-Wort direkt vor einer Zahl ohne Feldnamen zählt als Vorzeichen (ein Strich dort nicht: „2-3 bar“ bleibt ein Bereich). Test |
+| 10a.6 | DeepSeek, KANN: Prüfung „Muster beginnt mit Buchstaben“ war zufällig | vereinfacht (optionales `(?:` und dann ein Buchstabe) |
+| 10a.7 | Codex, KANN: englischer Hinweis idiomatischer, Einzahl | offen (Text für 1.0.1 noch einmal ansehen) |
+| 10a.8 | alle: Version 1.0.1 und neue Buildnummer; DeepSeek: Prüfnotiz um die Änderungen ergänzen (Codex und Gemini: Notiz bleibt sachlich richtig) | vor dem Build: Version/Buildnummer setzen; „Neuigkeiten“-Text; Prüfnotiz Satz für Satz gegen den Build lesen |
+
+183/183 Tests. Unterschiede zu Build 11 bei 17 Vergleichssätzen: nur die gewollten (Vorzeichen, Null-Aussage plus Zahl, Vorgabe am Wert). Gegenlauf 10b gestartet.

@@ -379,11 +379,13 @@
         return;
       }
       // Null-Worte zuerst, sonst läse das Muster die nächste Zahl im Satz
-      const z = (ms.zero || []).find((w) => work.includes(w));
-      // steht neben dem Null-Wort auch eine Zahl für dieses Feld („zunächst kein …, am Ende … 0,5“), gilt die Zahl, zur Prüfung (Lauf 9b.5)
-      const zAlso = z && /^\(\?:\p{L}|^\(\?:[a-zäöüß]/iu.test(ms.pattern) && new RegExp(ms.pattern, "i").test(work.replace(z, " ".repeat(z.length)));
+      // alle Null-Aussagen zu diesem Feld werden ausgeblendet (längste zuerst), nicht nur die erste (Lauf 10a)
+      const zs = (ms.zero || []).filter((w) => work.includes(w)).sort((a, b) => b.length - a.length), z = zs[0];
+      let wz = work; zs.forEach((w) => { while (wz.includes(w)) wz = wz.replace(w, " ".repeat(w.length)); });
+      // steht daneben eine eigene, benannte Zahl für dieses Feld („zunächst kein …, am Ende … 0,5“), gilt die Zahl, zur Prüfung (Lauf 9b.5)
+      const zAlso = !!z && /^(?:\(\?:)?\p{L}/u.test(ms.pattern) && new RegExp(ms.pattern, "i").test(wz);
       if (z && !zAlso) { push("0", ms.unit, z); work = work.replace(z, " ".repeat(z.length)); return; }
-      if (zAlso) work = work.replace(z, " ".repeat(z.length));
+      if (zAlso) work = wz;
       // eine fragliche Artikelgröße zählt nur, wenn sonst kein Wert für dieses Feld gesagt wurde
       const without = (list) => list.reduce((w, r) => blank(w, r[0], r[1]), work);
       let m = new RegExp(ms.pattern, "i").exec(without(doubtNear.concat(doubtFar))), unsure = false;
@@ -396,24 +398,36 @@
         const vals = new Set(); const gx = new RegExp(ms.pattern, "gi"); let x;
         // verschieden heißt auch: gleiche Zahl mit anderem Vorzeichen oder anderer Einheit (Lauf 9b.5)
         const altOf = (txt) => (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(txt)));
-        const minusRx = new RegExp("(?:[-−]|(?:^|[^a-zäöüß])(?:" + ((pack.minusWords || ["minus"]).map(escRe).join("|")) + "))\\s*$");
+        const minusWord = "(?:^|[^a-zäöüß])(?:" + ((pack.minusWords || ["minus"]).map(escRe).join("|")) + ")";
+        const minusRx = new RegExp("(?:[-−]|" + minusWord + ")\\s*$"), minusBefore = new RegExp(minusWord + "\\s*$");
+        // Vorzeichen: Zeichen oder Wort im Treffer vor der Zahl; beginnt der Treffer mit der Zahl, zählt nur ein Minus-WORT direkt davor (ein Strich wäre dort auch ein Bereich „2-3“) (Lauf 10a)
+        const neg = (hit, at, num) => { const pre = hit.slice(0, hit.indexOf(num)).toLowerCase(); return minusRx.test(pre) || (!pre.trim() && minusBefore.test(work.slice(Math.max(0, at - 12), at))); };
         const all = [];
-        while ((x = gx.exec(work))) { const v = x.slice(1).find((y) => y != null); if (v != null) { const al = altOf(x[0]); vals.add((minusRx.test(x[0].slice(0, x[0].indexOf(v)).toLowerCase()) ? "-" : "") + toNum(v) + "|" + (al ? al.unit : "")); all.push([x.index, x.index + x[0].length, x[0]]); } if (!x[0]) gx.lastIndex++; }
+        while ((x = gx.exec(work))) { const v = x.slice(1).find((y) => y != null); if (v != null) { const al = altOf(x[0]); vals.add((neg(x[0], x.index, v) ? "-" : "") + toNum(v) + "|" + (al ? al.unit : "")); all.push([x.index, x.index + x[0].length, x[0], x[0].slice(0, x[0].indexOf(v))]); } if (!x[0]) gx.lastIndex++; }
         if (vals.size > 1) { unsure = true; if (any && any.index < m.index && !/^\p{L}/u.test(m[0]) && !named(m.index, [String(ms.label || "\u0000").toLowerCase()])) m = any; }
-        // ein Vorgabewort am Wert („… sollte … sein“): der Wert ist keine Messung, nur zur Prüfung (Lauf 9b.5)
-        if (Lg(pack).target && new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).target + ")(?![\\p{L}])", "u").test(work.slice(Math.max(0, m.index - 14), m.index + m[0].length))) unsure = true;
+        // ein Vorgabewort am Wert („… sollte … sein“, „Sollwert für … beträgt …“): keine Messung, nur zur Prüfung (Läufe 9b.5, 10a).
+        // Es zählt im Treffer selbst oder im selben Satzteil kurz davor – nicht über ein Satzzeichen hinweg und nicht, wenn dort „gemessen“ steht
+        if (Lg(pack).target) {
+          const tRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).target + ")(?![\\p{L}])", "u");
+          const lead = work.slice(Math.max(0, m.index - 40), m.index), cut = Math.max(lead.lastIndexOf("."), lead.lastIndexOf(","), lead.lastIndexOf(";"), lead.lastIndexOf(":"), lead.lastIndexOf("!"), lead.lastIndexOf("?"));
+          const part = lead.slice(cut + 1), gi = m.slice(1).find((y) => y != null);
+          let pe = m.index + m[0].length; const rest = /[.,;:!?]/.exec(work.slice(pe)); pe = rest ? pe + rest.index : work.length;
+          if (tRx.test(m[0].slice(0, m[0].indexOf(gi))) || (tRx.test(part) && !measuredRx.test(work.slice(m.index - part.length, pe)))) unsure = true;
+        }
         const g = m.slice(1).find((x) => x != null);
         let v = toNum(g);
         // Vorzeichen: „-5“, „− 5“ oder „minus 5“ direkt vor der Zahl (Wörter aus dem Pack, sonst „minus“)
-        const before = m[0].slice(0, m[0].indexOf(g)).toLowerCase();
-        if (!isNaN(v) && new RegExp("(?:[-−]|(?:^|[^a-zäöüß])(?:" + ((pack.minusWords || ["minus"]).map(escRe).join("|")) + "))\\s*$").test(before)) v = -v;
+        if (!isNaN(v) && neg(m[0], m.index, g)) v = -v;
         if (!isNaN(v)) {
           const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
           push(fmtNum(v, pack.lang), alt ? alt.unit : ms.unit, m[0]);
           if (unsure || zAlso) fields[fields.length - 1].sure = false;
           work = blank(work, m.index, m.index + m[0].length);
           // weitere benannte Nennungen desselben Felds gehören zu diesem Feld und werden nicht als anderes Feld gelesen (Lauf 9b.5)
-          all.forEach((r) => { if (/^\p{L}/u.test(r[2])) work = blank(work, r[0], r[1]); });
+          // nur, wenn zwischen Name und Zahl kein Satzzeichen und kein anderer Feldname steht (Lauf 10a)
+          const others = (pack.measures || []).filter((o) => o !== ms && o.key !== ms.key && o.label).map((o) => escRe(String(o.label).toLowerCase()));
+          const otherRx = others.length ? new RegExp("(?:^|[^\\p{L}])(?:" + others.join("|") + ")(?![\\p{L}])", "u") : null;
+          all.forEach((r) => { if (/^\p{L}/u.test(r[2]) && !/[.,;:!?]/.test(r[3]) && !(otherRx && otherRx.test(r[3].toLowerCase()))) work = blank(work, r[0], r[1]); });
         }
       }
     });
