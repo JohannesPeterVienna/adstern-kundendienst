@@ -159,6 +159,8 @@ Dieses Blatt zählt, nicht der Chatverlauf. Nach jedem wesentlichen Schritt erg�
 - Apple-Regel „nur eine neue App in Prüfung“: Lipödem / Kaution prüfen, bevor bei Apple eingereicht wird (TestFlight-Upload ist davon nicht betroffen).
 
 ## Nächster Schritt
+**15.12.2026 ~10:00:** Zweig `v1.0.1` angelegt (nicht Teil der Einreichung, kein Build): 9e.1 behoben (beide endgültigen Meldungen beim Wiederherstellen nur nach eindeutiger, noch jüngster Store-Antwort), 172/172 Tests; die zwei neuen Tests scheitern ohne die Korrektur. `store/APPLE-9-FRAGEN.md` ist auf dem Stand von Build 11, ohne Platzhalter (nur für den Fall einer Rückfrage; Antwort an Apple nur mit Johannes). `build-5`/`main` bleiben beim App-Code von Build 11.
+
 **Stand 15.12.2026 09:00:** Auf Apples Entscheidung warten. Johannes kann Build 11 in TestFlight noch am iPhone gegenprüfen (Käufe wiederherstellen). Danach 1.0.1 (9e.1, 9b.5, Barrierefreiheit) und die Kaufschranke für Android vor einer Play-Veröffentlichung. Älterer Text darunter ist überholt.
 
 **Stand 14.12.2026 abends:** Rückmeldung von Johannes zu Build 5 abwarten. Parallel: zurückgestellte Sprach-Sonderfälle (5w.4–5w.6, 6f.5, 6o.1–6o.3), Richtlinien-Prüfung Punkt für Punkt (auch 4.2), App-Eintrag befüllen, Screenshots und Prüfbild vom Einreichungs-Build, Prüfnotiz gegen den Build lesen, Schlusslauf des Konsortiums am Einreichungsstand, Merge nach `main` nur mit Johannes' geschriebenem Ja (macht die Rechtsseiten öffentlich), dann Einreichung. Älterer Text darunter ist überholt.
