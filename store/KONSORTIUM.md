@@ -925,3 +925,21 @@ Seit Lauf 8b hat Codex in jeder Runde neue Sätze gefunden; zuletzt scheitert de
 4. alles, was Apple prüft (Kauf, Angaben, Prüfnotiz, Datenschutz, Bündel), muss belegt stimmen.
 Die verbleibenden Sprachfälle sind Qualitätsthemen für 1.0.1, kein Ablehnungsgrund nach Apples Richtlinien. Codex' Einschätzung „nein“ wird hier bewusst und begründet nicht übernommen, soweit sie sich auf weitere Sprach-Gegenbeispiele stützt; soweit sie sich auf Kauf, Bilder und Datenschutz stützt, wird sie geteilt.
 
+### Praktischer Test durch Codex im Simulator und Bestätigung am Gerät (15.12.2026)
+Auftrag Johannes: „Lass das Codex testen, bitte, die SHK-App.“ Stand 6b0c885 (App-Code = Stand nach Lauf 9b, Buildnummer 7), eigene Kopie, neu angelegter Simulator iPhone 17 Pro Max (iOS 27.2), XCUITest mit lokalem StoreKit-Test (`SKTestSession`). Auftrag, Bericht und Belege: Mac `~/Developer/Codex-Pruefpakete/servicebericht-20261215-geraetetest/` (`frage.txt`, `CODEX.md`, `repo/GERAETETEST-2026-12-15.md`, `repo/belege/`, `repo/bilder/`, `repo/output/pdf/`). Nichts hochgeladen, nichts eingereicht, Simulator wieder heruntergefahren.
+
+| Was | Ergebnis |
+|---|---|
+| Bau und Tests | 161/161; Debug-Bau für den Simulator gelungen, App gestartet |
+| Kauf (lokaler Test-Store) | drei eigene Einsätze frei; beim vierten Kaufansicht mit 29,99 €; Abbruch → gesperrt, keine Transaktion; Kauf → „Vollversion freigeschaltet. Danke!“, vierter Einsatz speicherbar; Neustart → bleibt freigeschaltet; Transaktionen gelöscht → wieder gesperrt; Wiederherstellen bei vorhandenem Kauf → freigeschaltet; Ask to Buy mit späterer Freigabe → schaltet von selbst frei; Zähler nach Neuinstallation und nach „Alles löschen“ weiter 4 |
+| Wiederherstellen **nach Deinstallation** | im Simulator in zwei Versuchen **nicht gelungen**: die lokale Test-Sitzung enthielt nach der Neuinstallation keine Transaktion mehr. Codex: daraus lässt sich kein Fehler der App bei echter Apple-Kaufhistorie ableiten. Einschätzung Claude: Grenze des lokalen Test-Stores (er merkt sich Käufe nicht über das Löschen der App hinweg), kein App-Befund; am echten Gerät prüfbar |
+| Prüfpfad der Apple-Prüfnotiz (Englisch, getippt) | jeder Schritt und Knopftext stimmt; Beispielsatz ergibt F28, 1.4 bar, „1 pcs Ignition electrode“; „Share / email“ öffnet das Teilen-Menü mit dem PDF. Mikrofonpfad nicht geprüft |
+| Firmenlogo im PDF | Logo rechts, Firma, Anschrift, UID links, eine A4-Seite, kein Überlauf (`output/pdf/SHK-Firmenbericht.pdf`) |
+| Bildschirmfotos | 20 PNG, 1320×2868, DE und EN, normale und größte Schrift |
+| Echtes iPhone | nur abgefragt: installiert ist 1.0.0 (7). Kein Kaufversuch |
+| Große Schrift, VoiceOver | Schalter per VoiceOver-Doppeltipp bedienbar; Labels ausgelesen |
+
+Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (feste 17 px; bekannt als 8b.11, bleibt für 1.0.1); die rote Haupttaste auf „Heute“ war abgeschnitten („Sprechen · Fam. Huber (Beispiel“, Symbol angeschnitten) → **behoben:** nur der Kundenname wird gekürzt, das Symbol bleibt ganz, der Zusatz „(Beispiel)“ entfällt dort (steht auf der Karte). **KANN** – „ORIGINAL VOICE NOTE“ steht auch über getipptem Text; zwei Knöpfe im Abschluss heißen für VoiceOver beide „PDF“ → 1.0.1.
+
+**Kauf am echten Gerät:** Johannes, 15.12.2026, iPhone 13 Pro Max, TestFlight Build 7: „Der Kauf hat funktioniert.“ Damit sind Produkteinrichtung bei Apple, Preis und Freischaltung am Gerät belegt. „Käufe wiederherstellen“ nach Neuinstallation am Gerät: nicht ausdrücklich bestätigt.
+

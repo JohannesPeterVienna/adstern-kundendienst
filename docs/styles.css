@@ -160,6 +160,8 @@ main {
 .btn.xl.sq { flex: 0 0 var(--tap-xl); padding-inline: 0; }
 /* drei Tasten nebeneinander: dürfen schrumpfen, Text bleibt einzeilig */
 .dock .btn.xl { min-width: 0; padding-inline: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* langer Kundenname: nur der Text wird gekürzt, das Symbol bleibt ganz sichtbar */
+.dock .btn.xl .dl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dock:has(.sq ~ .btn, .btn ~ .sq ~ .btn) .btn.xl:not(.sq) { font-size: 1.08rem; gap: 8px; }
 .btn.block { width: 100%; }
 .btn.ghost { background: transparent; }

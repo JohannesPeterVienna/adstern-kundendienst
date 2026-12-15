@@ -522,7 +522,7 @@
         (all.length ? '<button class="btn block ghost" data-a="newjob">' + ic("plus") + esc(T("{job} anlegen", { job: P.labels.job, jobl: P.labels.job.toLowerCase() })) + "</button>" : "") +
         licLine(),
       // ein Tipp startet gleich, was gewählt ist: Sprechen oder Foto (Johannes 01.12.)
-      dock: next ? '<button class="btn primary xl" data-a="capture" data-start="talk" data-id="' + esc(next.id) + '">' + ic("mic") + esc(T("Sprechen")) + " · " + esc(next.customer.name) + (next.demo ? " (" + esc(T("Beispiel")) + ")" : "") + "</button>" +
+      dock: next ? '<button class="btn primary xl" data-a="capture" data-start="talk" data-id="' + esc(next.id) + '">' + ic("mic") + '<span class="dl">' + esc(T("Sprechen")) + " · " + esc(next.customer.name) + "</span></button>" +
         '<button class="btn water xl sq" data-a="capture" data-start="photo" data-id="' + esc(next.id) + '" aria-label="' + esc(T("Foto aufnehmen") + " · " + next.customer.name) + '">' + ic("camera") + "</button>" : "",
       tabs: "today",
     };
