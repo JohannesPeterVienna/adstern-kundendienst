@@ -977,3 +977,11 @@ Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (fe
 | 9e.4 | Gemini: keine Befunde; Rechtstexte, PrivacyInfo und Zwecktexte stimmig | – |
 
 **Archivprüfung Build 11** (`/tmp/sb11.xcarchive`, `App.app/public`, 15.12.2026 08:40): CFBundleVersion 11; je **0 Treffer** für `Feldtest`, `Field test`, `window.claude`, `claude.use`, `webkitSpeechRecognition`, `MediaRecorder`, `serviceWorker`, `__DEV__`, `process.env`, `WEB-ANFANG`, `WEB-ENDE`, `fieldTestCard`, `exportmetrics`, `URLSearchParams` und die URL-Schalter (`?debug`, `?test`, `?demo` …); kein `sw.js`, kein Manifest. Die Dateien `demo.js`/`demo.en.js` sind die in der Prüfnotiz offengelegten Beispielberichte.
+
+### Zweig `v1.0.1` – Vorarbeit nach der Einreichung von 1.0.0 (15.12.2026, noch ohne Konsortiumslauf, kein Build)
+| Nr. | Punkt | Erledigung |
+|---|---|---|
+| 9e.1 | ungenaue Meldungen beim Wiederherstellen | behoben: beide endgültigen Meldungen nur nach eindeutiger, noch jüngster Antwort des Stores; `ask()` meldet „eindeutig“ nur, wenn bis zum Ende keine neuere Abfrage begonnen hat. Zwei Tests |
+| 9b.5 | vier bekannte Grenzen der Spracherkennung | behoben nach der Linie „bei Mehrdeutigkeit nur Vorschlag“: (a) Null-Aussage und Zahl für dasselbe benannte Feld → die Zahl, zur Prüfung, und sie wandert nicht in ein anderes Feld; (b) gleiche Zahl mit anderer Einheit oder anderem Vorzeichen zählt als anderer Wert → zur Prüfung; (c) Vorgabewort am Wert („sollte“, „Sollwert“, „should“, „target“ …) → zur Prüfung; (d) eine zweite benannte Nennung desselben Felds wird nicht als anderes Feld gelesen. Drei Tests; die 14 Beispiel- und Prüfsätze werden unverändert gelesen |
+
+175/175 Tests; die fünf neuen Tests scheitern ohne die Korrekturen. **Ungeprüft:** kein Gegenlauf der drei Prüfer, nicht am Gerät. Vor einem Build 1.0.1: Konsortium am genauen Stand. Offen für 1.0.1: 8b.11 (Barrierefreiheit: Systemschriftgröße, Beschriftungen, zwei „PDF“-Knöpfe), 8d.11 (Hinweis zu Ton aus Web-Sicherungen), 9e.3, Kaufschranke für Android vor einer Play-Veröffentlichung.

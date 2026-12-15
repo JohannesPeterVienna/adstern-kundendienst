@@ -358,3 +358,28 @@ test("9d – „Am …, 3 … gemessen“ mit Beistrich: der Wert bleibt als Vor
   assert.deepEqual(lesen("de", "Zwei Sicherheitsventile, 6 bar, eingebaut.").felder, ["druck=6?"]);
   assert.deepEqual(lesen("de", "Sicherheitsventil 3 bar eingebaut").felder, []);
 });
+
+// Lauf 9b.5 (bekannte Grenzen aus 1.0.0, behoben in 1.0.1): bei Mehrdeutigkeit nur ein Vorschlag
+function felder(lang, text, type) {
+  const ctx = vm.createContext({ navigator: { language: lang } }); ctx.window = ctx;
+  for (const file of ["i18n.js", lang === "en" ? "pack-shk.en.js" : "pack-shk.js", "core.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs", file), "utf8"), ctx, { filename: file });
+  return Array.from(ctx.Core.extract(text, ctx.PACKS[lang], { learned: {}, materialMode: true, extraFields: [], type }).fields, f => f.key + "=" + f.value + (f.unit ? " " + f.unit : "") + (f.sure ? "" : "?"));
+}
+
+test("9b.5 – Null-Aussage und Zahl für dasselbe Feld: die Zahl gilt, zur Prüfung; der Wert wandert nicht in ein anderes Feld", () => {
+  const f = felder("de", "Druckprobe mit Wasser, 6 bar, 2 Stunden, zunächst kein Druckabfall, am Ende Druckabfall 0,5 bar", "druckprobe");
+  assert.ok(f.includes("druckabfall=0,5 bar?"), String(f));
+  assert.ok(f.includes("pruefdruck=6 bar"), String(f));
+  assert.deepEqual(felder("de", "Druckprobe 6 bar, 2 Stunden, kein Druckabfall, dicht", "druckprobe").filter(x => /druckabfall|pruefdruck/.test(x)), ["druckabfall=0 bar", "pruefdruck=6 bar"]);
+});
+
+test("9b.5 – gleiche Zahl mit anderer Einheit oder anderem Vorzeichen ist ein anderer Wert: nur zur Prüfung", () => {
+  assert.deepEqual(felder("de", "Sollwert 1 bar, gemessener Prüfdruck 1 mbar", "druckprobe").filter(x => x.startsWith("pruefdruck")).map(x => x.endsWith("?")), [true]);
+  assert.deepEqual(felder("de", "Vorlauf sollte minus 5 Grad sein, gemessen 5 Grad"), ["vorlauf=-5 °C?"]);
+  assert.deepEqual(felder("de", "Vorlauf 55 Grad, Rücklauf 45 Grad"), ["vorlauf=55 °C", "ruecklauf=45 °C"]);
+});
+
+test("9b.5 – zweite Nennung desselben Felds wird nicht als anderes Feld gelesen", () => {
+  assert.deepEqual(felder("de", "Vordruck 0,8 bar, stattdessen Vordruck 1,2 bar"), ["vordruck=0,8 bar?"]);
+  assert.deepEqual(felder("de", "Vordruck 0,8 bar, Anlagendruck 1,5 bar"), ["vordruck=0,8 bar", "druck=1,5 bar"]);
+});

@@ -101,7 +101,7 @@
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
-      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder|keinesfalls|keineswegs|sondern|statt|anstatt|stattdessen", measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
+      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder|keinesfalls|keineswegs|sondern|statt|anstatt|stattdessen", measured: "gemessen|messung|misst|messe", target: "soll|sollte|sollten|sollwert|sollwerte|vorgabe|vorgegeben", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -109,7 +109,7 @@
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
-      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor|but|instead", measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
+      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor|but|instead", measured: "measured|measuring|reading|reads", target: "should|target|setpoint|set point|supposed|specified", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -380,7 +380,10 @@
       }
       // Null-Worte zuerst, sonst läse das Muster die nächste Zahl im Satz
       const z = (ms.zero || []).find((w) => work.includes(w));
-      if (z) { push("0", ms.unit, z); work = work.replace(z, " ".repeat(z.length)); return; }
+      // steht neben dem Null-Wort auch eine Zahl für dieses Feld („zunächst kein …, am Ende … 0,5“), gilt die Zahl, zur Prüfung (Lauf 9b.5)
+      const zAlso = z && /^\(\?:\p{L}|^\(\?:[a-zäöüß]/iu.test(ms.pattern) && new RegExp(ms.pattern, "i").test(work.replace(z, " ".repeat(z.length)));
+      if (z && !zAlso) { push("0", ms.unit, z); work = work.replace(z, " ".repeat(z.length)); return; }
+      if (zAlso) work = work.replace(z, " ".repeat(z.length));
       // eine fragliche Artikelgröße zählt nur, wenn sonst kein Wert für dieses Feld gesagt wurde
       const without = (list) => list.reduce((w, r) => blank(w, r[0], r[1]), work);
       let m = new RegExp(ms.pattern, "i").exec(without(doubtNear.concat(doubtFar))), unsure = false;
@@ -391,8 +394,14 @@
       if (m) {
         // mehrere verschiedene Zahlen, die auf dieses Feld passen (Ist- und Sollwert, Wert und Artikelgröße): keiner gilt als sicher (Lauf 9a)
         const vals = new Set(); const gx = new RegExp(ms.pattern, "gi"); let x;
-        while ((x = gx.exec(work))) { const v = x.slice(1).find((y) => y != null); if (v != null) vals.add(toNum(v)); if (!x[0]) gx.lastIndex++; }
+        // verschieden heißt auch: gleiche Zahl mit anderem Vorzeichen oder anderer Einheit (Lauf 9b.5)
+        const altOf = (txt) => (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(txt)));
+        const minusRx = new RegExp("(?:[-−]|(?:^|[^a-zäöüß])(?:" + ((pack.minusWords || ["minus"]).map(escRe).join("|")) + "))\\s*$");
+        const all = [];
+        while ((x = gx.exec(work))) { const v = x.slice(1).find((y) => y != null); if (v != null) { const al = altOf(x[0]); vals.add((minusRx.test(x[0].slice(0, x[0].indexOf(v)).toLowerCase()) ? "-" : "") + toNum(v) + "|" + (al ? al.unit : "")); all.push([x.index, x.index + x[0].length, x[0]]); } if (!x[0]) gx.lastIndex++; }
         if (vals.size > 1) { unsure = true; if (any && any.index < m.index && !/^\p{L}/u.test(m[0]) && !named(m.index, [String(ms.label || "\u0000").toLowerCase()])) m = any; }
+        // ein Vorgabewort am Wert („… sollte … sein“): der Wert ist keine Messung, nur zur Prüfung (Lauf 9b.5)
+        if (Lg(pack).target && new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).target + ")(?![\\p{L}])", "u").test(work.slice(Math.max(0, m.index - 14), m.index + m[0].length))) unsure = true;
         const g = m.slice(1).find((x) => x != null);
         let v = toNum(g);
         // Vorzeichen: „-5“, „− 5“ oder „minus 5“ direkt vor der Zahl (Wörter aus dem Pack, sonst „minus“)
@@ -401,8 +410,10 @@
         if (!isNaN(v)) {
           const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
           push(fmtNum(v, pack.lang), alt ? alt.unit : ms.unit, m[0]);
-          if (unsure) fields[fields.length - 1].sure = false;
+          if (unsure || zAlso) fields[fields.length - 1].sure = false;
           work = blank(work, m.index, m.index + m[0].length);
+          // weitere benannte Nennungen desselben Felds gehören zu diesem Feld und werden nicht als anderes Feld gelesen (Lauf 9b.5)
+          all.forEach((r) => { if (/^\p{L}/u.test(r[2])) work = blank(work, r[0], r[1]); });
         }
       }
     });
