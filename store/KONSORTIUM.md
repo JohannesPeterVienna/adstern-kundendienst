@@ -966,3 +966,14 @@ Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (fe
 
 170/170 Tests. **Build 11.** Codex' Befunde betrafen in 9c und 9d jeweils Code, den Claude in derselben Nacht geschrieben hatte – die Gegenläufe waren also nötig und berechtigt. Gegenlauf 9e nur zu diesen Punkten.
 
+### Gegenlauf 9e – Stand von Build 11, 8c891a8 (15.12.2026)
+**Codex „ja“, DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“** – der erste Lauf mit drei Ja. Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf9e/` (`CODEX.md`, `DEEPSEEK.md`, `GEMINI.md`). Codex: 170/170 Tests; beide Kaufabläufe mit nachgebildeten Store-Antworten und die beiden Sprachfälle gegen die Archive nachgestellt; alle 28 Web-Produktionsdateien bytegleich mit dem iOS-Archiv von Build 11. „Kein BLOCKER für Build 11.“
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 9e.1 | Codex, SOLLTE (Rest von 9d.1): zwei nachstellbare Fälle mit falscher Statusmeldung beim Wiederherstellen. (a) War die Vollversion schon freigeschaltet und bleibt der Besitz beim Abgleich ungeklärt, erscheint „Vollversion wiederhergestellt“. (b) Verneint die erste Abfrage den Besitz und liefert eine neuere Abfrage während des Preisabrufs „ungeklärt“, erscheint trotzdem „kein Kauf gefunden“. In beiden Fällen bleibt der zuletzt bestätigte Besitzstand erhalten – es wird nichts falsch gesperrt oder freigeschaltet | **offen, für 1.0.1 vorgemerkt** (`docs/app.js` Zeilen ~265 und ~314: beide endgültigen Meldungen an eine beim Anzeigen noch aktuelle, eindeutige Besitzantwort binden). Kein neuer Build dafür: nur der Meldungstext ist betroffen, nicht der Besitz |
+| 9e.2 | Codex, Hinweis: echter StoreKit-Vorgang auf Build 11 nicht geprüft; im Versionseintrag war zuletzt Build 9 belegt | Build 11 vor dem Absenden zuordnen und zurücklesen. Kauf am Gerät: belegt für Build 7, Erkennung nach Neuinstallation für Build 8; das Kaufmodul (Swift) ist seit Build 5 unverändert, geändert wurde nur die Meldungslogik in `docs/app.js` (Builds 9–11) – **am Gerät mit Build 11 ungeprüft** |
+| 9e.3 | DeepSeek, KANN: `pendingMaterial` wird beim Wiederaufnehmen nicht eigens validiert (kosmetisch) | für 1.0.1 vorgemerkt |
+| 9e.4 | Gemini: keine Befunde; Rechtstexte, PrivacyInfo und Zwecktexte stimmig | – |
+
+**Archivprüfung Build 11** (`/tmp/sb11.xcarchive`, `App.app/public`, 15.12.2026 08:40): CFBundleVersion 11; je **0 Treffer** für `Feldtest`, `Field test`, `window.claude`, `claude.use`, `webkitSpeechRecognition`, `MediaRecorder`, `serviceWorker`, `__DEV__`, `process.env`, `WEB-ANFANG`, `WEB-ENDE`, `fieldTestCard`, `exportmetrics`, `URLSearchParams` und die URL-Schalter (`?debug`, `?test`, `?demo` …); kein `sw.js`, kein Manifest. Die Dateien `demo.js`/`demo.en.js` sind die in der Prüfnotiz offengelegten Beispielberichte.
