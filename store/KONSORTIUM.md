@@ -943,3 +943,15 @@ Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (fe
 
 **Kauf am echten Gerät:** Johannes, 15.12.2026, iPhone 13 Pro Max, TestFlight Build 7: „Der Kauf hat funktioniert.“ Damit sind Produkteinrichtung bei Apple, Preis und Freischaltung am Gerät belegt. „Käufe wiederherstellen“ nach Neuinstallation am Gerät: nicht ausdrücklich bestätigt.
 
+### Schlusslauf 9c – Stand von Build 9, 620411e (15.12.2026)
+**DeepSeek „ja“, Gemini 3.5 Flash (EU) „ja“, Codex „nein“** (162/162; vier Zusatzprüfungen, drei rot). Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf9c/`. Codex: Prüfnotiz stimmt Satz für Satz (auch „Restore purchases“); für den Wartehinweis nach 45 s keine Offenlegungspflicht nach 2.3.1/5.6; kein weiterer Blocker zu 2.3, 4.2, 4.3, 5.1.1, 5.6; Archiv Build 9 = 28 Produktionsdateien; alle sechs öffentlichen Rechtsseiten 200 und bytegleich mit den Quellen.
+
+| Nr. | Befund (Codex) | Erledigung |
+|---|---|---|
+| 9c.1 | BLOCKER (neuer Code, 2.1/3.1.1): eine späte Wiederherstellungs-Antwort wurde ungeprüft angewendet – ein inzwischen bestätigter Kauf konnte wieder gesperrt, ein inzwischen verneinter Besitz freigeschaltet werden | behoben: die späte Antwort wird nicht mehr übernommen; sie löst nur eine frische Abfrage des aktuellen Stands beim Store aus (`ask()`), und dieser gilt. Drei Tests in `tests/vollversion-app.test.js` (spät und richtig; spät „nicht gekauft“ nach Kauf; spät „gekauft“ bei verneintem Stand) |
+| 9c.2 | BLOCKER (Rückschritt gegenüber Build 5): „Am Sicherheitsventil 3 bar gemessen, Vorlauf 55 Grad.“ verlor die 3 bar | behoben: „gemessen“ gilt für die Zahl am Artikel, wenn es im selben Satzteil steht; ein weiterer Messwert danach ändert das nicht. Test „9c – …“; der Fall „3 bar eingebaut, Vordruck 0,8 bar gemessen“ bleibt grün |
+| 9c.3 | SOLLTE: Datenflusstabelle (wann der Preis abgefragt wird) | präzisiert |
+| 9c.4 | KANN: Sprach-Rückfall „ohne erfolgreiches Diktat dazwischen“ in der Prüfnotiz | nicht aufgenommen (4000-Zeichen-Grenze; die Notiz nennt den Rückfall) |
+
+165/165 Tests. Die Änderungen verlangen **Build 10**. Vor der Einreichung: kurzer Gegenlauf nur zu 9c.1 und 9c.2 am Stand von Build 10.
+

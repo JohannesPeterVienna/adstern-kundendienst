@@ -331,10 +331,9 @@
       const spec = h.item.label.toLowerCase().match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*([\p{L}%°]+)$/u);
       if (!spec) return;
       const a = Math.max(t.lastIndexOf(".", h.start), t.lastIndexOf(";", h.start)) + 1, rest = t.slice(h.end).search(/[.;]/), b = rest < 0 ? t.length : h.end + rest;
-      // das Wort für „gemessen“ gehört zu einem anderen, eigens benannten Wert im selben Satz: dann sagt es nichts über die Zahl am Artikel
-      const others = (pack.measures || []).some((ms) => { if (!ms.pattern) return false; const rx = new RegExp(ms.pattern, "gi"); let x; while ((x = rx.exec(t.slice(a, b)))) { if (/^\p{L}/u.test(x[0])) return true; if (!x[0]) rx.lastIndex++; } return false; })
-        || (pack.measures || []).some((ms) => ms.label && new RegExp("(?:^|[^\\p{L}])" + escRe(ms.label.toLowerCase()) + "(?![\\p{L}])", "u").test(t.slice(a, b)));
-      const measured = measuredRx.test(t.slice(a, b)) && !others;
+      // das Wort für „gemessen“ gilt für die Zahl am Artikel nur, wenn es im selben Satzteil (zwischen zwei Beistrichen) steht (Codex, Läufe 9b und 9c)
+      const pa = Math.max(a, t.slice(0, h.start).search(/,(?!\d)[^,]*$/) + 1), pr = t.slice(h.end).search(/,(?!\d)|[.;]/), pb = pr < 0 ? t.length : h.end + pr;
+      const measured = measuredRx.test(t.slice(pa, Math.max(pb, pa)));
       // der volle Artikelname wurde gesagt: seine Typangabe ist ebenfalls kein sicherer Messwert
       if (h.raw === h.item.label.toLowerCase()) {
         const from = h.end - spec[0].trimStart().length;

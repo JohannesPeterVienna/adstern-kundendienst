@@ -16,7 +16,7 @@ Datenschutzerklärung anpassen.
 | Berichte, Nachrichten, Sicherung, CSV | Teilen-Menü des Systems an eine App, die der Nutzer wählt | nur auf Tipp |
 | Adresse eines Einsatzes | Google Maps (Browser/App) | nur auf Tipp „Route“ |
 | Analyse, Werbung, Absturzberichte, Konto | keine | – |
-| Vollversion (iPhone-App) | Apple (StoreKit) | Abfrage von Besitz und Preis beim Start, beim Öffnen der Ansicht „Vollversion“ und bei „Käufe wiederherstellen“; Kauf nur auf Tipp „Vollversion kaufen“. Die App erhält keine Zahlungsdaten und überträgt keine Inhalte |
+| Vollversion (iPhone-App) | Apple (StoreKit) | Abfrage von Besitz und Preis beim Start (der Preis beim Öffnen der Ansicht „Vollversion“ erneut, falls er noch fehlt); „Käufe wiederherstellen“ gleicht den Besitz ab; Kauf nur auf Tipp „Vollversion kaufen“. Die App erhält keine Zahlungsdaten und überträgt keine Inhalte |
 | Zähler der eigenen Einsätze | Gerätespeicher und Schlüsselbund des Geräts | verlässt das Gerät nicht |
 
 Berechtigungen: iOS Kamera, Mikrofon, Spracherkennung, Fotos (Zwecktexte DE/EN in `Info.plist` und `de.lproj`).

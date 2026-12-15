@@ -253,17 +253,43 @@ test('zwei Statusabfragen ohne lesbaren Schlüsselbund: scheitert die ältere, b
   assert.equal(Lic.ready, true);
 });
 
-test('Wiederherstellen: kommt Apples Antwort erst nach der Wartefrist (Passworteingabe), gilt sie trotzdem (Johannes am iPhone, 15.12.2026)', async () => {
-  const late = Promise.withResolvers();
-  const { Lic, ctx } = fixture({ restore: () => late.promise });
-  let fire; ctx.setTimeout = (fn) => { fire = fn; };
-  ctx.window.setTimeout = ctx.setTimeout;
+test('Wiederherstellen: kommt Apples Antwort erst nach der Wartefrist (Passworteingabe), wird der Stand frisch gelesen und gilt (Johannes am iPhone, 15.12.2026)', async () => {
+  const late = Promise.withResolvers(); const apple = { owned: false };
+  const { Lic, ctx } = fixture({ restore: () => late.promise, status: async () => ({ checked: true, owned: apple.owned, used: 0 }), price: async () => ({ price: '29,99 €' }), setUsed: async () => ({}) });
+  let fire; ctx.setTimeout = (fn) => { fire = fn; }; ctx.window.setTimeout = ctx.setTimeout;
   const run = Lic.restore();
   await settle(); fire(); await run;
   assert.equal(Lic.s.busy, '');
   assert.match(Lic.s.note, /läuft noch/);
   assert.equal(Lic.s.full, false);
-  late.resolve({ owned: true }); await settle(); await settle();
+  apple.owned = true; late.resolve({ owned: true });
+  for (let i = 0; i < 6; i++) await settle();
   assert.equal(Lic.s.full, true);
   assert.match(Lic.s.note, /wiederhergestellt/);
+});
+
+test('Wiederherstellen: eine späte, veraltete Antwort „nicht gekauft“ sperrt einen inzwischen bestätigten Kauf nicht (Codex, Lauf 9c)', async () => {
+  const late = Promise.withResolvers(); const apple = { owned: false };
+  const { Lic, ctx } = fixture({ restore: () => late.promise, status: async () => ({ checked: true, owned: apple.owned, used: 0 }), price: async () => ({ price: '29,99 €' }), setUsed: async () => ({}),
+    buy: async () => { apple.owned = true; return { owned: true }; } });
+  let fire; ctx.setTimeout = (fn) => { fire = fn; }; ctx.window.setTimeout = ctx.setTimeout;
+  const run = Lic.restore();
+  await settle(); fire(); await run;
+  await Lic.buy();
+  assert.equal(Lic.s.full, true);
+  late.resolve({ owned: false });
+  for (let i = 0; i < 6; i++) await settle();
+  assert.equal(Lic.s.full, true);
+  assert.doesNotMatch(Lic.s.note, /kein Kauf/);
+});
+
+test('Wiederherstellen: eine späte, veraltete Antwort „gekauft“ schaltet nicht frei, wenn der Store inzwischen „nicht gekauft“ meldet (Codex, Lauf 9c)', async () => {
+  const late = Promise.withResolvers(); const apple = { owned: false };
+  const { Lic, ctx } = fixture({ restore: () => late.promise, status: async () => ({ checked: true, owned: apple.owned, used: 0 }), price: async () => ({ price: '29,99 €' }), setUsed: async () => ({}) });
+  let fire; ctx.setTimeout = (fn) => { fire = fn; }; ctx.window.setTimeout = ctx.setTimeout;
+  const run = Lic.restore();
+  await settle(); fire(); await run;
+  late.resolve({ owned: true });
+  for (let i = 0; i < 6; i++) await settle();
+  assert.equal(Lic.s.full, false);
 });

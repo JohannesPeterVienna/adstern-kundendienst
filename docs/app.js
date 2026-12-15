@@ -301,7 +301,15 @@
       } catch (e) {
         if (e && e.message === "Zeit") {
           this.s.note = T("Der Abgleich mit dem App Store läuft noch (zum Beispiel die Anmeldung bei Apple). Die Antwort erscheint hier, sobald sie da ist.");
-          call.then((r) => apply(r), notDone).then(() => render());
+          // die späte Antwort selbst wird nicht übernommen (inzwischen kann gekauft oder neu abgeglichen worden sein):
+          // sie ist nur der Anlass, den aktuellen Stand frisch vom Store zu lesen (Codex, Lauf 9c)
+          const g0 = this.gen;
+          call.then(() => this.ask(), () => null).then(() => {
+            if (this.s.busy) return; // ein neuer Kauf oder Abgleich läuft: dessen Meldung gilt
+            if (this.s.full) this.s.note = T("Vollversion wiederhergestellt.");
+            else if (this.gen === g0 + 1) this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+            render();
+          });
         } else notDone();
       }
       this.s.busy = ""; render();

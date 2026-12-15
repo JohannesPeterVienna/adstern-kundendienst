@@ -346,3 +346,9 @@ test("9b – bei zwei unbenannten Werten gilt der erste im Text, zur Prüfung; K
   assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/datenschutz.html"), "utf8"), /class="kurz"[^]*?fragt außerdem bei Apple ab/);
   assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/privacy.html"), "utf8"), /class="kurz"[^]*?also asks Apple/);
 });
+
+test("9c – „gemessen“ gilt für die Zahl am Artikel, wenn es im selben Satzteil steht; ein weiterer Messwert danach ändert das nicht (Rückschritt gegenüber Build 5)", () => {
+  assert.deepEqual(lesen("de", "Am Sicherheitsventil 3 bar gemessen, Vorlauf 55 Grad.").felder.sort(), ["druck=3?", "vorlauf=55"]);
+  const r = lesen("de", "Sicherheitsventil 3 bar eingebaut, Vordruck 0,8 bar gemessen");
+  assert.deepEqual([r.material, r.felder], [["sv"], ["vordruck=0,8"]]);
+});
