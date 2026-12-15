@@ -263,7 +263,7 @@
       // Anlegen freigeben: mit einem gelesenen Zähler sofort; ohne Antwort erst, wenn auch die jüngste Abfrage gescheitert ist
       if (read || g === this.asked) this.ready = true;
       try { const r = await p.price({ product: fullId() }); if (pg === this.pgen) this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { if (pg === this.pgen) this.s.price = ""; }
-      return checked;
+      return checked && g === this.gen; // eindeutig nur, wenn bis hierher keine neuere Abfrage begonnen hat (Codex, Lauf 9e)
     },
     // nach einer Speicherung, die den Zähler mitgesichert hat: ein inzwischen höherer Stand bleibt erhalten
     took(lic, n) { const now = Core.License.used(this.s.used); this.s.used = Math.max(lic.used, now); if (this.s.used !== lic.used) Store.set("lizenz", this.rec()); this.sync(); },
@@ -311,8 +311,8 @@
           call.then(() => true, () => false).then(async (ok) => {
             const sure = ok ? await this.ask() : false;
             if (myOp !== this.op || this.s.busy) return;
-            if (ok && this.s.full) this.s.note = T("Vollversion wiederhergestellt.");
-            else if (ok && sure) this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+            // beide endgültigen Meldungen nur nach einer eindeutigen, beim Anzeigen noch jüngsten Antwort des Stores (Codex, Lauf 9e)
+            if (ok && sure) this.s.note = this.s.full ? T("Vollversion wiederhergestellt.") : T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
             else notDone();
             render();
           });

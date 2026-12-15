@@ -331,3 +331,21 @@ test('Wiederherstellen: eine späte Antwort ersetzt die Meldung eines inzwischen
   assert.match(t.Lic.s.note, /Danke/);
   assert.equal(t.Lic.s.full, true);
 });
+
+// Lauf 9e (Codex): beide endgültigen Meldungen nur nach eindeutiger, noch jüngster Antwort
+test('Wiederherstellen: war die Vollversion schon freigeschaltet und bleibt der Besitz nach spätem Abgleich ungeklärt, heißt es nicht „wiederhergestellt“', async () => {
+  const t = spaet(() => ({})); t.Lic.s.full = true; await t.ablauf();
+  t.apple.checked = false; t.late.resolve({ owned: true }); await t.warten();
+  assert.doesNotMatch(t.Lic.s.note, /wiederhergestellt/);
+  assert.match(t.Lic.s.note, /gerade nicht möglich/);
+  assert.equal(t.Lic.s.full, true);
+});
+
+test('Wiederherstellen: beginnt während des Preisabrufs eine neuere Abfrage mit ungeklärtem Besitz, heißt es nicht „kein Kauf gefunden“', async () => {
+  const preis = Promise.withResolvers(); let n = 0;
+  const t = spaet(() => ({ price: () => (++n === 1 ? preis.promise : Promise.resolve({ price: '29,99 €' })) })); await t.ablauf();
+  t.late.resolve({ owned: false }); await t.warten(); // erste Abfrage: eindeutig „nicht gekauft“, hängt am Preis
+  t.apple.checked = false; const neu = t.Lic.ask(); await t.warten(); // neuere Abfrage: ungeklärt
+  preis.resolve({ price: '29,99 €' }); await neu; await t.warten();
+  assert.doesNotMatch(t.Lic.s.note, /kein Kauf/);
+});
