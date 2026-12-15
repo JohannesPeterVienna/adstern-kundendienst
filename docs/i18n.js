@@ -256,7 +256,7 @@
       "Online": "Online",
       "Original": "Original",
       "Original zeigen": "Show original",
-      "Die Sicherung enthält {x} Tonaufnahmen. Diese App bewahrt keinen Ton auf: Sie werden nicht übernommen, die Texte bleiben.": "The backup contains {x} audio recordings. This app keeps no audio: they are not imported, the texts stay.",
+      "Tonaufnahmen in dieser Sicherung: {x}. Diese App bewahrt keinen Ton auf: Übernommen werden nur die Texte.": "Audio recordings in this backup: {x}. This app keeps no audio: only the text is imported.",
 /*WEB-ANFANG*/
       "Original-Aufnahme mitspeichern": "Keep the original recording",
 /*WEB-ENDE*/

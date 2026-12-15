@@ -1004,3 +1004,17 @@ Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (fe
 | 10a.8 | alle: Version 1.0.1 und neue Buildnummer; DeepSeek: Prüfnotiz um die Änderungen ergänzen (Codex und Gemini: Notiz bleibt sachlich richtig) | vor dem Build: Version/Buildnummer setzen; „Neuigkeiten“-Text; Prüfnotiz Satz für Satz gegen den Build lesen |
 
 183/183 Tests. Unterschiede zu Build 11 bei 17 Vergleichssätzen: nur die gewollten (Vorzeichen, Null-Aussage plus Zahl, Vorgabe am Wert). Gegenlauf 10b gestartet.
+
+### Gegenlauf 10b – Zweig `v1.0.1`, Stand 3fc6ca6 (15.12.2026)
+**Codex „nein“, DeepSeek „nein“ (ohne Blocker), Gemini 3.5 Flash (EU) „ja“.** Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf10b/`. Die Beispielsätze aus 10a.1–10a.5 sind von Codex als behoben bestätigt.
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 10b.1 | Codex, BLOCKER (Rückschritt): „Kein Druckabfall. Kein erkennbarer Druckverlust bei 6 bar.“ (auch EN) → „Druckabfall 6?“ statt 0 und Prüfdruck 6 | behoben: eine weitere Nennung verdrängt die Null nur, wenn sie im selben Satzteil nicht selbst verneint ist (`LANG.none`). Test |
+| 10b.2 | Codex, BLOCKER (Rückschritt): „… des Vordrucks Wasserdruck 1,5 bar“ verlor den Anlagendruck; EN „… flue loss 5 percent“ den Abgasverlust. DeepSeek: Schutz kannte nur Anzeigenamen | behoben: vor dem Ausblenden wird mit den tatsächlichen Mustern der anderen Felder geprüft, ob eines die Zahl benannt beansprucht. Test |
+| 10b.3 | Codex, SOLLTE (Rückschritt): „Vorlauf im Soll bei 55 Grad gemessen.“, „On target with flow at 55 degrees.“ nur Vorschlag; DeepSeek: Vorgabewörter zu breit („Ventil soll …“) | behoben: Vorgabewörter enger (DE „sollte/sollten/Sollwert/Vorgabewert“, EN „should be/should read/supposed to be/setpoint/target value/specified value“ – nicht mehr „soll“, „target“, „specified“ allein); „gemessen“ hebt die Vorgabe auch im Treffer auf. Test |
+| 10b.4 | Codex/DeepSeek, KANN: englischer Hinweis bei einer Aufnahme („1 audio recordings“) | behoben: Wortlaut ohne Mehrzahlproblem, DE und EN („Tonaufnahmen in dieser Sicherung: {x}. …“) |
+| 10b.5 | DeepSeek, SOLLTE/KANN: Einheitenvergleich nur im Treffer; Null-Wort ohne Wortgrenze; Dock-Knopf ohne Test | nicht geändert (kein Rückschritt gegenüber Build 11; festgehalten) |
+| 10b.6 | alle: Version/Buildnummer, „Neuigkeiten“; DeepSeek und Gemini: Prüfnotiz um die Änderungen ergänzen (Codex: Notiz bleibt richtig) | vor dem Build 1.0.1 |
+
+186/186 Tests. Vergleich mit Build 11 an 28 Sätzen: 19 gleich, 9 verschieden – alle neun gewollt (Null-Aussage plus eigene Zahl, zweite Nennung desselben Felds, Vorgabe am Wert, Minus-Wort). **Ehrlich:** Zweimal hintereinander haben meine neuen Regeln Sätze verschlechtert, die Build 11 konnte; die Gegenläufe waren nötig. Vor einem Build 1.0.1 ist ein weiterer Lauf am genauen Stand Pflicht.

@@ -101,7 +101,7 @@
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
-      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder|keinesfalls|keineswegs|sondern|statt|anstatt|stattdessen", measured: "gemessen|messung|misst|messe", target: "soll|sollte|sollten|sollwert|sollwerte|vorgabe|vorgegeben", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
+      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder|keinesfalls|keineswegs|sondern|statt|anstatt|stattdessen", measured: "gemessen|messung|misst|messe", target: "sollte|sollten|sollwert|sollwerte|vorgabewert", none: "kein|keine|keinen|keiner|keinerlei|ohne|nicht|nie", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -109,7 +109,7 @@
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
-      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor|but|instead", measured: "measured|measuring|reading|reads", target: "should|target|setpoint|set point|supposed|specified", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
+      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor|but|instead", measured: "measured|measuring|reading|reads", target: "should be|should read|supposed to be|setpoint|set point|target value|specified value", none: "no|not|without|none|never", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -383,7 +383,10 @@
       const zs = (ms.zero || []).filter((w) => work.includes(w)).sort((a, b) => b.length - a.length), z = zs[0];
       let wz = work; zs.forEach((w) => { while (wz.includes(w)) wz = wz.replace(w, " ".repeat(w.length)); });
       // steht daneben eine eigene, benannte Zahl für dieses Feld („zunächst kein …, am Ende … 0,5“), gilt die Zahl, zur Prüfung (Lauf 9b.5)
-      const zAlso = !!z && /^(?:\(\?:)?\p{L}/u.test(ms.pattern) && new RegExp(ms.pattern, "i").test(wz);
+      // … und nur, wenn diese Nennung nicht selbst verneint ist („kein erkennbarer … bei 6 bar“ bleibt eine Null-Aussage) (Lauf 10b)
+      const zm = z && /^(?:\(\?:)?\p{L}/u.test(ms.pattern) ? new RegExp(ms.pattern, "i").exec(wz) : null;
+      const zLead = zm ? wz.slice(Math.max(0, zm.index - 40), zm.index) : "";
+      const zAlso = !!zm && !new RegExp("(?:^|[^\\p{L}])(?:" + (Lg(pack).none || "\u0000") + ")(?![\\p{L}])", "u").test(zLead.slice(Math.max(zLead.lastIndexOf("."), zLead.lastIndexOf(","), zLead.lastIndexOf(";"), zLead.lastIndexOf("!"), zLead.lastIndexOf("?")) + 1));
       if (z && !zAlso) { push("0", ms.unit, z); work = work.replace(z, " ".repeat(z.length)); return; }
       if (zAlso) work = wz;
       // eine fragliche Artikelgröße zählt nur, wenn sonst kein Wert für dieses Feld gesagt wurde
@@ -412,7 +415,7 @@
           const lead = work.slice(Math.max(0, m.index - 40), m.index), cut = Math.max(lead.lastIndexOf("."), lead.lastIndexOf(","), lead.lastIndexOf(";"), lead.lastIndexOf(":"), lead.lastIndexOf("!"), lead.lastIndexOf("?"));
           const part = lead.slice(cut + 1), gi = m.slice(1).find((y) => y != null);
           let pe = m.index + m[0].length; const rest = /[.,;:!?]/.exec(work.slice(pe)); pe = rest ? pe + rest.index : work.length;
-          if (tRx.test(m[0].slice(0, m[0].indexOf(gi))) || (tRx.test(part) && !measuredRx.test(work.slice(m.index - part.length, pe)))) unsure = true;
+          if ((tRx.test(m[0].slice(0, m[0].indexOf(gi))) || tRx.test(part)) && !measuredRx.test(work.slice(m.index - part.length, pe))) unsure = true;
         }
         const g = m.slice(1).find((x) => x != null);
         let v = toNum(g);
@@ -425,9 +428,17 @@
           work = blank(work, m.index, m.index + m[0].length);
           // weitere benannte Nennungen desselben Felds gehören zu diesem Feld und werden nicht als anderes Feld gelesen (Lauf 9b.5)
           // nur, wenn zwischen Name und Zahl kein Satzzeichen und kein anderer Feldname steht (Lauf 10a)
-          const others = (pack.measures || []).filter((o) => o !== ms && o.key !== ms.key && o.label).map((o) => escRe(String(o.label).toLowerCase()));
-          const otherRx = others.length ? new RegExp("(?:^|[^\\p{L}])(?:" + others.join("|") + ")(?![\\p{L}])", "u") : null;
-          all.forEach((r) => { if (/^\p{L}/u.test(r[2]) && !/[.,;:!?]/.test(r[3]) && !(otherRx && otherRx.test(r[3].toLowerCase()))) work = blank(work, r[0], r[1]); });
+          // … und wenn kein anderes Feld mit seinem eigenen Muster dieselbe Zahl benannt beansprucht („… des Vordrucks Wasserdruck 1,5 bar“) (Lauf 10b)
+          const claimedByOther = (r) => (pack.measures || []).some((o) => {
+            if (o === ms || o.key === ms.key || !o.pattern || (o.types && !o.types.includes(opts.type))) return false;
+            const ox = new RegExp(o.pattern, "gi"); let y;
+            while ((y = ox.exec(work))) {
+              if (!y[0]) { ox.lastIndex++; continue; }
+              if (y.index > r[0] && y.index < r[1] && /^\p{L}/u.test(y[0]) && !/\p{L}/u.test(work.charAt(y.index - 1))) return true;
+            }
+            return false;
+          });
+          all.forEach((r) => { if (/^\p{L}/u.test(r[2]) && !/[.,;:!?]/.test(r[3]) && !claimedByOther(r)) work = blank(work, r[0], r[1]); });
         }
       }
     });

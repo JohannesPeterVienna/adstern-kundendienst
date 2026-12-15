@@ -23,14 +23,14 @@ const sicherung = (clips) => ({ at: '2026-12-01T10:00:00.000Z', jobs: [{ id: 'j1
 
 test('8d.11 – iPhone: vor dem Einspielen steht, wie viele Tonaufnahmen nicht übernommen werden', () => {
   const t = app(true); t.S.importData = sicherung(3);
-  assert.match(t.vSettings().main, /Die Sicherung enthält 3 Tonaufnahmen/);
+  assert.match(t.vSettings().main, /Tonaufnahmen in dieser Sicherung: 3\./);
 });
 
 test('8d.11 – kein Hinweis ohne Tonaufnahmen und keiner in der Web-Fassung', () => {
   const a = app(true); a.S.importData = sicherung(0);
-  assert.doesNotMatch(a.vSettings().main, /Tonaufnahmen\. Diese App/);
+  assert.doesNotMatch(a.vSettings().main, /Diese App bewahrt keinen Ton/);
   const w = app(false); w.S.importData = sicherung(3);
-  assert.doesNotMatch(w.vSettings().main, /Tonaufnahmen\. Diese App/);
+  assert.doesNotMatch(w.vSettings().main, /Diese App bewahrt keinen Ton/);
 });
 
 test('8b.11 – die PDF-Knöpfe der Berichtsliste tragen den Berichtsnamen als Beschriftung', () => {

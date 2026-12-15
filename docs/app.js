@@ -1272,7 +1272,7 @@
         '<section class="card"><h3>' + esc(T("Sichern und an das Büro geben")) + "</h3>" +
         '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + esc(T("Sicherung speichern")) + '</button><button class="btn" data-a="exportcsv">' + ic("box") + esc(T("Materialliste (CSV)")) + "</button></div>" +
         (S.importData ? "<p>" + esc(T("Sicherung vom {d} mit {n} Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.", { d: dShort(S.importData.at), n: S.importData.jobs.length })) + "</p>" +
-        (isNative() && clipCount(S.importData.jobs) ? '<p class="small">' + esc(T("Die Sicherung enthält {x} Tonaufnahmen. Diese App bewahrt keinen Ton auf: Sie werden nicht übernommen, die Texte bleiben.", { x: clipCount(S.importData.jobs) })) + "</p>" : "") +
+        (isNative() && clipCount(S.importData.jobs) ? '<p class="small">' + esc(T("Tonaufnahmen in dieser Sicherung: {x}. Diese App bewahrt keinen Ton auf: Übernommen werden nur die Texte.", { x: clipCount(S.importData.jobs) })) + "</p>" : "") +
           '<div class="row"><button class="btn" data-a="import0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="import2">' + esc(T("Ja, einspielen")) + "</button></div>"
           : '<button class="btn ghost" data-a="import1">' + ic("tray") + esc(T("Sicherung einspielen")) + "</button>") + "</section>" +
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset

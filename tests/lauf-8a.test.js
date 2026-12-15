@@ -412,3 +412,21 @@ test("10a – Minus-Wort vor einer Zahl ohne Feldnamen zählt als Vorzeichen; ei
   assert.ok(felder("de", "Prüfdruck minus 1 bar, danach 1 bar.", "druckprobe").includes("pruefdruck=-1 bar?"));
   assert.deepEqual(felder("de", "Druckprobe 2-3 bar", "druckprobe").filter(x => x.startsWith("pruefdruck")), ["pruefdruck=3 bar"]);
 });
+
+// Gegenlauf 10b (Codex): weitere Sätze, die Build 11 richtig las
+test("10b – eine verneinte weitere Nennung bleibt eine Null-Aussage; die Zahl gehört zum anderen Feld (DE und EN)", () => {
+  for (const [lang, text] of [["de", "Kein Druckabfall. Kein erkennbarer Druckverlust bei 6 bar."], ["en", "No pressure drop. No detectable pressure loss at 6 bar."]]) {
+    const f = felder(lang, text, "druckprobe"); assert.ok(f.includes("druckabfall=0 bar") && f.includes("pruefdruck=6 bar"), text + " → " + f);
+  }
+});
+
+test("10b – beansprucht ein anderes Feld die Zahl mit seinem eigenen Namen, bleibt sie dort (DE und EN)", () => {
+  assert.ok(felder("de", "Vordruck 1 bar. Nach Kontrolle des Vordrucks Wasserdruck 1,5 bar.").includes("druck=1,5 bar"));
+  assert.ok(felder("en", "Pre-charge 1 bar. Pre-charge stable and flue loss 5 percent.").some(x => /=5 %$/.test(x)), String(felder("en", "Pre-charge 1 bar. Pre-charge stable and flue loss 5 percent.")));
+  assert.deepEqual(felder("de", "Vordruck 0,8 bar, stattdessen Vordruck 1,2 bar"), ["vordruck=0,8 bar?"]);
+});
+
+test("10b – „im Soll“ / „on target“ beschreiben einen erreichten Zustand: der Messwert bleibt sicher", () => {
+  for (const [lang, text] of [["de", "Vorlauf im Soll bei 55 Grad gemessen."], ["en", "On target with flow at 55 degrees."], ["de", "Ventil soll getauscht werden Vorlauf 55 Grad"]])
+    assert.ok(felder(lang, text).includes("vorlauf=55 °C"), text + " → " + felder(lang, text));
+});
