@@ -92,6 +92,7 @@
       "Der Postausgang ist leer.": "The outbox is empty.",
       "Der Text hat sich noch geändert. Bitte die Angaben nochmal prüfen.": "The text changed after the check. Please check the details again.",
       "Der angefangene Einsatz ist wieder da.": "Your unfinished job is back.",
+      "Der Abgleich mit dem App Store läuft noch (zum Beispiel die Anmeldung bei Apple). Die Antwort erscheint hier, sobald sie da ist.": "The check with the App Store is still running (for example signing in to Apple). The answer appears here as soon as it is there.",
       "Der angefangene Eintrag ist wieder da.": "Your unfinished entry is back.",
       "Die PDF-Anhänge lassen sich hier nicht mitgeben. Bitte die Berichte im Einsatz einzeln als PDF speichern.": "The PDF attachments can't be added here. Please save the reports one by one as PDF from the job.",
 /*WEB-ANFANG*/

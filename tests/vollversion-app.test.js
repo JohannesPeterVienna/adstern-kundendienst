@@ -252,3 +252,18 @@ test('zwei Statusabfragen ohne lesbaren Schlüsselbund: scheitert die ältere, b
   await second;
   assert.equal(Lic.ready, true);
 });
+
+test('Wiederherstellen: kommt Apples Antwort erst nach der Wartefrist (Passworteingabe), gilt sie trotzdem (Johannes am iPhone, 15.12.2026)', async () => {
+  const late = Promise.withResolvers();
+  const { Lic, ctx } = fixture({ restore: () => late.promise });
+  let fire; ctx.setTimeout = (fn) => { fire = fn; };
+  ctx.window.setTimeout = ctx.setTimeout;
+  const run = Lic.restore();
+  await settle(); fire(); await run;
+  assert.equal(Lic.s.busy, '');
+  assert.match(Lic.s.note, /läuft noch/);
+  assert.equal(Lic.s.full, false);
+  late.resolve({ owned: true }); await settle(); await settle();
+  assert.equal(Lic.s.full, true);
+  assert.match(Lic.s.note, /wiederhergestellt/);
+});

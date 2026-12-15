@@ -285,15 +285,25 @@
     async restore() {
       const p = this.plug(); if (!p || this.s.busy) return;
       this.s.busy = "restore"; this.s.note = ""; render();
-      try {
-        // ohne Netz kann der Abgleich hängen: nach 45 s gilt er als nicht möglich, die Tasten werden wieder frei (DeepSeek, Lauf 7b)
-        const r = await Promise.race([p.restore({ product: fullId() }), new Promise((ok, no) => window.setTimeout(() => no(new Error("Zeit")), 45000))]);
+      // der Abgleich mit dem App Store ist gelungen: was er meldet, gilt in beide Richtungen
+      const apply = async (r) => {
         this.gen++;
-        // der Abgleich mit dem App Store ist gelungen: was er meldet, gilt in beide Richtungen
         const was = this.s.full; this.s.full = r.owned === true;
         if (was !== this.s.full) await this.keep();
         this.s.note = this.s.full ? T("Vollversion wiederhergestellt.") : T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
-      } catch (e) { this.s.note = T("Wiederherstellen ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); }
+      };
+      const notDone = () => { this.s.note = T("Wiederherstellen ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); };
+      const call = p.restore({ product: fullId() });
+      try {
+        // nach 45 s werden die Tasten wieder frei (ohne Netz kann der Abgleich hängen; DeepSeek, Lauf 7b). Die Antwort gilt trotzdem,
+        // wenn sie später kommt: Apple fragt beim Wiederherstellen oft nach dem Passwort, und das Eintippen dauert (Johannes am iPhone, 15.12.2026)
+        await apply(await Promise.race([call, new Promise((ok, no) => window.setTimeout(() => no(new Error("Zeit")), 45000))]));
+      } catch (e) {
+        if (e && e.message === "Zeit") {
+          this.s.note = T("Der Abgleich mit dem App Store läuft noch (zum Beispiel die Anmeldung bei Apple). Die Antwort erscheint hier, sobald sie da ist.");
+          call.then((r) => apply(r), notDone).then(() => render());
+        } else notDone();
+      }
       this.s.busy = ""; render();
     },
   };
