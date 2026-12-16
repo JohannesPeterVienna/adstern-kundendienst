@@ -251,7 +251,7 @@
       if (this.android()) {
         try {
           const AppP = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-          if (AppP) AppP.addListener("resume", () => { if (this.s.busy) return; const was = this.s.full; this.ask().then(() => { if (this.s.full !== was) render(); }); });
+          if (AppP) AppP.addListener("resume", () => { if (this.s.busy) return; const was = this.s.full; this.ask().then(() => { if (this.s.full !== was) render(); }).catch(() => { /* Abgleich beim nächsten Mal */ }); });
         } catch (e) { /* ohne Meldung: der Abgleich folgt beim nächsten Start */ }
       }
     },

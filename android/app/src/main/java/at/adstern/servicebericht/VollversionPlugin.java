@@ -34,6 +34,10 @@ import java.util.List;
  * Unterschied zum iPhone, ehrlich: Android hat keinen Schlüsselbund, der das Löschen der App übersteht. Der Zähler liegt in den
  * App-Einstellungen (SharedPreferences, keine Android-Sicherung: allowBackup=false) und beginnt nach einer Neuinstallation bei 0.
  * Ein Kauf ist an das Google-Konto gebunden und kommt über „Käufe wiederherstellen“ oder beim Start zurück.
+ *
+ * Zustand des laufenden Kaufs (offenerKauf, offenesProdukt, besitzFuer) wird nur auf dem Hauptthread gelesen und geändert.
+ * Jede Antwort gehört zu genau einem Aufruf: eine verspätete Antwort zu einem früheren Kauf beendet nie einen neueren
+ * (Konsortium Lauf 11b, Codex-Nachweis SHK-J13).
  */
 @CapacitorPlugin(name = "Vollversion")
 public class VollversionPlugin extends Plugin {
@@ -42,14 +46,20 @@ public class VollversionPlugin extends Plugin {
     private static final String ZAEHLER = "eigene-einsaetze";
 
     private BillingClient client;
+    private final Handler haupt = new Handler(Looper.getMainLooper());
+    private boolean beendet = false;
     /** Der laufende Kauf: seine Antwort kommt über onPurchasesUpdated. Es gibt höchstens einen (die App sperrt die Tasten). */
     private PluginCall offenerKauf;
     private String offenesProdukt;
+    /** Für diesen Kauf läuft bereits eine Besitzabfrage nach „gehört schon diesem Konto“ (höchstens eine je Kauf). */
+    private PluginCall besitzFuer;
+    /** Für diesen Kauf wurde der Kaufdialog von Google Play gestartet. Meldungen davor gehören zu keinem laufenden Kauf. */
+    private PluginCall gestartet;
 
     @Override
     public void load() {
         client = BillingClient.newBuilder(getContext())
-            .setListener(this::kaufGemeldet)
+            .setListener((r, kaeufe) -> aufHaupt(() -> kaufGemeldet(r, kaeufe)))
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .enableAutoServiceReconnection()
             .build();
@@ -57,7 +67,13 @@ public class VollversionPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        beendet = true;
+        haupt.removeCallbacksAndMessages(null);
         if (client != null) client.endConnection();
+    }
+
+    private void aufHaupt(Runnable r) {
+        if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else haupt.post(r);
     }
 
     // ---------- Verbindung zu Google Play ----------
@@ -67,6 +83,7 @@ public class VollversionPlugin extends Plugin {
 
     /** Verbindet bei Bedarf und ruft dann „weiter“ auf; ohne Verbindung „scheitern“ mit Grund. */
     private void verbunden(Weiter weiter, Scheitern scheitern) {
+        if (beendet) { scheitern.mit("beendet"); return; }
         if (client.isReady()) { weiter.los(); return; }
         client.startConnection(new BillingClientStateListener() {
             private boolean fertig = false;
@@ -84,48 +101,58 @@ public class VollversionPlugin extends Plugin {
 
     // ---------- Besitz ----------
 
-    /** Ergebnis einer Besitzabfrage: null = ungeklärt (Abfrage gescheitert), sonst gekauft ja/nein. */
-    private interface Besitz { void ist(Boolean owned, String grund); }
+    /** Ergebnis einer Besitzabfrage: owned null = ungeklärt (Abfrage gescheitert); wartet = ein Kauf wartet noch auf die Zahlung. */
+    private interface Besitz { void ist(Boolean owned, boolean wartet, String grund); }
 
     /**
      * Fragt Google Play nach den Käufen dieses Kontos (Play hält sie auch ohne Netz bereit). Ein bezahlter, noch nicht bestätigter
      * Kauf wird hier bestätigt (acknowledge) – sonst erstattet Google ihn nach drei Tagen. Ein Kauf, der noch auf Zahlung wartet
-     * (PENDING), gilt nicht als Besitz.
+     * (PENDING), gilt nicht als Besitz. Die Antwort kommt immer auf dem Hauptthread.
      */
     private void besitz(String produkt, Besitz antwort) {
         verbunden(() -> client.queryPurchasesAsync(
             QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
             (r, kaeufe) -> {
-                if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { antwort.ist(null, "Abfrage gescheitert (" + r.getResponseCode() + ")"); return; }
-                boolean owned = false;
+                if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                    aufHaupt(() -> antwort.ist(null, false, "Abfrage gescheitert (" + r.getResponseCode() + ")")); return;
+                }
+                boolean owned = false, wartet = false;
                 for (Purchase k : kaeufe) {
                     if (!k.getProducts().contains(produkt)) continue;
                     if (k.getPurchaseState() == Purchase.PurchaseState.PURCHASED) { owned = true; bestaetige(k); }
+                    else if (k.getPurchaseState() == Purchase.PurchaseState.PENDING) wartet = true;
                 }
-                antwort.ist(owned, null);
-            }), (grund) -> antwort.ist(null, grund));
+                final boolean o = owned, w = wartet;
+                aufHaupt(() -> antwort.ist(o, w, null));
+            }), (grund) -> aufHaupt(() -> antwort.ist(null, false, grund)));
     }
 
     private void bestaetige(Purchase k) { bestaetige(k, 0); }
 
     /**
-     * Bestätigt einen bezahlten Kauf. Scheitert es (z. B. Netz weg direkt nach der Zahlung), folgen bis zu drei weitere Versuche
-     * nach 5, 10 und 15 Sekunden; danach bei der nächsten Besitzabfrage (Start, Rückkehr in die App, Wiederherstellen) – Lauf 11a.
+     * Bestätigt einen bezahlten Kauf. Scheitert es – auch schon beim Verbindungsaufbau –, folgen bis zu drei weitere Versuche
+     * nach 5, 10 und 15 Sekunden; danach bei der nächsten Besitzabfrage (Start, Rückkehr in die App, Wiederherstellen).
      */
     private void bestaetige(Purchase k, int versuch) {
-        if (k.isAcknowledged()) return;
-        client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(k.getPurchaseToken()).build(), (r) -> {
-            int c = r.getResponseCode();
-            if (c == BillingClient.BillingResponseCode.OK || c == BillingClient.BillingResponseCode.ITEM_NOT_OWNED || versuch >= 3) return;
-            new Handler(Looper.getMainLooper()).postDelayed(() -> verbunden(() -> bestaetige(k, versuch + 1), (grund) -> { }), 5000L * (versuch + 1));
-        });
+        if (beendet || k.isAcknowledged()) return;
+        verbunden(() -> client.acknowledgePurchase(
+            AcknowledgePurchaseParams.newBuilder().setPurchaseToken(k.getPurchaseToken()).build(), (r) -> {
+                int c = r.getResponseCode();
+                if (c == BillingClient.BillingResponseCode.OK || c == BillingClient.BillingResponseCode.ITEM_NOT_OWNED) return;
+                spaeter(k, versuch);
+            }), (grund) -> spaeter(k, versuch));
+    }
+
+    private void spaeter(Purchase k, int versuch) {
+        if (beendet || versuch >= 3) return;
+        haupt.postDelayed(() -> bestaetige(k, versuch + 1), 5000L * (versuch + 1));
     }
 
     @PluginMethod
     public void status(PluginCall call) {
         String id = call.getString("product", "");
         if (id == null || id.isEmpty()) { call.reject("product fehlt"); return; }
-        besitz(id, (owned, grund) -> {
+        besitz(id, (owned, wartet, grund) -> {
             // ungeklärter Besitz: checked = false, die App behält dann ihren zuletzt bekannten Stand
             JSObject out = new JSObject();
             out.put("checked", owned != null);
@@ -141,7 +168,7 @@ public class VollversionPlugin extends Plugin {
         if (id == null || id.isEmpty()) { call.reject("product fehlt"); return; }
         // Google Play hat keinen eigenen Abgleich wie Apple: die aktuelle Kaufliste des Kontos ist die Antwort.
         // Ungeklärter Besitz ist kein „nicht gekauft“: dann gilt der Abgleich als nicht gelungen.
-        besitz(id, (owned, grund) -> {
+        besitz(id, (owned, wartet, grund) -> {
             if (owned == null) { call.reject(grund == null ? "Besitz ungeklärt" : grund); return; }
             JSObject out = new JSObject();
             out.put("owned", owned);
@@ -187,45 +214,53 @@ public class VollversionPlugin extends Plugin {
     public void buy(PluginCall call) {
         String id = call.getString("product", "");
         if (id == null || id.isEmpty()) { call.reject("product fehlt"); return; }
-        if (offenerKauf != null) { call.reject("Ein Kauf läuft bereits"); return; }
-        produkt(id, (p, grund) -> {
-            if (p == null || preis(p) == null) { call.reject(grund == null ? "Produkt nicht kaufbar" : grund); return; }
-            getActivity().runOnUiThread(() -> {
+        aufHaupt(() -> {
+            if (offenerKauf != null) { call.reject("Ein Kauf läuft bereits"); return; }
+            // ab hier gehört der Kauf zu diesem Aufruf; jede spätere Antwort wird an ihm gemessen
+            offenerKauf = call;
+            offenesProdukt = id;
+            produkt(id, (p, grund) -> aufHaupt(() -> {
+                if (offenerKauf != call) return;
+                if (p == null || preis(p) == null) { schliesseKauf(call, false, false, false, grund == null ? "Produkt nicht kaufbar" : grund); return; }
+                if (getActivity() == null || getActivity().isFinishing()) { schliesseKauf(call, false, false, false, "Ansicht nicht bereit"); return; }
                 List<BillingFlowParams.ProductDetailsParams> teile = new ArrayList<>();
                 teile.add(BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(p).build());
-                offenerKauf = call;
-                offenesProdukt = id;
+                gestartet = call;
                 BillingResult r = client.launchBillingFlow(getActivity(), BillingFlowParams.newBuilder().setProductDetailsParamsList(teile).build());
                 if (r.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-                    besitzStattMeldung();
+                    besitzStattMeldung(call);
                 } else if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-                    schliesseKauf(false, false, false, "Kauf nicht gestartet (" + r.getResponseCode() + ")");
+                    schliesseKauf(call, false, false, false, "Kauf nicht gestartet (" + r.getResponseCode() + ")");
                 }
                 // bei OK kommt die Antwort über kaufGemeldet
-            });
+            }));
         });
     }
 
     /**
      * „Gehört schon diesem Konto“ ist keine Freischaltung: der Besitz wird bei Google Play nachgefragt (dabei auch bestätigt).
-     * Bezahlt → freigeschaltet; noch nicht bezahlt (ausstehende Zahlung) → wartet; ungeklärt → Fehler (Konsortium, Lauf 11a).
+     * Höchstens eine Abfrage je Kauf, auch wenn Google dieselbe Meldung zweimal liefert (synchron und über onPurchasesUpdated).
+     * Bezahlt → freigeschaltet; Zahlung ausstehend → wartet; kein Eintrag → nicht abgeschlossen; ungeklärt → Fehler.
      */
-    private void besitzStattMeldung() {
+    private void besitzStattMeldung(PluginCall call) {
+        if (call == null || offenerKauf != call || besitzFuer == call) return;
+        besitzFuer = call;
         String produkt = offenesProdukt;
-        if (produkt == null) { schliesseKauf(false, false, false, "Kauf nicht bestätigt"); return; }
-        besitz(produkt, (owned, grund) -> {
-            if (owned == null) schliesseKauf(false, false, false, grund == null ? "Besitz ungeklärt" : grund);
-            else if (owned) schliesseKauf(true, false, false, null);
-            else schliesseKauf(false, true, false, null);
+        besitz(produkt, (owned, wartet, grund) -> {
+            if (owned == null) schliesseKauf(call, false, false, false, grund == null ? "Besitz ungeklärt" : grund);
+            else if (owned) schliesseKauf(call, true, false, false, null);
+            else if (wartet) schliesseKauf(call, false, true, false, null);
+            else schliesseKauf(call, false, false, false, null);
         });
     }
 
-    /** Beendet den offenen Kauf genau einmal. */
-    private void schliesseKauf(boolean owned, boolean pending, boolean cancelled, String fehler) {
-        PluginCall call = offenerKauf;
+    /** Beendet den Kauf „call“ genau einmal – und nur, wenn er noch der laufende ist. */
+    private void schliesseKauf(PluginCall call, boolean owned, boolean pending, boolean cancelled, String fehler) {
+        if (call == null || offenerKauf != call) return;
         offenerKauf = null;
         offenesProdukt = null;
-        if (call == null) return;
+        besitzFuer = null;
+        gestartet = null;
         if (fehler != null) { call.reject(fehler); return; }
         JSObject out = new JSObject();
         if (owned) out.put("owned", true);
@@ -234,10 +269,18 @@ public class VollversionPlugin extends Plugin {
         call.resolve(out);
     }
 
-    /** Antwort von Google Play auf einen Kauf – auch für Käufe, die später bestätigt werden (z. B. Barzahlung, Familienfreigabe). */
+    /**
+     * Antwort von Google Play auf einen Kauf – auch für Käufe, die später bestätigt werden (z. B. Barzahlung, Familienfreigabe).
+     * Läuft auf dem Hauptthread und gilt immer für den Kauf, der in diesem Moment offen ist.
+     */
     private void kaufGemeldet(BillingResult r, List<Purchase> kaeufe) {
         int code = r.getResponseCode();
+        PluginCall call = offenerKauf;
         String produkt = offenesProdukt;
+        // Eine Meldung, bevor der Kaufdialog dieses Kaufs gestartet ist, kann nur verspätet von einem früheren Kauf stammen:
+        // sie beendet den laufenden Kauf nicht (bezahlte Käufe darin werden trotzdem bestätigt und gemeldet)
+        if (call != null && gestartet != call) { call = null; produkt = null; }
+        if (call != null && besitzFuer == call) return; // die Besitzabfrage zu diesem Kauf läuft schon und entscheidet
         if (code == BillingClient.BillingResponseCode.OK && kaeufe != null) {
             boolean gekauft = false, wartet = false;
             for (Purchase k : kaeufe) {
@@ -245,10 +288,10 @@ public class VollversionPlugin extends Plugin {
                 if (k.getPurchaseState() == Purchase.PurchaseState.PURCHASED) { gekauft = true; bestaetige(k); }
                 else if (k.getPurchaseState() == Purchase.PurchaseState.PENDING) wartet = true;
             }
-            if (offenerKauf != null) {
-                if (gekauft) schliesseKauf(true, false, false, null);
-                else if (wartet) schliesseKauf(false, true, false, null);
-                else schliesseKauf(false, false, false, "Kauf nicht bestätigt");
+            if (call != null) {
+                if (gekauft) schliesseKauf(call, true, false, false, null);
+                else if (wartet) schliesseKauf(call, false, true, false, null);
+                else schliesseKauf(call, false, false, false, "Kauf nicht bestätigt");
             } else if (gekauft) {
                 // ein früher ausstehender Kauf ist jetzt bezahlt: die Oberfläche liest den Besitz neu
                 JSObject data = new JSObject();
@@ -256,11 +299,11 @@ public class VollversionPlugin extends Plugin {
                 notifyListeners("changed", data);
             }
         } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
-            schliesseKauf(false, false, true, null);
+            schliesseKauf(call, false, false, true, null);
         } else if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-            besitzStattMeldung();
+            besitzStattMeldung(call);
         } else {
-            schliesseKauf(false, false, false, "Kauf gescheitert (" + code + ")");
+            schliesseKauf(call, false, false, false, "Kauf gescheitert (" + code + ")");
         }
     }
 
@@ -282,9 +325,9 @@ public class VollversionPlugin extends Plugin {
         call.resolve(out);
     }
 
-    /** Schreibt den Zähler; er geht nie zurück. */
+    /** Schreibt den Zähler; er geht nie zurück. synchronized: zwei gleichzeitige Aufrufe verlieren keine Erhöhung. */
     @PluginMethod
-    public void setUsed(PluginCall call) {
+    public synchronized void setUsed(PluginCall call) {
         Integer neu = call.getInt("used", 0);
         int n = Math.max(neu == null ? 0 : neu, liesZaehler());
         if (!speicher().edit().putInt(ZAEHLER, n).commit()) { call.reject("Zähler nicht schreibbar"); return; }

@@ -18,7 +18,7 @@ Datenschutzerklärung anpassen.
 | Adresse eines Einsatzes | Google Maps (Browser/App) | nur auf Tipp „Route“ |
 | Analyse, Werbung, Absturzberichte, Konto | keine | – |
 | Vollversion (iPhone-App) | Apple (StoreKit) | Abfrage von Besitz und Preis beim Start (der Preis beim Öffnen der Ansicht „Vollversion“ erneut, falls er noch fehlt); „Käufe wiederherstellen“ gleicht den Besitz ab; Kauf nur auf Tipp „Vollversion kaufen“. Die App erhält keine Zahlungsdaten und überträgt keine Inhalte |
-| Zähler der eigenen Einsätze | Gerätespeicher und Schlüsselbund des Geräts | verlässt das Gerät nicht |
+| Zähler der eigenen Einsätze | Gerätespeicher; auf dem iPhone zusätzlich der Schlüsselbund des Geräts (Android: nur App-Speicher, nach Neuinstallation 0) | verlässt das Gerät nicht |
 
 Berechtigungen: iOS Kamera, Mikrofon, Spracherkennung, Fotos (Zwecktexte DE/EN in `Info.plist` und `de.lproj`).
 Android `RECORD_AUDIO`, `INTERNET` (WebView, Spracherkennung). Kein `CAMERA` (Fotos über die Kamera-App des Systems),
@@ -96,7 +96,7 @@ Languages: German, English. Help pages in the app carry "?app" only to show a ba
 - Nachrichten-App: Nein. Gesundheit: Nein. Finanzfunktionen: keine. Behörden-App: Nein.
 - Datensicherheit (Data safety):
   - Erfasst oder teilt die App Daten? **Ja**
-  - Verschlüsselung bei der Übertragung: die App selbst überträgt nichts; den Transport des Erkennungsdienstes kontrolliert
+  - Verschlüsselung bei der Übertragung: Kaufabfrage und Kaufbestätigung (Kauf-Token) laufen über die Play-Billing-Bibliothek verschlüsselt zu Google Play; sonst überträgt die App selbst nichts; den Transport des Erkennungsdienstes kontrolliert
     sie nicht. Antwort nach Googles Hilfe zu Systemdiensten wählen (Johannes, rechtsverbindlich).
   - Löschung anfragen: nicht zutreffend für gespeicherte Daten (es werden keine gespeichert); Löschung in der App: „Mehr“ → „Daten“
   - Datentyp **Audio → Sprach- oder Tonaufnahmen**: erfasst, **optional** (Tippen geht immer), Zweck **App-Funktionen**,

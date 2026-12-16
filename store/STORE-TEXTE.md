@@ -12,7 +12,7 @@ Gemeinsam für alle Sprachen:
 | Kategorie | Apple: Business (zweite: Productivity) · Google Play: Business |
 | Preis | Download kostenlos; drei eigene Einsätze frei; danach In-App-Kauf „Vollversion“ (einmalig, nicht verbrauchbar, 29,99 € AT/DE – Entscheidung 14.12.2026, Lauf 7a); keine Werbung, kein Abo |
 | Kaufprodukt (Apple) | Kennung `at.adstern.servicebericht.vollversion` · Anzeigename DE „Vollversion“ / EN „Full version“ · Beschreibung DE „Unbegrenzt eigene Einsätze anlegen.“ / EN „Create unlimited jobs of your own.“ |
-| Altersfreigabe | Apple 4+ · IARC: alle Fragen „nein“ (keine Gewalt, kein Glücksspiel, kein Austausch zwischen Nutzern) |
+| Altersfreigabe | Apple 4+ · IARC: keine Gewalt, kein Glücksspiel, kein Austausch zwischen Nutzern; **„Kauf digitaler Waren“ = Ja** (In-App-Kauf Vollversion, seit Android-Build 12) |
 | Datenschutz-URL DE | https://johannespetervienna.github.io/adstern-kundendienst/rechtliches/datenschutz.html |
 | Datenschutz-URL EN | https://johannespetervienna.github.io/adstern-kundendienst/rechtliches/privacy.html |
 | Support-URL DE | https://johannespetervienna.github.io/adstern-kundendienst/rechtliches/support.html |
