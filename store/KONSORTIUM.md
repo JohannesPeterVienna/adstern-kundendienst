@@ -977,3 +977,61 @@ Befunde: **SOLLTE** – die Bedienungshilfen-Schrift des Systems wirkt nicht (fe
 | 9e.4 | Gemini: keine Befunde; Rechtstexte, PrivacyInfo und Zwecktexte stimmig | – |
 
 **Archivprüfung Build 11** (`/tmp/sb11.xcarchive`, `App.app/public`, 15.12.2026 08:40): CFBundleVersion 11; je **0 Treffer** für `Feldtest`, `Field test`, `window.claude`, `claude.use`, `webkitSpeechRecognition`, `MediaRecorder`, `serviceWorker`, `__DEV__`, `process.env`, `WEB-ANFANG`, `WEB-ENDE`, `fieldTestCard`, `exportmetrics`, `URLSearchParams` und die URL-Schalter (`?debug`, `?test`, `?demo` …); kein `sw.js`, kein Manifest. Die Dateien `demo.js`/`demo.en.js` sind die in der Prüfnotiz offengelegten Beispielberichte.
+
+### Zweig `v1.0.1` – Vorarbeit nach der Einreichung von 1.0.0 (15.12.2026, noch ohne Konsortiumslauf, kein Build)
+| Nr. | Punkt | Erledigung |
+|---|---|---|
+| 9e.1 | ungenaue Meldungen beim Wiederherstellen | behoben: beide endgültigen Meldungen nur nach eindeutiger, noch jüngster Antwort des Stores; `ask()` meldet „eindeutig“ nur, wenn bis zum Ende keine neuere Abfrage begonnen hat. Zwei Tests |
+| 9b.5 | vier bekannte Grenzen der Spracherkennung | behoben nach der Linie „bei Mehrdeutigkeit nur Vorschlag“: (a) Null-Aussage und Zahl für dasselbe benannte Feld → die Zahl, zur Prüfung, und sie wandert nicht in ein anderes Feld; (b) gleiche Zahl mit anderer Einheit oder anderem Vorzeichen zählt als anderer Wert → zur Prüfung; (c) Vorgabewort am Wert („sollte“, „Sollwert“, „should“, „target“ …) → zur Prüfung; (d) eine zweite benannte Nennung desselben Felds wird nicht als anderes Feld gelesen. Drei Tests; die 14 Beispiel- und Prüfsätze werden unverändert gelesen |
+
+| 8d.11 | Ton aus Web-Sicherungen ging am iPhone ohne Hinweis verloren | behoben: vor dem Einspielen steht die Zahl der Tonaufnahmen und dass sie nicht übernommen werden (nur iPhone-App, nur wenn welche enthalten sind). Zwei Tests |
+| 8b.11 (Teil) | zwei Knöpfe hießen für VoiceOver beide „PDF“ | behoben: Beschriftung mit dem Berichtsnamen bzw. „Bericht als PDF“. Test. Offen bleibt der Rest von 8b.11 (Systemschriftgröße, Unterschrift) – nur am Gerät prüfbar |
+
+178/178 Tests (neue Datei `tests/v101.test.js`); die neuen Tests scheitern ohne die Korrekturen. **Ungeprüft:** kein Gegenlauf der drei Prüfer, nicht am Gerät. Vor einem Build 1.0.1: Konsortium am genauen Stand. Offen für 1.0.1: Rest von 8b.11 (Systemschriftgröße, Unterschrift), 9e.3, Kaufschranke für Android vor einer Play-Veröffentlichung.
+
+### Lauf 10a – Zweig `v1.0.1`, Stand 162878a (15.12.2026)
+**Codex „nein“, DeepSeek „nein“, Gemini 3.5 Flash (EU) „nein“** – zu Recht. Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf10a/`; Codex' Vergleichstest gegen Build 11: `repo/tests/codex-9e/vergleich.test.js` (9 von 10 rot). 9e.1, 8d.11 und die PDF-Beschriftungen wurden von allen bestätigt.
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 10a.1 | Codex, BLOCKER (Rückschritt): „Kein Druckabfall. Ohne Druckabfall bei 6 bar.“ / „No pressure drop initially. No drop at 6 bar.“ → statt 0 und Prüfdruck 6 nur „Druckabfall 6?“ | behoben: alle Null-Aussagen des Felds werden ausgeblendet; die Zahl gilt nur, wenn danach noch eine eigene benannte Nennung mit Zahl übrig ist. Test |
+| 10a.2 | Codex, BLOCKER (Rückschritt): „Vordruck 1 bar. Vordruck stabil. Vorlauf 55 Grad.“ verlor den Vorlauf; DeepSeek/Gemini: Ausblenden zu grob | behoben: eine weitere Nennung wird nur ausgeblendet, wenn zwischen Name und Zahl kein Satzzeichen und kein anderer Feldname steht. Test |
+| 10a.3 | Codex, SOLLTE (Rückschritt): Vorgabewort in einem anderen Satz/Satzteil machte eindeutige Messungen zum Vorschlag; Gemini: 14-Zeichen-Fenster übersieht „Sollwert für den Druck beträgt 1,5 bar“ | behoben: das Vorgabewort zählt im Treffer selbst oder im selben Satzteil (bis 40 Zeichen) davor, nicht über ein Satzzeichen hinweg und nicht, wenn im Satzteil „gemessen“ steht. Tests in beide Richtungen |
+| 10a.4 | DeepSeek, BLOCKER/SOLLTE: „Vorlauf sollte 55 Grad sein“, „CO should be 20 ppm“ sind jetzt nur Vorschlag | **bewusst so, begründet:** eine Vorgabe ist keine Messung; nach der Linie „bei Mehrdeutigkeit nur Vorschlag“ zeigt die App den Wert zur Prüfung, übernimmt ihn aber weiter. Als gewollte Änderung gegenüber Build 11 festgehalten (Test) |
+| 10a.5 | Codex, SOLLTE (schon in Build 11): „Prüfdruck minus 1 bar, danach 1 bar“ → +1 sicher | behoben: ein Minus-Wort direkt vor einer Zahl ohne Feldnamen zählt als Vorzeichen (ein Strich dort nicht: „2-3 bar“ bleibt ein Bereich). Test |
+| 10a.6 | DeepSeek, KANN: Prüfung „Muster beginnt mit Buchstaben“ war zufällig | vereinfacht (optionales `(?:` und dann ein Buchstabe) |
+| 10a.7 | Codex, KANN: englischer Hinweis idiomatischer, Einzahl | offen (Text für 1.0.1 noch einmal ansehen) |
+| 10a.8 | alle: Version 1.0.1 und neue Buildnummer; DeepSeek: Prüfnotiz um die Änderungen ergänzen (Codex und Gemini: Notiz bleibt sachlich richtig) | vor dem Build: Version/Buildnummer setzen; „Neuigkeiten“-Text; Prüfnotiz Satz für Satz gegen den Build lesen |
+
+183/183 Tests. Unterschiede zu Build 11 bei 17 Vergleichssätzen: nur die gewollten (Vorzeichen, Null-Aussage plus Zahl, Vorgabe am Wert). Gegenlauf 10b gestartet.
+
+### Gegenlauf 10b – Zweig `v1.0.1`, Stand 3fc6ca6 (15.12.2026)
+**Codex „nein“, DeepSeek „nein“ (ohne Blocker), Gemini 3.5 Flash (EU) „ja“.** Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf10b/`. Die Beispielsätze aus 10a.1–10a.5 sind von Codex als behoben bestätigt.
+
+| Nr. | Befund | Erledigung |
+|---|---|---|
+| 10b.1 | Codex, BLOCKER (Rückschritt): „Kein Druckabfall. Kein erkennbarer Druckverlust bei 6 bar.“ (auch EN) → „Druckabfall 6?“ statt 0 und Prüfdruck 6 | behoben: eine weitere Nennung verdrängt die Null nur, wenn sie im selben Satzteil nicht selbst verneint ist (`LANG.none`). Test |
+| 10b.2 | Codex, BLOCKER (Rückschritt): „… des Vordrucks Wasserdruck 1,5 bar“ verlor den Anlagendruck; EN „… flue loss 5 percent“ den Abgasverlust. DeepSeek: Schutz kannte nur Anzeigenamen | behoben: vor dem Ausblenden wird mit den tatsächlichen Mustern der anderen Felder geprüft, ob eines die Zahl benannt beansprucht. Test |
+| 10b.3 | Codex, SOLLTE (Rückschritt): „Vorlauf im Soll bei 55 Grad gemessen.“, „On target with flow at 55 degrees.“ nur Vorschlag; DeepSeek: Vorgabewörter zu breit („Ventil soll …“) | behoben: Vorgabewörter enger (DE „sollte/sollten/Sollwert/Vorgabewert“, EN „should be/should read/supposed to be/setpoint/target value/specified value“ – nicht mehr „soll“, „target“, „specified“ allein); „gemessen“ hebt die Vorgabe auch im Treffer auf. Test |
+| 10b.4 | Codex/DeepSeek, KANN: englischer Hinweis bei einer Aufnahme („1 audio recordings“) | behoben: Wortlaut ohne Mehrzahlproblem, DE und EN („Tonaufnahmen in dieser Sicherung: {x}. …“) |
+| 10b.5 | DeepSeek, SOLLTE/KANN: Einheitenvergleich nur im Treffer; Null-Wort ohne Wortgrenze; Dock-Knopf ohne Test | nicht geändert (kein Rückschritt gegenüber Build 11; festgehalten) |
+| 10b.6 | alle: Version/Buildnummer, „Neuigkeiten“; DeepSeek und Gemini: Prüfnotiz um die Änderungen ergänzen (Codex: Notiz bleibt richtig) | vor dem Build 1.0.1 |
+
+186/186 Tests. Vergleich mit Build 11 an 28 Sätzen: 19 gleich, 9 verschieden – alle neun gewollt (Null-Aussage plus eigene Zahl, zweite Nennung desselben Felds, Vorgabe am Wert, Minus-Wort). **Ehrlich:** Zweimal hintereinander haben meine neuen Regeln Sätze verschlechtert, die Build 11 konnte; die Gegenläufe waren nötig. Vor einem Build 1.0.1 ist ein weiterer Lauf am genauen Stand Pflicht.
+
+### Gegenlauf 10c – Zweig `v1.0.1`, Stand 6004a18 (15.12.2026) – und Wechsel der Linie
+**Codex „nein“, DeepSeek „nein“, Gemini 3.5 Flash (EU) „ja“.** Rohberichte `~/Developer/Codex-Pruefpakete/servicebericht-20261215-lauf10c/`. Codex: sechs weitere Sätze (je drei DE/EN), die Build 11 richtig liest und der Zweig verschlechterte („Druckverlust bei 6 bar ausgeschlossen“, „… des Vordrucks Anlagendruck 1 bar“, „Sollwert erreicht bei Vorlauf 55 Grad“). DeepSeek: „Kunde sollte informiert werden“ im selben Satzteil.
+
+**Lehre (Claude, ungeschönt):** Drei Läufe hintereinander fanden neue Rückschritte derselben Art. Der Fehler lag im Ansatz: Die Regeln (a) „Null-Aussage plus Zahl“ und (d) „zweite Nennung“ haben Werte umgehängt und Felder ausgeblendet; jede solche Regel hat offene Ränder. **Neue Linie für 1.0.1:** Gegenüber Build 11 wird nie ein Feld entfernt, hinzugefügt oder ein Wert einem anderen Feld zugeordnet. In erkannten Zweifelsfällen sinkt nur die Sicherheit („zur Prüfung“). Einzige Wertänderung: ein Minus-Wort direkt vor einer Zahl ohne Feldnamen kehrt das Vorzeichen um – dann immer zur Prüfung.
+
+| Punkt | Stand nach dem Umbau |
+|---|---|
+| 9b.5 (a) Null-Aussage und eigene, nicht verneinte Zahl für dasselbe Feld | Wert und Zuordnung wie Build 11 (0; die Zahl bleibt, wo Build 11 sie hinlegt), aber **zur Prüfung** statt sicher. Der Fehler selbst (0 statt 0,5) ist damit **nicht behoben, nur sichtbar gemacht** |
+| 9b.5 (b) gleiche Zahl, anderes Vorzeichen oder andere Einheit | zur Prüfung (unverändert seit 10a) |
+| 9b.5 (c) Vorgabe am Wert | zur Prüfung; nicht bei „gemessen“ und nicht bei „erreicht/eingehalten/reached/met …“ im Satzteil |
+| 9b.5 (d) zweite Nennung desselben Felds | **zurückgenommen** – bleibt bekannte Grenze wie in Build 11 („Vordruck 0,8 bar, stattdessen Vordruck 1,2 bar“ → Vordruck 0,8 zur Prüfung, zusätzlich Anlagendruck 1,2) |
+| Minus-Wort vor der Zahl | Vorzeichen wird gelesen, immer zur Prüfung |
+
+**Absicherung statt Einzelfunde:** neuer Test `tests/vergleich-build11.test.js` vergleicht den Zweig mit einer eingefrorenen Kopie des eingereichten Stands (`tests/fixtures/build11/`, aus 8c891a8) an 12 000 erzeugten Sätzen (DE und EN, fester Zufallsgenerator) und an allen 24 Sätzen aus den Läufen 10a–10c: gleiche Felder, gleiche Werte, gleiche Einheiten, gleiches Material, gleicher Ort, gleiches Bauteil; erlaubt ist nur „sicher → zur Prüfung“ und das Minus-Wort. Der Test hat beim ersten Lauf selbst eine Lücke gefunden (Minus-Wort ohne Prüfmarke) – behoben. Zusätzlich einmalig 80 000 Sätze mit anderen Zufallswerten (je 40 000 DE/EN): **bestanden, 0 Abweichungen** außerhalb der erlaubten.
+
+Verbleibendes Restrisiko: Herabstufungen auf „zur Prüfung“ in Sätzen, in denen ein Vorgabewort zufällig im selben Satzteil steht („Kunde sollte informiert werden Vorlauf 55 Grad“ ohne Satzzeichen). Das kostet einen Tipp zur Bestätigung, verliert aber nichts. **Kein weiterer Lauf jetzt; der nächste Konsortiumslauf gehört vor den Build 1.0.1.**

@@ -263,7 +263,7 @@
       // Anlegen freigeben: mit einem gelesenen Zähler sofort; ohne Antwort erst, wenn auch die jüngste Abfrage gescheitert ist
       if (read || g === this.asked) this.ready = true;
       try { const r = await p.price({ product: fullId() }); if (pg === this.pgen) this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { if (pg === this.pgen) this.s.price = ""; }
-      return checked;
+      return checked && g === this.gen; // eindeutig nur, wenn bis hierher keine neuere Abfrage begonnen hat (Codex, Lauf 9e)
     },
     // nach einer Speicherung, die den Zähler mitgesichert hat: ein inzwischen höherer Stand bleibt erhalten
     took(lic, n) { const now = Core.License.used(this.s.used); this.s.used = Math.max(lic.used, now); if (this.s.used !== lic.used) Store.set("lizenz", this.rec()); this.sync(); },
@@ -311,8 +311,8 @@
           call.then(() => true, () => false).then(async (ok) => {
             const sure = ok ? await this.ask() : false;
             if (myOp !== this.op || this.s.busy) return;
-            if (ok && this.s.full) this.s.note = T("Vollversion wiederhergestellt.");
-            else if (ok && sure) this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+            // beide endgültigen Meldungen nur nach einer eindeutigen, beim Anzeigen noch jüngsten Antwort des Stores (Codex, Lauf 9e)
+            if (ok && sure) this.s.note = this.s.full ? T("Vollversion wiederhergestellt.") : T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
             else notDone();
             render();
           });
@@ -335,6 +335,8 @@
     // „Übernehmen“ während des Diktats: erst nach dem Schlusstext ausführen (siehe savefield/platesave)
     if (S.afterStop) { const f = S.afterStop; S.afterStop = null; setTimeout(f, 0); }
     if (S.reviewAfter) { S.reviewAfter = false; if (S.view === "capture" && S.draft && hasContent(S.draft)) setTimeout(() => A.review(), 0); } }
+  // Tonaufnahmen in einem Bestand (nur Sicherungen aus der Web-Fassung enthalten welche)
+  const clipCount = (jobs) => (jobs || []).reduce((n, j) => n + (j.entries || []).reduce((m, e) => m + (e.audio || []).length, 0), 0);
   const hasContent = (d) => !!(d && (d.text.trim() || d.photos.length/*WEB-ANFANG*/ || (d.audio || []).length/*WEB-ENDE*/));
   // eben erst gestartet: ein zweiter Tipp (Doppeltipp, Handschuh) auf eine andere Taste an derselben Stelle zählt nicht
   const justStarted = () => !!S.listen && Date.now() - S.listen.t0 < 1500;
@@ -1154,7 +1156,7 @@
             '<div class="sig" id="sigbox">' + (j.signature ? '<img alt="' + esc(T("Unterschrift")) + '" src="' + srcOf(j.signature) + '">' : '<canvas id="sigpad"></canvas><div class="lbl">' + esc(T("Hier mit dem Finger unterschreiben")) + "</div>") + "</div>") +
         '<div class="row">' + (j.absent ? "" : '<button class="btn" data-a="sigclear">' + ic("x") + esc(T("Unterschrift löschen")) + "</button>") +
         '<button class="toggle" data-a="absent" aria-pressed="' + !!j.absent + '">' + esc(T("{who} nicht anwesend", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() })) + "</button></div></section>",
-      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + esc(T("Bericht senden")) + "</button>",
+      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf" aria-label="' + esc(T("Bericht als PDF")) + '">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + esc(T("Bericht senden")) + "</button>",
     };
   }
   // Bericht direkt an den Kunden: Adresse eintragen, Schalter an, dann geht er mit „Bericht senden“ in den Postausgang
@@ -1198,7 +1200,7 @@
   function docsCard(j) {
     const docs = Reports.forJob(j, P);
     return '<section class="card"><h3>' + esc(T("Berichte")) + "</h3>" + docs.map((tpl) => '<div class="doc">' + ic("file") + '<div class="tx"><b>' + esc(Reports.title(j, P, tpl)) + '</b><span class="small muted">' + esc(docSummary(j, tpl)) + "</span></div>" +
-      '<button class="btn" data-a="pdf" data-job="' + esc(j.id) + '" data-doc="' + esc(tpl.id) + '">' + ic("file") + "PDF</button></div>").join("") +
+      '<button class="btn" data-a="pdf" data-job="' + esc(j.id) + '" data-doc="' + esc(tpl.id) + '" aria-label="' + esc(Reports.title(j, P, tpl)) + ' – PDF">' + ic("file") + "PDF</button></div>").join("") +
       (docs.length > 1 && !j.closedAt ? '<p class="small muted" style="margin:0">' + esc(T("Gehen mit „Bericht senden“ gemeinsam hinaus.")) + "</p>" : "") + "</section>";
   }
   function aggregateMaterials(entries) {
@@ -1270,6 +1272,7 @@
         '<section class="card"><h3>' + esc(T("Sichern und an das Büro geben")) + "</h3>" +
         '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + esc(T("Sicherung speichern")) + '</button><button class="btn" data-a="exportcsv">' + ic("box") + esc(T("Materialliste (CSV)")) + "</button></div>" +
         (S.importData ? "<p>" + esc(T("Sicherung vom {d} mit {n} Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.", { d: dShort(S.importData.at), n: S.importData.jobs.length })) + "</p>" +
+        (isNative() && clipCount(S.importData.jobs) ? '<p class="small">' + esc(T("Tonaufnahmen in dieser Sicherung: {x}. Diese App bewahrt keinen Ton auf: Übernommen werden nur die Texte.", { x: clipCount(S.importData.jobs) })) + "</p>" : "") +
           '<div class="row"><button class="btn" data-a="import0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="import2">' + esc(T("Ja, einspielen")) + "</button></div>"
           : '<button class="btn ghost" data-a="import1">' + ic("tray") + esc(T("Sicherung einspielen")) + "</button>") + "</section>" +
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset

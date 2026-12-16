@@ -783,6 +783,7 @@ details.more .day .h { font-size: .78rem; }
       "Online": "Online",
       "Original": "Original",
       "Original zeigen": "Show original",
+      "Tonaufnahmen in dieser Sicherung: {x}. Diese App bewahrt keinen Ton auf: Übernommen werden nur die Texte.": "Audio recordings in this backup: {x}. This app keeps no audio: only the text is imported.",
 /*WEB-ANFANG*/
       "Original-Aufnahme mitspeichern": "Keep the original recording",
 /*WEB-ENDE*/
@@ -1891,7 +1892,7 @@ window.DEMO_JOBS = function () {
     de: {
       dec: ",", decWords: ["komma", "beistrich", "punkt"],
       fillers: "neue[nrs]?|alte[nrs]?|stück",
-      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder|keinesfalls|keineswegs|sondern|statt|anstatt|stattdessen", measured: "gemessen|messung|misst|messe", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
+      and: "und|oder|statt|anstatt|nicht", negWide: "nie|niemals|nirgends|weder|keinesfalls|keineswegs|sondern|statt|anstatt|stattdessen", measured: "gemessen|messung|misst|messe", target: "sollte|sollten|sollwert|sollwerte|vorgabewert", none: "kein|keine|keinen|keiner|keinerlei|ohne|nicht|nie", met: "erreicht|eingehalten|bestätigt|passt|stimmt", neg: "nicht", negAt: "im|in|am|auf|beim|der|dem|den|die|das", negDirect: "keine[nmr]?|kein",
       spoken: [["schrägstrich", "/"], ["schraegstrich", "/"], ["bindestrich", "-"], ["strich", "-"]],
       labels: { zeit: ["Zeit", "Std."], personen: ["Personen", ""], folge: "Folgetermin" },
       capAll: true,
@@ -1899,7 +1900,7 @@ window.DEMO_JOBS = function () {
     en: {
       dec: ".", decWords: ["point"],
       fillers: "new|old|pieces?|pcs|no\\.?|of",
-      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor|but|instead", measured: "measured|measuring|reading|reads", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
+      and: "and|or|instead of|rather than|not", negWide: "never|nowhere|neither|nor|but|instead", measured: "measured|measuring|reading|reads", target: "should be|should read|supposed to be|setpoint|set point|target value|specified value", none: "no|not|without|none|never", met: "reached|met|achieved|confirmed|ok|okay", neg: "not", negAt: "in|at|on|the|a", negDirect: "no",
       spoken: [["forward slash", "/"], ["slash", "/"], ["stroke", "/"], ["hyphen", "-"], ["dash", "-"]],
       labels: { zeit: ["Time", "h"], personen: ["People", ""], folge: "Follow-up" },
       capAll: false,
@@ -2169,8 +2170,16 @@ window.DEMO_JOBS = function () {
         return;
       }
       // Null-Worte zuerst, sonst läse das Muster die nächste Zahl im Satz
-      const z = (ms.zero || []).find((w) => work.includes(w));
-      if (z) { push("0", ms.unit, z); work = work.replace(z, " ".repeat(z.length)); return; }
+      // alle Null-Aussagen zu diesem Feld werden ausgeblendet (längste zuerst), nicht nur die erste (Lauf 10a)
+      const zs = (ms.zero || []).filter((w) => work.includes(w)).sort((a, b) => b.length - a.length), z = zs[0];
+      let wz = work; zs.forEach((w) => { while (wz.includes(w)) wz = wz.replace(w, " ".repeat(w.length)); });
+      // steht daneben eine eigene, benannte Zahl für dieses Feld („zunächst kein …, am Ende … 0,5“), gilt die Zahl, zur Prüfung (Lauf 9b.5)
+      // … und nur, wenn diese Nennung nicht selbst verneint ist („kein erkennbarer … bei 6 bar“ bleibt eine Null-Aussage) (Lauf 10b)
+      const zm = z && /^(?:\(\?:)?\p{L}/u.test(ms.pattern) ? new RegExp(ms.pattern, "i").exec(wz) : null;
+      const zLead = zm ? wz.slice(Math.max(0, zm.index - 40), zm.index) : "";
+      const zAlso = !!zm && !new RegExp("(?:^|[^\\p{L}])(?:" + (Lg(pack).none || "\u0000") + ")(?![\\p{L}])", "u").test(zLead.slice(Math.max(zLead.lastIndexOf("."), zLead.lastIndexOf(","), zLead.lastIndexOf(";"), zLead.lastIndexOf("!"), zLead.lastIndexOf("?")) + 1));
+      // Wert und Zuordnung bleiben wie bisher (0, die Zahl bleibt für die anderen Felder); in diesem Zweifelsfall sinkt nur die Sicherheit (Lauf 10c)
+      if (z) { push("0", ms.unit, z); if (zAlso) fields[fields.length - 1].sure = false; work = work.replace(z, " ".repeat(z.length)); return; }
       // eine fragliche Artikelgröße zählt nur, wenn sonst kein Wert für dieses Feld gesagt wurde
       const without = (list) => list.reduce((w, r) => blank(w, r[0], r[1]), work);
       let m = new RegExp(ms.pattern, "i").exec(without(doubtNear.concat(doubtFar))), unsure = false;
@@ -2181,13 +2190,29 @@ window.DEMO_JOBS = function () {
       if (m) {
         // mehrere verschiedene Zahlen, die auf dieses Feld passen (Ist- und Sollwert, Wert und Artikelgröße): keiner gilt als sicher (Lauf 9a)
         const vals = new Set(); const gx = new RegExp(ms.pattern, "gi"); let x;
-        while ((x = gx.exec(work))) { const v = x.slice(1).find((y) => y != null); if (v != null) vals.add(toNum(v)); if (!x[0]) gx.lastIndex++; }
+        // verschieden heißt auch: gleiche Zahl mit anderem Vorzeichen oder anderer Einheit (Lauf 9b.5)
+        const altOf = (txt) => (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(txt)));
+        const minusWord = "(?:^|[^a-zäöüß])(?:" + ((pack.minusWords || ["minus"]).map(escRe).join("|")) + ")";
+        const minusRx = new RegExp("(?:[-−]|" + minusWord + ")\\s*$"), minusBefore = new RegExp(minusWord + "\\s*$");
+        // Vorzeichen: Zeichen oder Wort im Treffer vor der Zahl; beginnt der Treffer mit der Zahl, zählt nur ein Minus-WORT direkt davor (ein Strich wäre dort auch ein Bereich „2-3“) (Lauf 10a)
+        const neg = (hit, at, num) => { const pre = hit.slice(0, hit.indexOf(num)).toLowerCase(); return minusRx.test(pre) || (!pre.trim() && minusBefore.test(work.slice(Math.max(0, at - 12), at))); };
+        while ((x = gx.exec(work))) { const v = x.slice(1).find((y) => y != null); if (v != null) { const al = altOf(x[0]); vals.add((neg(x[0], x.index, v) ? "-" : "") + toNum(v) + "|" + (al ? al.unit : "")); } if (!x[0]) gx.lastIndex++; }
         if (vals.size > 1) { unsure = true; if (any && any.index < m.index && !/^\p{L}/u.test(m[0]) && !named(m.index, [String(ms.label || "\u0000").toLowerCase()])) m = any; }
+        // ein Vorgabewort am Wert („… sollte … sein“, „Sollwert für … beträgt …“): keine Messung, nur zur Prüfung (Läufe 9b.5, 10a).
+        // Es zählt im Treffer selbst oder im selben Satzteil kurz davor – nicht über ein Satzzeichen hinweg und nicht, wenn dort „gemessen“ steht
+        if (Lg(pack).target) {
+          const tRx = new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).target + ")(?![\\p{L}])", "u");
+          const lead = work.slice(Math.max(0, m.index - 40), m.index), cut = Math.max(lead.lastIndexOf("."), lead.lastIndexOf(","), lead.lastIndexOf(";"), lead.lastIndexOf(":"), lead.lastIndexOf("!"), lead.lastIndexOf("?"));
+          const part = lead.slice(cut + 1), gi = m.slice(1).find((y) => y != null);
+          let pe = m.index + m[0].length; const rest = /[.,;:!?]/.exec(work.slice(pe)); pe = rest ? pe + rest.index : work.length;
+          const whole = work.slice(m.index - part.length, pe);
+          const metRx = Lg(pack).met ? new RegExp("(?:^|[^\\p{L}])(?:" + Lg(pack).met + ")(?![\\p{L}])", "u") : null;
+          if ((tRx.test(m[0].slice(0, m[0].indexOf(gi))) || tRx.test(part)) && !measuredRx.test(whole) && !(metRx && metRx.test(whole))) unsure = true;
+        }
         const g = m.slice(1).find((x) => x != null);
         let v = toNum(g);
         // Vorzeichen: „-5“, „− 5“ oder „minus 5“ direkt vor der Zahl (Wörter aus dem Pack, sonst „minus“)
-        const before = m[0].slice(0, m[0].indexOf(g)).toLowerCase();
-        if (!isNaN(v) && new RegExp("(?:[-−]|(?:^|[^a-zäöüß])(?:" + ((pack.minusWords || ["minus"]).map(escRe).join("|")) + "))\\s*$").test(before)) v = -v;
+        if (!isNaN(v) && neg(m[0], m.index, g)) { v = -v; if (!m[0].slice(0, m[0].indexOf(g)).trim()) unsure = true; } // Vorzeichen aus dem Wort vor dem Treffer: immer zur Prüfung (Lauf 10c)
         if (!isNaN(v)) {
           const alt = (ms.altUnits || []).find((u) => u.words.some((w) => new RegExp("(^|[^a-zäöüß])" + escRe(w) + NB).test(m[0])));
           push(fmtNum(v, pack.lang), alt ? alt.unit : ms.unit, m[0]);
@@ -2939,7 +2964,7 @@ window.DEMO_JOBS = function () {
       // Anlegen freigeben: mit einem gelesenen Zähler sofort; ohne Antwort erst, wenn auch die jüngste Abfrage gescheitert ist
       if (read || g === this.asked) this.ready = true;
       try { const r = await p.price({ product: fullId() }); if (pg === this.pgen) this.s.price = typeof r.price === "string" ? r.price : ""; } catch (e) { if (pg === this.pgen) this.s.price = ""; }
-      return checked;
+      return checked && g === this.gen; // eindeutig nur, wenn bis hierher keine neuere Abfrage begonnen hat (Codex, Lauf 9e)
     },
     // nach einer Speicherung, die den Zähler mitgesichert hat: ein inzwischen höherer Stand bleibt erhalten
     took(lic, n) { const now = Core.License.used(this.s.used); this.s.used = Math.max(lic.used, now); if (this.s.used !== lic.used) Store.set("lizenz", this.rec()); this.sync(); },
@@ -2987,8 +3012,8 @@ window.DEMO_JOBS = function () {
           call.then(() => true, () => false).then(async (ok) => {
             const sure = ok ? await this.ask() : false;
             if (myOp !== this.op || this.s.busy) return;
-            if (ok && this.s.full) this.s.note = T("Vollversion wiederhergestellt.");
-            else if (ok && sure) this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+            // beide endgültigen Meldungen nur nach einer eindeutigen, beim Anzeigen noch jüngsten Antwort des Stores (Codex, Lauf 9e)
+            if (ok && sure) this.s.note = this.s.full ? T("Vollversion wiederhergestellt.") : T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
             else notDone();
             render();
           });
@@ -3011,6 +3036,8 @@ window.DEMO_JOBS = function () {
     // „Übernehmen“ während des Diktats: erst nach dem Schlusstext ausführen (siehe savefield/platesave)
     if (S.afterStop) { const f = S.afterStop; S.afterStop = null; setTimeout(f, 0); }
     if (S.reviewAfter) { S.reviewAfter = false; if (S.view === "capture" && S.draft && hasContent(S.draft)) setTimeout(() => A.review(), 0); } }
+  // Tonaufnahmen in einem Bestand (nur Sicherungen aus der Web-Fassung enthalten welche)
+  const clipCount = (jobs) => (jobs || []).reduce((n, j) => n + (j.entries || []).reduce((m, e) => m + (e.audio || []).length, 0), 0);
   const hasContent = (d) => !!(d && (d.text.trim() || d.photos.length/*WEB-ANFANG*/ || (d.audio || []).length/*WEB-ENDE*/));
   // eben erst gestartet: ein zweiter Tipp (Doppeltipp, Handschuh) auf eine andere Taste an derselben Stelle zählt nicht
   const justStarted = () => !!S.listen && Date.now() - S.listen.t0 < 1500;
@@ -3830,7 +3857,7 @@ window.DEMO_JOBS = function () {
             '<div class="sig" id="sigbox">' + (j.signature ? '<img alt="' + esc(T("Unterschrift")) + '" src="' + srcOf(j.signature) + '">' : '<canvas id="sigpad"></canvas><div class="lbl">' + esc(T("Hier mit dem Finger unterschreiben")) + "</div>") + "</div>") +
         '<div class="row">' + (j.absent ? "" : '<button class="btn" data-a="sigclear">' + ic("x") + esc(T("Unterschrift löschen")) + "</button>") +
         '<button class="toggle" data-a="absent" aria-pressed="' + !!j.absent + '">' + esc(T("{who} nicht anwesend", { who: P.labels.customer, whol: P.labels.customer.toLowerCase() })) + "</button></div></section>",
-      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + esc(T("Bericht senden")) + "</button>",
+      dock: '<button class="btn water xl" style="flex:.6" data-a="pdf" aria-label="' + esc(T("Bericht als PDF")) + '">' + ic("file") + 'PDF</button><button class="btn primary xl" data-a="close">' + ic("send") + esc(T("Bericht senden")) + "</button>",
     };
   }
   // Bericht direkt an den Kunden: Adresse eintragen, Schalter an, dann geht er mit „Bericht senden“ in den Postausgang
@@ -3874,7 +3901,7 @@ window.DEMO_JOBS = function () {
   function docsCard(j) {
     const docs = Reports.forJob(j, P);
     return '<section class="card"><h3>' + esc(T("Berichte")) + "</h3>" + docs.map((tpl) => '<div class="doc">' + ic("file") + '<div class="tx"><b>' + esc(Reports.title(j, P, tpl)) + '</b><span class="small muted">' + esc(docSummary(j, tpl)) + "</span></div>" +
-      '<button class="btn" data-a="pdf" data-job="' + esc(j.id) + '" data-doc="' + esc(tpl.id) + '">' + ic("file") + "PDF</button></div>").join("") +
+      '<button class="btn" data-a="pdf" data-job="' + esc(j.id) + '" data-doc="' + esc(tpl.id) + '" aria-label="' + esc(Reports.title(j, P, tpl)) + ' – PDF">' + ic("file") + "PDF</button></div>").join("") +
       (docs.length > 1 && !j.closedAt ? '<p class="small muted" style="margin:0">' + esc(T("Gehen mit „Bericht senden“ gemeinsam hinaus.")) + "</p>" : "") + "</section>";
   }
   function aggregateMaterials(entries) {
@@ -3946,6 +3973,7 @@ window.DEMO_JOBS = function () {
         '<section class="card"><h3>' + esc(T("Sichern und an das Büro geben")) + "</h3>" +
         '<div class="row"><button class="btn" data-a="exportjson">' + ic("file") + esc(T("Sicherung speichern")) + '</button><button class="btn" data-a="exportcsv">' + ic("box") + esc(T("Materialliste (CSV)")) + "</button></div>" +
         (S.importData ? "<p>" + esc(T("Sicherung vom {d} mit {n} Einsätzen einspielen? Die Daten auf diesem Gerät werden dabei ersetzt.", { d: dShort(S.importData.at), n: S.importData.jobs.length })) + "</p>" +
+        (isNative() && clipCount(S.importData.jobs) ? '<p class="small">' + esc(T("Tonaufnahmen in dieser Sicherung: {x}. Diese App bewahrt keinen Ton auf: Übernommen werden nur die Texte.", { x: clipCount(S.importData.jobs) })) + "</p>" : "") +
           '<div class="row"><button class="btn" data-a="import0">' + esc(T("Abbrechen")) + '</button><button class="btn primary" data-a="import2">' + esc(T("Ja, einspielen")) + "</button></div>"
           : '<button class="btn ghost" data-a="import1">' + ic("tray") + esc(T("Sicherung einspielen")) + "</button>") + "</section>" +
         '<section class="card"><h3>' + esc(T("Daten")) + "</h3>" + (S.confirmReset
