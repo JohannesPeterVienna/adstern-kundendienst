@@ -14,7 +14,7 @@ function fixture(plugin = {}, opts = {}) {
       getElementById: id => id === 'app' ? root : null, querySelectorAll: () => [] },
     navigator: { language: 'de', onLine: true }, setTimeout: noop, clearTimeout: noop,
     addEventListener: noop, scrollTo: noop, getComputedStyle: () => ({ getPropertyValue: () => '' }),
-    Capacitor: { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Vollversion: plugin } }
+    Capacitor: { isNativePlatform: () => true, getPlatform: () => opts.platform || 'ios', Plugins: { Vollversion: plugin } }
   });
   ctx.window = ctx;
   for (const file of ['i18n.js', 'pack-shk.js', 'demo.js', 'core.js', 'app.js']) {
@@ -330,4 +330,37 @@ test('Wiederherstellen: eine späte Antwort ersetzt die Meldung eines inzwischen
   t.late.resolve({ owned: true }); await t.warten();
   assert.match(t.Lic.s.note, /Danke/);
   assert.equal(t.Lic.s.full, true);
+});
+
+// Android (Google Play Billing, 16.12.2026): dieselbe Schranke und dieselbe Kauflogik wie am iPhone, Texte nennen das Google-Konto
+test('Android: das Kaufmodul gilt, der vierte Einsatz führt zur Vollversion', async () => {
+  const { A, S, Lic } = fixture({}, { platform: 'android' });
+  assert.ok(Lic.plug(), 'Kaufmodul auf Android aktiv');
+  Lic.s.used = 3;
+  A.newjob();
+  assert.equal(S.view, 'upgrade');
+  assert.equal(S.jobs.length, 0);
+});
+
+test('Android: „kein Kauf gefunden“ nennt das Google-Konto, iPhone die Apple-ID', async () => {
+  const android = fixture({ restore: async () => ({ owned: false }) }, { platform: 'android' });
+  await android.Lic.restore();
+  assert.equal(android.Lic.s.note, 'Zu diesem Google-Konto wurde kein Kauf der Vollversion gefunden.');
+  const ios = fixture({ restore: async () => ({ owned: false }) });
+  await ios.Lic.restore();
+  assert.equal(ios.Lic.s.note, 'Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.');
+});
+
+test('Android: Kauf schaltet frei, Wiederherstellen übernimmt den Besitz', async () => {
+  const { Lic } = fixture({ buy: async () => ({ owned: true }), restore: async () => ({ owned: true }) }, { platform: 'android' });
+  await Lic.buy();
+  assert.equal(Lic.s.full, true);
+  assert.equal(Lic.s.note, 'Vollversion freigeschaltet. Danke!');
+  await Lic.restore();
+  assert.equal(Lic.s.note, 'Vollversion wiederhergestellt.');
+});
+
+test('andere Plattform (z. B. Browser-Hülle): kein Kaufmodul, keine Schranke', async () => {
+  const { Lic } = fixture({}, { platform: 'web' });
+  assert.equal(Lic.plug(), null);
 });

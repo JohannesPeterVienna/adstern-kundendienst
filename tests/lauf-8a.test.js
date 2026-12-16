@@ -321,8 +321,8 @@ test("9a – Bezeichnung weit vor der Zahl nimmt eine Artikelgröße nicht aus; 
 });
 
 test("9a – Datenschutzerklärung beschreibt die Abfrage bei Apple beim Start", () => {
-  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/datenschutz.html"), "utf8"), /fragt beim Start[^.]*bei Apple ab/);
-  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/privacy.html"), "utf8"), /At start-up[^.]*asks Apple/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/datenschutz.html"), "utf8"), /fragt beim Start[^.]*bei Apple bzw\. Google Play ab/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/privacy.html"), "utf8"), /At start-up[^.]*asks Apple or Google Play/);
   for (const f of ["datenschutz.html", "privacy.html"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../docs/rechtliches", f), "utf8"), /laden sie nichts aus dem Internet|nothing is loaded from the internet/);
 });
 
@@ -343,8 +343,8 @@ test("9b – Wortteil ist keine Feldbezeichnung; Kürzel mit Punkt oder mehr Ste
 
 test("9b – bei zwei unbenannten Werten gilt der erste im Text, zur Prüfung; Kurzfassung der Datenschutzerklärung nennt die Abfrage bei Apple", () => {
   assert.deepEqual(lesen("de", "Am Sicherheitsventil 1,4 bar gemessen. Sollwert 2 bar.").felder, ["druck=1,4?"]);
-  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/datenschutz.html"), "utf8"), /class="kurz"[^]*?fragt außerdem bei Apple ab/);
-  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/privacy.html"), "utf8"), /class="kurz"[^]*?also asks Apple/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/datenschutz.html"), "utf8"), /class="kurz"[^]*?fragt außerdem bei Apple bzw\. Google Play ab/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/rechtliches/privacy.html"), "utf8"), /class="kurz"[^]*?also asks Apple or Google Play/);
 });
 
 test("9c – „gemessen“ gilt für die Zahl am Artikel, wenn es im selben Satzteil steht; ein weiterer Messwert danach ändert das nicht (Rückschritt gegenüber Build 5)", () => {

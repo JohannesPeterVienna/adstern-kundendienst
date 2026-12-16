@@ -218,8 +218,11 @@
   const fullId = () => (P.store && P.store.fullVersion) || "";
   const Lic = {
     s: { active: false, full: false, used: 0, price: "", busy: "", note: "" },
-    // das Kaufmodul gibt es nur in der iPhone-App; ohne Kaufmöglichkeit gibt es auch keine Schranke
-    plug() { const C = window.Capacitor; return (fullId() && isNative() && C.getPlatform && C.getPlatform() === "ios" && C.Plugins && C.Plugins.Vollversion) || null; },
+    // das Kaufmodul gibt es in der iPhone-App (StoreKit) und in der Android-App (Google Play Billing); im Browser gibt es keine Schranke
+    plug() { const C = window.Capacitor; return (fullId() && isNative() && C.getPlatform && (C.getPlatform() === "ios" || C.getPlatform() === "android") && C.Plugins && C.Plugins.Vollversion) || null; },
+    // Texte, die das Konto des Stores nennen: Apple-ID auf dem iPhone, Google-Konto auf Android
+    android() { const C = window.Capacitor; return !!(C && C.getPlatform && C.getPlatform() === "android"); },
+    none() { return this.android() ? T("Zu diesem Google-Konto wurde kein Kauf der Vollversion gefunden.") : T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden."); },
     may() { return Core.License.mayCreate(this.s); },
     left() { return Core.License.left(this.s.used); },
     ready: false, // erst wenn Gerätespeicher und Schlüsselbund gelesen sind, darf angelegt und umgewandelt werden (Codex, Lauf 7c)
@@ -294,7 +297,7 @@
         this.gen++;
         const was = this.s.full; this.s.full = r.owned === true;
         if (was !== this.s.full) await this.keep();
-        this.s.note = this.s.full ? T("Vollversion wiederhergestellt.") : T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+        this.s.note = this.s.full ? T("Vollversion wiederhergestellt.") : this.none();
       };
       const notDone = () => { this.s.note = T("Wiederherstellen ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); };
       const call = p.restore({ product: fullId() });
@@ -304,7 +307,8 @@
         await apply(await Promise.race([call, new Promise((ok, no) => window.setTimeout(() => no(new Error("Zeit")), 45000))]));
       } catch (e) {
         if (e && e.message === "Zeit") {
-          this.s.note = T("Der Abgleich mit dem App Store läuft noch (zum Beispiel die Anmeldung bei Apple). Die Antwort erscheint hier, sobald sie da ist.");
+          this.s.note = this.android() ? T("Der Abgleich mit Google Play läuft noch. Die Antwort erscheint hier, sobald sie da ist.")
+            : T("Der Abgleich mit dem App Store läuft noch (zum Beispiel die Anmeldung bei Apple). Die Antwort erscheint hier, sobald sie da ist.");
           // die späte Antwort selbst wird nicht übernommen (inzwischen kann gekauft oder neu abgeglichen worden sein):
           // sie ist nur der Anlass, den aktuellen Stand frisch vom Store zu lesen (Codex, Lauf 9c).
           // Gemeldet wird nur, wenn kein neuerer Kauf oder Abgleich begonnen hat, und „kein Kauf“ nur nach einer eindeutigen Antwort des Stores (Lauf 9d)
@@ -312,7 +316,7 @@
             const sure = ok ? await this.ask() : false;
             if (myOp !== this.op || this.s.busy) return;
             if (ok && this.s.full) this.s.note = T("Vollversion wiederhergestellt.");
-            else if (ok && sure) this.s.note = T("Zu dieser Apple-ID wurde kein Kauf der Vollversion gefunden.");
+            else if (ok && sure) this.s.note = this.none();
             else notDone();
             render();
           });
@@ -1311,7 +1315,7 @@
           : '<p class="small muted">' + esc(T("Der Preis lässt sich gerade nicht laden. Bitte die Internetverbindung prüfen.")) + '</p><button class="btn block" data-a="upgrade">' + esc(T("Noch einmal versuchen")) + "</button>")) +
         '<button class="btn block ghost" data-a="licrestore"' + (l.busy ? " disabled" : "") + ">" + esc(l.busy === "restore" ? T("Wird geprüft …") : T("Käufe wiederherstellen")) + "</button>" +
         (l.note ? '<p role="status"><b>' + esc(l.note) + "</b></p>" : "") +
-        '<p class="small muted">' + esc(T("Der Kauf gilt für Ihre Apple-ID und lässt sich auf Ihren Geräten wiederherstellen. Die Einsätze selbst liegen nur auf diesem Gerät; für ein neues Gerät unter Mehr eine Sicherung speichern.")) + "</p></section>" +
+        '<p class="small muted">' + esc(Lic.android() ? T("Der Kauf gilt für Ihr Google-Konto und lässt sich auf Ihren Geräten wiederherstellen. Die Einsätze selbst liegen nur auf diesem Gerät; für ein neues Gerät unter Mehr eine Sicherung speichern.") : T("Der Kauf gilt für Ihre Apple-ID und lässt sich auf Ihren Geräten wiederherstellen. Die Einsätze selbst liegen nur auf diesem Gerät; für ein neues Gerät unter Mehr eine Sicherung speichern.")) + "</p></section>" +
         '<section class="card"><div class="row wrap">' + link(en ? "terms" : "nutzungsbedingungen", T("Nutzungsbedingungen")) + link(en ? "privacy" : "datenschutz", T("Datenschutz")) + "</div></section>" +
         '<button class="btn block ghost" data-a="home">' + esc(T("Zurück zu den Einsätzen")) + "</button>",
       dock: "",
