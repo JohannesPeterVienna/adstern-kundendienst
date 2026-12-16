@@ -412,6 +412,6 @@ test('Kauf mit ungeklärtem Ergebnis: Hinweis auf selbsttätige Freischaltung bz
   await Lic.buy();
   assert.equal(Lic.s.full, false);
   assert.equal(Lic.s.busy, '');
-  assert.match(Lic.s.note, /^Das Ergebnis des Kaufs ist noch nicht da\./);
+  assert.match(Lic.s.note, /^Google Play hat den Kauf noch nicht gemeldet\./);
   assert.doesNotMatch(Lic.s.note, /nichts berechnet/);
 });

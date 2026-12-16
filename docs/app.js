@@ -292,7 +292,7 @@
         this.gen++;
         if (r.owned === true) { this.s.full = true; await this.keep(); this.s.note = T("Vollversion freigeschaltet. Danke!"); }
         else if (r.pending === true) this.s.note = T("Der Kauf wartet noch auf eine Freigabe. Sobald er bestätigt ist, wird die Vollversion von selbst freigeschaltet.");
-        else if (r.unclear === true) this.s.note = T("Das Ergebnis des Kaufs ist noch nicht da. Wurde bezahlt, wird die Vollversion von selbst freigeschaltet – sonst später „Käufe wiederherstellen“ antippen.");
+        else if (r.unclear === true) this.s.note = T("Google Play hat den Kauf noch nicht gemeldet. Wurde bezahlt, wird die Vollversion von selbst freigeschaltet – sonst später „Käufe wiederherstellen“ antippen.");
         else if (r.cancelled !== true) this.s.note = T("Der Kauf wurde nicht abgeschlossen. Es wurde nichts berechnet.");
       } catch (e) { this.s.note = this.android() ? T("Der Kauf ist gerade nicht möglich. Bitte prüfen, ob Google Play auf diesem Gerät eingerichtet und das Internet verbunden ist, und noch einmal versuchen.") : T("Der Kauf ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); }
       this.s.busy = ""; render();
