@@ -364,3 +364,44 @@ test('andere Plattform (z. B. Browser-Hülle): kein Kaufmodul, keine Schranke', 
   const { Lic } = fixture({}, { platform: 'web' });
   assert.equal(Lic.plug(), null);
 });
+
+// Konsortium Lauf 11a (16.12.2026): ohne Google Play nicht nur auf das Internet verweisen; Besitzabgleich bei Rückkehr in die App
+test('Android: Meldungen bei gescheitertem Kauf/Wiederherstellen nennen Google Play, iPhone bleibt beim Internet-Hinweis', async () => {
+  const fail = async () => { throw new Error('Google Play nicht erreichbar (3)'); };
+  const a = fixture({ buy: fail, restore: fail }, { platform: 'android' });
+  await a.Lic.buy();
+  assert.match(a.Lic.s.note, /Google Play auf diesem Gerät eingerichtet/);
+  await a.Lic.restore();
+  assert.match(a.Lic.s.note, /^Wiederherstellen ist gerade nicht möglich\. .*Google Play/);
+  const i = fixture({ buy: fail, restore: fail });
+  await i.Lic.buy();
+  assert.equal(i.Lic.s.note, 'Der Kauf ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen.');
+  await i.Lic.restore();
+  assert.equal(i.Lic.s.note, 'Wiederherstellen ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen.');
+});
+
+test('Android: neue Meldungen haben eine englische Fassung', () => {
+  const src = fs.readFileSync(path.join(docs, 'app.js'), 'utf8'), i18n = fs.readFileSync(path.join(docs, 'i18n.js'), 'utf8');
+  const neu = src.match(/T\("[^"]*Google Play auf diesem Gerät eingerichtet[^"]*"\)/g) || [];
+  assert.equal(neu.length, 3);
+  for (const t of neu) assert.ok(i18n.includes('"' + t.slice(3, -2) + '":'), 'Englisch fehlt: ' + t);
+});
+
+test('Android: Rückkehr in die App gleicht den Besitz bei Google Play ab; iPhone ohne diesen Abgleich', async () => {
+  const plugin = { used: async () => ({ used: 0 }), status: async () => ({ checked: true, owned: true, used: 0 }),
+    price: async () => ({ price: '29,99 €' }), addListener: () => {} };
+  const a = fixture(plugin, { platform: 'android' }), heard = {};
+  a.ctx.Capacitor.Plugins.App = { addListener: (name, f) => { heard[name] = f; } };
+  a.store.get = async () => null;
+  await a.Lic.load();
+  assert.equal(typeof heard.resume, 'function', 'resume-Meldung angemeldet');
+  assert.equal(a.Lic.s.full, false);
+  heard.resume();
+  await settle(); await settle();
+  assert.equal(a.Lic.s.full, true, 'Besitz nach der Rückkehr gelesen');
+  const i = fixture(plugin), iheard = {};
+  i.ctx.Capacitor.Plugins.App = { addListener: (name, f) => { iheard[name] = f; } };
+  i.store.get = async () => null;
+  await i.Lic.load();
+  assert.equal(iheard.resume, undefined);
+});

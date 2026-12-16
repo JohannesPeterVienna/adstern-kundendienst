@@ -1,6 +1,6 @@
 # Angaben in App Store Connect und Play Console – Servicebericht für SHK / Flowret 1.0.0
 
-Stand 30.11.2026. Grundlage ist das tatsächliche Verhalten des Builds (Code-Stand siehe STAND.md) und die
+Stand 30.11.2026, Google-Play-Teil nachgeführt am 16.12.2026 (Kauf über Google Play Billing ab Android-Build 12; Konsortium Lauf 11a). Grundlage ist das tatsächliche Verhalten des Builds (Code-Stand siehe STAND.md) und die
 Datenschutzerklärung `docs/rechtliches/datenschutz.html`. Ändert sich das Verhalten, zuerst hier und in der
 Datenschutzerklärung anpassen.
 
@@ -9,6 +9,7 @@ Datenschutzerklärung anpassen.
 | Datenfluss | Wohin | Wann |
 |---|---|---|
 | Einsätze, Kundendaten, Einträge, Fotos, Unterschrift, Einstellungen | nur im Speicher der App am Gerät (IndexedDB der WebView) | immer |
+| Kauf der Vollversion (Android) | Google Play Billing Library 8.3.0 im Gerät ↔ Google Play (Kaufdialog, Besitzabfrage, Bestätigung des Kaufs mit dem Kauf-Token); an AdStern geht nichts, es gibt keinen eigenen Server | beim Kauf, beim Start, bei Rückkehr in die App, beim Wiederherstellen |
 | Ton beim Diktieren | Spracherkennung des Systems: iPhone `SFSpeechRecognizer` (auf dem Gerät, wenn für die Sprache verfügbar, sonst Apple-Server); Android der auf dem Gerät eingestellte Erkennungsdienst (meist Google; ob auf dem Gerät oder auf Servern, entscheidet dieser Dienst, nicht die App) | solange die Sprechtaste gehalten wird oder nach kurzem Tippen bis zum nächsten Tippen; die App speichert keinen Ton und übernimmt auch aus Sicherungen keinen |
 | Empfängeradresse, bei Fehler Nachrichtentext | Zwischenablage des Geräts | beim Teilen einer Nachricht |
 | Telefonnummer eines Einsatzes | Telefon-App | nur auf Tipp |
@@ -88,8 +89,9 @@ Languages: German, English. Help pages in the app carry "?app" only to show a ba
 - Datenschutzerklärung: URL aus `STORE-TEXTE.md`.
 - App-Zugriff: „Alle Funktionen sind ohne besondere Zugriffsrechte verfügbar“ (keine Anmeldung).
 - Werbung: **Nein**.
-- Inhaltsbewertung (IARC): Kategorie „Dienstprogramm, Produktivität, Kommunikation oder Sonstiges“; alle Fragen „Nein“
-  (keine Gewalt, Sexualität, Glücksspiel, Drogen; kein Austausch von Inhalten zwischen Nutzern; keine Standortfreigabe; keine Käufe).
+- Inhaltsbewertung (IARC): Kategorie „Dienstprogramm, Produktivität, Kommunikation oder Sonstiges“; keine Gewalt, Sexualität,
+  Glücksspiel, Drogen; kein Austausch von Inhalten zwischen Nutzern; keine Standortfreigabe. **Seit Build 12: „Kauf digitaler Waren“ = JA**
+  (In-App-Kauf „Vollversion“). Der Fragebogen vom 30.11. („keine Käufe“) ist damit veraltet und muss neu abgegeben werden.
 - Zielgruppe: 18 und älter. Nicht für Kinder.
 - Nachrichten-App: Nein. Gesundheit: Nein. Finanzfunktionen: keine. Behörden-App: Nein.
 - Datensicherheit (Data safety):
@@ -101,6 +103,10 @@ Languages: German, English. Help pages in the app carry "?app" only to show a ba
     nicht in der App gespeichert. „Geteilt“: Der Ton geht an den Erkennungsdienst des Systems (meist Google), nicht an einen
     Dienst, den AdStern beauftragt. Vorsichtige Wahl (Konsortium Lauf 2, DeepSeek): **geteilt = Ja, Zweck App-Funktionen**.
     Johannes entscheidet beim Ausfüllen; die Angabe ist rechtsverbindlich.
+  - Datentyp **Finanzdaten → Kaufverlauf** (ab Build 12): **erfasst, nicht geteilt, optional** (nur wer kauft), Zweck **App-Funktionen**
+    (Freischaltung). Begründung: Die Play-Billing-Bibliothek in der App fragt Käufe ab und bestätigt sie mit dem Kauf-Token gegenüber
+    Google Play. Ob das im Sinne von Google „Erhebung durch die App“ ist, ist nicht eindeutig; vorsichtige Wahl wie bei ONE / ALL
+    („Bisherige Käufe“ angegeben). Zahlungsdaten (Karte usw.) sieht die App nie.
   - Alle anderen Datentypen: nicht erfasst (Fotos, Kontakte/Kundendaten, Dateien bleiben am Gerät; Teilen ist eine
     Aktion des Nutzers und gilt nicht als Weitergabe).
   - Hinweis: Für Apps nur im internen Test verlangt Google den Abschnitt noch nicht; vor geschlossenem Test ausfüllen.

@@ -2,6 +2,8 @@ package at.adstern.servicebericht;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.android.billingclient.api.AcknowledgePurchaseParams;
 import com.android.billingclient.api.BillingClient;
@@ -104,10 +106,18 @@ public class VollversionPlugin extends Plugin {
             }), (grund) -> antwort.ist(null, grund));
     }
 
-    private void bestaetige(Purchase k) {
+    private void bestaetige(Purchase k) { bestaetige(k, 0); }
+
+    /**
+     * Bestätigt einen bezahlten Kauf. Scheitert es (z. B. Netz weg direkt nach der Zahlung), folgen bis zu drei weitere Versuche
+     * nach 5, 10 und 15 Sekunden; danach bei der nächsten Besitzabfrage (Start, Rückkehr in die App, Wiederherstellen) – Lauf 11a.
+     */
+    private void bestaetige(Purchase k, int versuch) {
         if (k.isAcknowledged()) return;
         client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(k.getPurchaseToken()).build(), (r) -> {
-            // scheitert es, wird es bei der nächsten Abfrage (Start, Wiederherstellen) erneut versucht
+            int c = r.getResponseCode();
+            if (c == BillingClient.BillingResponseCode.OK || c == BillingClient.BillingResponseCode.ITEM_NOT_OWNED || versuch >= 3) return;
+            new Handler(Looper.getMainLooper()).postDelayed(() -> verbunden(() -> bestaetige(k, versuch + 1), (grund) -> { }), 5000L * (versuch + 1));
         });
     }
 
@@ -187,12 +197,26 @@ public class VollversionPlugin extends Plugin {
                 offenesProdukt = id;
                 BillingResult r = client.launchBillingFlow(getActivity(), BillingFlowParams.newBuilder().setProductDetailsParamsList(teile).build());
                 if (r.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-                    schliesseKauf(true, false, false, null);
+                    besitzStattMeldung();
                 } else if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) {
                     schliesseKauf(false, false, false, "Kauf nicht gestartet (" + r.getResponseCode() + ")");
                 }
                 // bei OK kommt die Antwort über kaufGemeldet
             });
+        });
+    }
+
+    /**
+     * „Gehört schon diesem Konto“ ist keine Freischaltung: der Besitz wird bei Google Play nachgefragt (dabei auch bestätigt).
+     * Bezahlt → freigeschaltet; noch nicht bezahlt (ausstehende Zahlung) → wartet; ungeklärt → Fehler (Konsortium, Lauf 11a).
+     */
+    private void besitzStattMeldung() {
+        String produkt = offenesProdukt;
+        if (produkt == null) { schliesseKauf(false, false, false, "Kauf nicht bestätigt"); return; }
+        besitz(produkt, (owned, grund) -> {
+            if (owned == null) schliesseKauf(false, false, false, grund == null ? "Besitz ungeklärt" : grund);
+            else if (owned) schliesseKauf(true, false, false, null);
+            else schliesseKauf(false, true, false, null);
         });
     }
 
@@ -234,7 +258,7 @@ public class VollversionPlugin extends Plugin {
         } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
             schliesseKauf(false, false, true, null);
         } else if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-            schliesseKauf(true, false, false, null);
+            besitzStattMeldung();
         } else {
             schliesseKauf(false, false, false, "Kauf gescheitert (" + code + ")");
         }

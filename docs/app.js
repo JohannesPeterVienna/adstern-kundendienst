@@ -246,6 +246,14 @@
       this.ready = read || !!rec;
       // bestätigt Apple einen Kauf später (z. B. eine Kaufanfrage in der Familie), meldet das Kaufmodul „changed“
       try { p.addListener("changed", () => { this.ask().then(() => { if (this.s.full) this.s.note = ""; render(); }); }); } catch (e) { /* ohne Meldung: der Stand wird beim nächsten Start gelesen */ }
+      // Android: bei jeder Rückkehr in die App den Besitz bei Google Play abgleichen – dabei wird ein noch unbestätigter Kauf
+      // bestätigt (sonst erstattet Google nach drei Tagen). Neu gezeichnet wird nur, wenn sich der Besitz geändert hat (Konsortium, Lauf 11a)
+      if (this.android()) {
+        try {
+          const AppP = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+          if (AppP) AppP.addListener("resume", () => { if (this.s.busy) return; const was = this.s.full; this.ask().then(() => { if (this.s.full !== was) render(); }); });
+        } catch (e) { /* ohne Meldung: der Abgleich folgt beim nächsten Start */ }
+      }
     },
     // Stand vom Store holen: Besitz und Zähler im Schlüsselbund, getrennt davon der Preis. Schlägt die Abfrage fehl, bleibt der zuletzt bekannte Besitz gültig
     async ask() {
@@ -285,7 +293,7 @@
         if (r.owned === true) { this.s.full = true; await this.keep(); this.s.note = T("Vollversion freigeschaltet. Danke!"); }
         else if (r.pending === true) this.s.note = T("Der Kauf wartet noch auf eine Freigabe. Sobald er bestätigt ist, wird die Vollversion von selbst freigeschaltet.");
         else if (r.cancelled !== true) this.s.note = T("Der Kauf wurde nicht abgeschlossen. Es wurde nichts berechnet.");
-      } catch (e) { this.s.note = T("Der Kauf ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); }
+      } catch (e) { this.s.note = this.android() ? T("Der Kauf ist gerade nicht möglich. Bitte prüfen, ob Google Play auf diesem Gerät eingerichtet und das Internet verbunden ist, und noch einmal versuchen.") : T("Der Kauf ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); }
       this.s.busy = ""; render();
     },
     async restore() {
@@ -299,7 +307,7 @@
         if (was !== this.s.full) await this.keep();
         this.s.note = this.s.full ? T("Vollversion wiederhergestellt.") : this.none();
       };
-      const notDone = () => { this.s.note = T("Wiederherstellen ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); };
+      const notDone = () => { this.s.note = this.android() ? T("Wiederherstellen ist gerade nicht möglich. Bitte prüfen, ob Google Play auf diesem Gerät eingerichtet und das Internet verbunden ist, und noch einmal versuchen.") : T("Wiederherstellen ist gerade nicht möglich. Bitte die Internetverbindung prüfen und noch einmal versuchen."); };
       const call = p.restore({ product: fullId() });
       try {
         // nach 45 s werden die Tasten wieder frei (ohne Netz kann der Abgleich hängen; DeepSeek, Lauf 7b). Die Antwort gilt trotzdem,
@@ -1312,7 +1320,7 @@
         "<p>" + esc(T("Begonnene Einsätze lassen sich immer fertigstellen. Alle bisherigen Berichte bleiben lesbar, teilbar und sicherbar, auch ohne Vollversion.")) + "</p>" +
         (l.full ? "" : (l.price
           ? '<button class="btn block primary" data-a="licbuy"' + (l.busy ? " disabled" : "") + ">" + esc(l.busy === "buy" ? T("Kauf läuft …") : T("Vollversion kaufen · einmalig {p}", { p: l.price })) + "</button>"
-          : '<p class="small muted">' + esc(T("Der Preis lässt sich gerade nicht laden. Bitte die Internetverbindung prüfen.")) + '</p><button class="btn block" data-a="upgrade">' + esc(T("Noch einmal versuchen")) + "</button>")) +
+          : '<p class="small muted">' + esc(Lic.android() ? T("Der Preis lässt sich gerade nicht laden. Bitte prüfen, ob Google Play auf diesem Gerät eingerichtet und das Internet verbunden ist.") : T("Der Preis lässt sich gerade nicht laden. Bitte die Internetverbindung prüfen.")) + '</p><button class="btn block" data-a="upgrade">' + esc(T("Noch einmal versuchen")) + "</button>")) +
         '<button class="btn block ghost" data-a="licrestore"' + (l.busy ? " disabled" : "") + ">" + esc(l.busy === "restore" ? T("Wird geprüft …") : T("Käufe wiederherstellen")) + "</button>" +
         (l.note ? '<p role="status"><b>' + esc(l.note) + "</b></p>" : "") +
         '<p class="small muted">' + esc(Lic.android() ? T("Der Kauf gilt für Ihr Google-Konto und lässt sich auf Ihren Geräten wiederherstellen. Die Einsätze selbst liegen nur auf diesem Gerät; für ein neues Gerät unter Mehr eine Sicherung speichern.") : T("Der Kauf gilt für Ihre Apple-ID und lässt sich auf Ihren Geräten wiederherstellen. Die Einsätze selbst liegen nur auf diesem Gerät; für ein neues Gerät unter Mehr eine Sicherung speichern.")) + "</p></section>" +
