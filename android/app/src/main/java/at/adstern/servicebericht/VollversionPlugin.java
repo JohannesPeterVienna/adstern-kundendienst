@@ -36,8 +36,12 @@ import java.util.List;
  * Ein Kauf ist an das Google-Konto gebunden und kommt über „Käufe wiederherstellen“ oder beim Start zurück.
  *
  * Zustand des laufenden Kaufs (offenerKauf, offenesProdukt, besitzFuer) wird nur auf dem Hauptthread gelesen und geändert.
- * Jede Antwort gehört zu genau einem Aufruf: eine verspätete Antwort zu einem früheren Kauf beendet nie einen neueren
- * (Konsortium Lauf 11b, Codex-Nachweis SHK-J13).
+ * Jede Antwort gehört zu genau einem Aufruf: eine Besitzabfrage beendet nur ihren eigenen Kauf, und Meldungen vor dem Start
+ * des Kaufdialogs beenden keinen laufenden Kauf (Konsortium Lauf 11b, Codex-Nachweis SHK-J13).
+ * Grenze, ehrlich: onPurchasesUpdated trägt keine Kennung des Aufrufs. Eine verspätete Meldung eines früheren Kaufs, die erst
+ * NACH dem Start eines neuen Kaufdialogs eintrifft, wird dem neuen Kauf zugerechnet. Geld geht dabei nicht verloren: ein
+ * bezahlter Kauf wird immer bestätigt, und der Besitz wird beim Start, bei der Rückkehr und beim Wiederherstellen neu gelesen.
+ * Kommt nach dem Kaufdialog gar keine Meldung, fragt das Modul bei der Rückkehr in die App selbst den Besitz ab (Lauf 11c).
  */
 @CapacitorPlugin(name = "Vollversion")
 public class VollversionPlugin extends Plugin {
@@ -65,6 +69,19 @@ public class VollversionPlugin extends Plugin {
             .build();
     }
 
+    /**
+     * Rückkehr in die App, während ein Kauf läuft, dessen Dialog gestartet war: Google hat noch nichts gemeldet. Nach kurzer
+     * Wartezeit (die Meldung kommt meist gleich nach der Rückkehr) fragt das Modul selbst den Besitz ab und beendet den Kauf
+     * mit diesem Ergebnis – sonst bliebe er offen, und auch „Käufe wiederherstellen“ bliebe gesperrt (Codex, Lauf 11c).
+     */
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        PluginCall call = offenerKauf;
+        if (call == null || gestartet != call) return;
+        haupt.postDelayed(() -> besitzStattMeldung(call), 4000L);
+    }
+
     @Override
     protected void handleOnDestroy() {
         beendet = true;
@@ -73,7 +90,8 @@ public class VollversionPlugin extends Plugin {
     }
 
     private void aufHaupt(Runnable r) {
-        if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else haupt.post(r);
+        if (beendet) return;
+        if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else haupt.post(() -> { if (!beendet) r.run(); });
     }
 
     // ---------- Verbindung zu Google Play ----------
@@ -89,12 +107,12 @@ public class VollversionPlugin extends Plugin {
             private boolean fertig = false;
             @Override public void onBillingSetupFinished(BillingResult r) {
                 if (fertig) return; fertig = true;
-                if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) weiter.los();
-                else scheitern.mit("Google Play nicht erreichbar (" + r.getResponseCode() + ")");
+                if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) aufHaupt(weiter::los);
+                else aufHaupt(() -> scheitern.mit("Google Play nicht erreichbar (" + r.getResponseCode() + ")"));
             }
             @Override public void onBillingServiceDisconnected() {
                 if (fertig) return; fertig = true;
-                scheitern.mit("Google Play getrennt");
+                aufHaupt(() -> scheitern.mit("Google Play getrennt"));
             }
         });
     }
@@ -247,11 +265,19 @@ public class VollversionPlugin extends Plugin {
         besitzFuer = call;
         String produkt = offenesProdukt;
         besitz(produkt, (owned, wartet, grund) -> {
-            if (owned == null) schliesseKauf(call, false, false, false, grund == null ? "Besitz ungeklärt" : grund);
-            else if (owned) schliesseKauf(call, true, false, false, null);
+            if (owned != null && owned) schliesseKauf(call, true, false, false, null);
             else if (wartet) schliesseKauf(call, false, true, false, null);
-            else schliesseKauf(call, false, false, false, null);
+            else schliesseOffen(call);
         });
+    }
+
+    /** Ergebnis ungeklärt: der Kauf endet mit „unclear“ – die App sagt das so und verweist auf das Wiederherstellen. */
+    private void schliesseOffen(PluginCall call) {
+        if (call == null || offenerKauf != call) return;
+        offenerKauf = null; offenesProdukt = null; besitzFuer = null; gestartet = null;
+        JSObject out = new JSObject();
+        out.put("unclear", true);
+        call.resolve(out);
     }
 
     /** Beendet den Kauf „call“ genau einmal – und nur, wenn er noch der laufende ist. */
@@ -280,14 +306,20 @@ public class VollversionPlugin extends Plugin {
         // Eine Meldung, bevor der Kaufdialog dieses Kaufs gestartet ist, kann nur verspätet von einem früheren Kauf stammen:
         // sie beendet den laufenden Kauf nicht (bezahlte Käufe darin werden trotzdem bestätigt und gemeldet)
         if (call != null && gestartet != call) { call = null; produkt = null; }
-        if (call != null && besitzFuer == call) return; // die Besitzabfrage zu diesem Kauf läuft schon und entscheidet
+        // bezahlte Einträge immer zuerst: bestätigen (sonst erstattet Google) – auch wenn schon eine Besitzabfrage läuft
+        boolean gekauft = false, wartet = false;
         if (code == BillingClient.BillingResponseCode.OK && kaeufe != null) {
-            boolean gekauft = false, wartet = false;
             for (Purchase k : kaeufe) {
                 if (produkt != null && !k.getProducts().contains(produkt)) continue;
                 if (k.getPurchaseState() == Purchase.PurchaseState.PURCHASED) { gekauft = true; bestaetige(k); }
                 else if (k.getPurchaseState() == Purchase.PurchaseState.PENDING) wartet = true;
             }
+        }
+        if (call != null && besitzFuer == call) { // die Besitzabfrage zu diesem Kauf läuft schon; ein bezahlter Eintrag entscheidet sofort
+            if (gekauft) schliesseKauf(call, true, false, false, null);
+            return;
+        }
+        if (code == BillingClient.BillingResponseCode.OK && kaeufe != null) {
             if (call != null) {
                 if (gekauft) schliesseKauf(call, true, false, false, null);
                 else if (wartet) schliesseKauf(call, false, true, false, null);

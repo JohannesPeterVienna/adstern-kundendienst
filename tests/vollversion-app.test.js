@@ -405,3 +405,13 @@ test('Android: Rückkehr in die App gleicht den Besitz bei Google Play ab; iPhon
   await i.Lic.load();
   assert.equal(iheard.resume, undefined);
 });
+
+// Gegenlauf 11c: ungeklärtes Kaufergebnis (keine Meldung von Google nach dem Kaufdialog) – nicht „nichts berechnet“ sagen
+test('Kauf mit ungeklärtem Ergebnis: Hinweis auf selbsttätige Freischaltung bzw. Wiederherstellen, keine Freischaltung', async () => {
+  const { Lic } = fixture({ buy: async () => ({ unclear: true }) }, { platform: 'android' });
+  await Lic.buy();
+  assert.equal(Lic.s.full, false);
+  assert.equal(Lic.s.busy, '');
+  assert.match(Lic.s.note, /^Das Ergebnis des Kaufs ist noch nicht da\./);
+  assert.doesNotMatch(Lic.s.note, /nichts berechnet/);
+});

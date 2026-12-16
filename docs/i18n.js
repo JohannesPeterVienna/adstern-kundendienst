@@ -381,6 +381,7 @@
       "Kauf läuft …": "Purchasing …",
       "Vollversion kaufen · einmalig {p}": "Buy full version · {p} once",
       "Der Preis lässt sich gerade nicht laden. Bitte die Internetverbindung prüfen.": "The price cannot be loaded right now. Please check your internet connection.",
+      "Das Ergebnis des Kaufs ist noch nicht da. Wurde bezahlt, wird die Vollversion von selbst freigeschaltet – sonst später „Käufe wiederherstellen“ antippen.": "The result of the purchase has not arrived yet. If you paid, the full version unlocks by itself – otherwise tap “Restore purchases” later.",
       "Der Kauf ist gerade nicht möglich. Bitte prüfen, ob Google Play auf diesem Gerät eingerichtet und das Internet verbunden ist, und noch einmal versuchen.": "The purchase is not possible right now. Please check that Google Play is set up on this device and the internet is connected, then try again.",
       "Wiederherstellen ist gerade nicht möglich. Bitte prüfen, ob Google Play auf diesem Gerät eingerichtet und das Internet verbunden ist, und noch einmal versuchen.": "Restoring is not possible right now. Please check that Google Play is set up on this device and the internet is connected, then try again.",
       "Der Preis lässt sich gerade nicht laden. Bitte prüfen, ob Google Play auf diesem Gerät eingerichtet und das Internet verbunden ist.": "The price cannot be loaded right now. Please check that Google Play is set up on this device and the internet is connected.",
